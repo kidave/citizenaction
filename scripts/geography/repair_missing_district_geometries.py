@@ -10,15 +10,13 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, shape
-from shapely.ops import polygonize_full, unary_union
+from shapely.ops import polygonize, unary_union
 from shapely.validation import make_valid
 
 PAGE_SIZE = 1000
-MAX_WORKERS = 4
 TIMEOUT_SECONDS = 90
 
 
@@ -39,17 +37,25 @@ def api_headers(service_key: str) -> dict[str, str]:
     }
 
 
-def api_get(session: requests.Session, url: str, headers: dict[str, str], params: dict[str, str]) -> Any:
+def fetch_rows(
+    session: requests.Session,
+    url: str,
+    headers: dict[str, str],
+    params: dict[str, str],
+) -> list[dict[str, Any]]:
     response = session.get(url, headers=headers, params=params, timeout=TIMEOUT_SECONDS)
     response.raise_for_status()
-    return response.json()
+    result = response.json()
+    if not isinstance(result, list):
+        raise RuntimeError("Unexpected Supabase REST response; expected a row array.")
+    return result
 
 
 def fetch_missing_districts(session: requests.Session, base_url: str, headers: dict[str, str]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     offset = 0
     while True:
-        page = api_get(
+        page = fetch_rows(
             session,
             f"{base_url}/rest/v1/geographies",
             headers,
@@ -78,7 +84,7 @@ def fetch_parent_names(
     names: dict[str, str] = {}
     for start in range(0, len(parent_ids), 100):
         batch = parent_ids[start : start + 100]
-        page = api_get(
+        page = fetch_rows(
             session,
             f"{base_url}/rest/v1/geographies",
             headers,
@@ -110,34 +116,33 @@ def build_multipolygon(feature: dict[str, Any]) -> MultiPolygon:
     if not isinstance(geometry_data, dict) or geometry_data.get("type") != "MultiLineString":
         raise ValueError("Expected OSM relation member ways as MultiLineString.")
 
-    linework = shape(geometry_data)
-    noded_linework = unary_union(linework)
-    polygonized, cuts, dangles, invalid = polygonize_full(noded_linework)
-
-    if not cuts.is_empty or not dangles.is_empty or not invalid.is_empty:
-        raise ValueError(
-            "OSM relation linework is incomplete: "
-            f"cuts={cuts.length:.8f}, dangles={dangles.length:.8f}, invalid={invalid.length:.8f}"
-        )
-
-    faces = list(polygonized.geoms)
+    raw_lines = shape(geometry_data)
+    # OSM relations frequently contain nested rings and shared member ways.
+    # Node all segments, polygonize closed faces, then dissolve internal
+    # boundaries so the stored result is a single district outline.
+    noded_lines = unary_union(raw_lines)
+    faces = list(polygonize(noded_lines))
     if not faces:
-        raise ValueError("OSM relation linework did not form any polygon.")
+        raise ValueError("OSM relation linework did not form any closed polygon rings.")
 
     merged = unary_union(faces)
     if not merged.is_valid:
         merged = make_valid(merged)
+
     parts = [part for part in polygonal_parts(merged) if not part.is_empty and part.area > 0]
     if not parts:
         raise ValueError("Polygonization produced no non-empty polygonal components.")
 
-    result = MultiPolygon(parts) if len(parts) > 1 else MultiPolygon([parts[0]])
+    result = MultiPolygon(parts)
     if not result.is_valid:
-        result = make_valid(result)
-        parts = [part for part in polygonal_parts(result) if not part.is_empty and part.area > 0]
-        result = MultiPolygon(parts) if len(parts) > 1 else MultiPolygon([parts[0]]) if parts else None
-    if result is None or result.is_empty or not result.is_valid:
-        raise ValueError("Reconstructed district geometry is empty or invalid.")
+        valid = make_valid(result)
+        parts = [part for part in polygonal_parts(valid) if not part.is_empty and part.area > 0]
+        if not parts:
+            raise ValueError("Reconstructed geometry could not be repaired into polygons.")
+        result = MultiPolygon(parts)
+
+    if result.is_empty or not result.is_valid:
+        raise ValueError("Reconstructed district MultiPolygon is empty or invalid.")
     return result
 
 
@@ -153,11 +158,11 @@ def load_artifact(path: Path) -> dict[int, dict[str, Any]]:
         raw_id = properties.get("osm_id")
         if raw_id is None:
             continue
+        if properties.get("osm_type") != "relation" or int(properties.get("admin_level") or 0) != 5:
+            continue
         osm_id = int(raw_id)
         if osm_id in features:
             raise ValueError(f"Duplicate OSM relation ID in artifact: {osm_id}")
-        if properties.get("osm_type") != "relation" or int(properties.get("admin_level") or 0) != 5:
-            continue
         features[osm_id] = feature
     return features
 
@@ -167,30 +172,36 @@ def prepare_updates(
     features: dict[int, dict[str, Any]],
     parent_names: dict[str, str],
 ) -> list[tuple[dict[str, Any], str]]:
-    missing_ids = [int(row["osm_id"]) for row in rows if row.get("osm_id") is not None]
-    absent = sorted(set(missing_ids) - set(features))
+    ids = [int(row["osm_id"]) for row in rows if row.get("osm_id") is not None]
+    if len(ids) != len(rows):
+        raise ValueError("One or more missing-geometry district rows has no OSM relation ID.")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Supabase returned duplicate OSM relation IDs among missing districts.")
+
+    absent = sorted(set(ids) - set(features))
     if absent:
         raise ValueError(f"OSM artifact is missing {len(absent)} required relation IDs: {absent[:20]}")
 
-    updates: list[tuple[dict[str, Any], str]] = []
+    prepared: list[tuple[dict[str, Any], str]] = []
     for row in rows:
-        if row.get("geography_type") != "district" or row.get("osm_id") is None:
-            raise ValueError(f"Unexpected row returned by missing-district query: {row.get('id')}")
+        if row.get("geography_type") != "district":
+            raise ValueError(f"Unexpected row type: {row.get('geography_type')!r}")
         feature = features[int(row["osm_id"])]
-        properties = feature.get("properties") or {}
+        props = feature.get("properties") or {}
         parent_name = parent_names.get(row.get("parent_id"))
-        artifact_state = properties.get("state_name")
+        state_name = props.get("state_name")
         if not parent_name:
-            raise ValueError(f"Missing state parent for district {row['name']} ({row['osm_id']}).")
-        if normalized_name(parent_name) != normalized_name(artifact_state):
+            raise ValueError(f"Missing state parent for {row['name']} ({row['osm_id']}).")
+        if normalized_name(parent_name) != normalized_name(state_name):
             raise ValueError(
                 f"State mismatch for {row['name']} ({row['osm_id']}): "
-                f"database parent={parent_name!r}, OSM artifact={artifact_state!r}"
+                f"Supabase parent={parent_name!r}; artifact state={state_name!r}"
             )
+
         geometry = build_multipolygon(feature)
         ewkt = "SRID=4326;" + geometry.wkt
-        updates.append((row, ewkt))
-    return updates
+        prepared.append((row, ewkt))
+    return prepared
 
 
 def patch_geometry(
@@ -209,22 +220,38 @@ def patch_geometry(
     )
     response.raise_for_status()
     updated = response.json()
-    if len(updated) != 1:
+    if len(updated) != 1 or updated[0].get("id") != row["id"]:
         raise RuntimeError(
-            f"Expected to update exactly one null-geometry row for {row['name']} "
-            f"({row['osm_id']}), got {len(updated)}."
+            f"Expected exactly one update of district {row['name']} ({row['osm_id']}); "
+            f"received {len(updated)} rows."
         )
     return {"id": row["id"], "osm_id": row["osm_id"], "name": row["name"]}
 
 
+def verify_geometry(
+    session: requests.Session,
+    base_url: str,
+    headers: dict[str, str],
+) -> dict[str, int]:
+    response = session.post(
+        f"{base_url}/rest/v1/rpc/verify_district_geometry_repair",
+        headers=headers,
+        json={},
+        timeout=TIMEOUT_SECONDS,
+    )
+    if response.status_code == 404:
+        raise RuntimeError("Verification RPC is not installed. Run the included SQL verification first.")
+    response.raise_for_status()
+    result = response.json()
+    if not isinstance(result, dict):
+        raise RuntimeError("Verification RPC returned an unexpected response.")
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--artifact",
-        default="artifacts/osm-districts/india-osm-district-boundaries.geojson",
-        help="Path to the OSM district boundary GeoJSON extracted from the Actions artifact.",
-    )
-    parser.add_argument("--dry-run", action="store_true", help="Validate and report without writing to Supabase.")
+    parser.add_argument("--artifact", required=True)
+    parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--report", default="district-geometry-repair-report.json")
     args = parser.parse_args()
 
@@ -250,48 +277,42 @@ def main() -> int:
             rows = fetch_missing_districts(session, base_url, headers)
             report["missing_before"] = len(rows)
             if not rows:
-                print("No district geometries are missing; nothing to repair.")
                 report["remaining_missing"] = 0
+                print("No district geometries are missing.")
                 return 0
 
             parent_names = fetch_parent_names(session, base_url, headers, rows)
-            updates = prepare_updates(rows, features, parent_names)
-            report["prepared"] = len(updates)
-            print(f"Validated {len(updates)} missing district geometries from {len(features)} OSM relations.")
+            prepared = prepare_updates(rows, features, parent_names)
+            report["prepared"] = len(prepared)
+            print(f"Validated {len(prepared)} district geometries against artifact ({len(features)} OSM relations).")
 
             if args.dry_run:
-                print("Dry run: no Supabase rows were changed.")
                 report["remaining_missing"] = len(rows)
+                print("Dry run completed. No Supabase data was changed.")
                 return 0
 
-            completed: list[dict[str, Any]] = []
+            updated: list[dict[str, Any]] = []
             failures: list[str] = []
-            with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-                futures = {
-                    executor.submit(patch_geometry, session, base_url, headers, row, ewkt): row
-                    for row, ewkt in updates
-                }
-                for future in as_completed(futures):
-                    row = futures[future]
-                    try:
-                        completed.append(future.result())
-                    except Exception as error:
-                        failures.append(f"{row['name']} ({row['osm_id']}): {error}")
-
-            report["updated"] = len(completed)
-            report["updated_districts"] = sorted(completed, key=lambda item: int(item["osm_id"]))
+            # Sequential updates avoid sharing one requests.Session across threads and
+            # make each row's conditional null-geometry write easy to audit.
+            for row, ewkt in prepared:
+                try:
+                    updated.append(patch_geometry(session, base_url, headers, row, ewkt))
+                except Exception as error:
+                    failures.append(f"{row['name']} ({row['osm_id']}): {error}")
+            report["updated"] = len(updated)
+            report["updated_districts"] = updated
             if failures:
                 report["failures"] = failures
-                raise RuntimeError(f"{len(failures)} district geometry updates failed: {'; '.join(failures[:10])}")
+                raise RuntimeError(f"{len(failures)} geometry updates failed: {'; '.join(failures[:10])}")
 
             remaining = fetch_missing_districts(session, base_url, headers)
             report["remaining_missing"] = len(remaining)
             if remaining:
                 sample = [f"{row['name']} ({row['osm_id']})" for row in remaining[:20]]
-                raise RuntimeError(f"Districts still missing geometry after repair: {sample}")
+                raise RuntimeError(f"District geometry still missing after repair: {sample}")
 
-        print(f"Successfully repaired {report['updated']} district geometries.")
-        print("Verification passed: no district rows remain with null geometry.")
+        print(f"Updated {report['updated']} district geometries; null-geometry verification passed.")
         return 0
     except Exception as error:
         report["error"] = str(error)
