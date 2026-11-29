@@ -490,12 +490,19 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     : browsePath.find((item) => item.geography_type === "state") || null;
   // Keep the chosen state as the map focus after switching to its
   // parliamentary/assembly constituencies (the active selection is cleared).
-  const mapFocus = selected || (
+  const isSelectedPoliticalConstituency =
     category === "political" &&
-    ["all-parliamentary", "all-assembly"].includes(browseMode)
-      ? politicalState
-      : null
-  );
+    ["parliamentary_constituency", "assembly_constituency"].includes(selected?.geography_type);
+  // Keep the full state in view while highlighting a selected constituency.
+  // This leaves sibling constituency tiles visible for visual comparison.
+  const mapFocus = isSelectedPoliticalConstituency
+    ? politicalState || selected
+    : selected || (
+      category === "political" &&
+      ["all-parliamentary", "all-assembly"].includes(browseMode)
+        ? politicalState
+        : null
+    );
   const center = mapFocus?.center || { lat: 20.5937, lng: 78.9629 };
   const localBodyContext = browsePath.find((item) => item.geography_type === "local_government") || null;
   // Keep the overlay scoped to the selected state's complete constituency
