@@ -53,31 +53,32 @@ jobs:
       - name: Download OSM district boundary artifact
         uses: actions/download-artifact@v4
         with:
-          name: \${{ inputs.artifact_name }}
-          run-id: \${{ inputs.source_run_id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/osm-districts
 
       - name: Reconstruct and update missing district geometries
         env:
-          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          DRY_RUN: \${{ inputs.dry_run }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          set -euo pipefail
           args=()
           if [ "$DRY_RUN" = "true" ]; then
             args+=(--dry-run)
           fi
-          python scripts/geography/repair_missing_district_geometries.py \\
-            --artifact artifacts/osm-districts/india-osm-district-boundaries.geojson \\
-            --report district-geometry-repair-report.json \\
-            "\${args[@]}"
+          python scripts/geography/repair_missing_district_geometries.py \
+            --artifact artifacts/osm-districts/india-osm-district-boundaries.geojson \
+            --report district-geometry-repair-report.json \
+            "${args[@]}"
 
       - name: Upload repair report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: district-geometry-repair-report-\${{ github.run_number }}
+          name: district-geometry-repair-report-${{ github.run_number }}
           path: district-geometry-repair-report.json
           if-no-files-found: warn
           retention-days: 30
@@ -88,11 +89,11 @@ jobs:
           {
             echo "## District geometry repair"
             echo ""
-            echo "- Source run: \${{ inputs.source_run_id }}"
-            echo "- Source artifact: \${{ inputs.artifact_name }}"
+            echo "- Source run: ${{ inputs.source_run_id }}"
+            echo "- Source artifact: ${{ inputs.artifact_name }}"
             echo "- Target: public.geographies.geom"
             echo "- Geometry: reconstructed MultiPolygon, SRID 4326"
             echo "- Writes: existing district rows only, conditional on geom IS NULL"
-            echo "- Dry run: \${{ inputs.dry_run }}"
+            echo "- Dry run: ${{ inputs.dry_run }}"
             echo "- Report: district-geometry-repair-report.json"
           } >> "$GITHUB_STEP_SUMMARY"
