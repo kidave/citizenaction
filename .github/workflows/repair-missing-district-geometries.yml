@@ -59,8 +59,8 @@ jobs:
       - name: Download OSM district boundary artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name }}
-          run-id: ${{ inputs.source_run_id }}
+          name: ${{ inputs.artifact_name || 'osm-district-sync-2' }}
+          run-id: ${{ inputs.source_run_id || '46139756524' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/osm-districts
 
@@ -95,8 +95,8 @@ jobs:
           {
             echo "## District geometry repair"
             echo ""
-            echo "- Source run: ${{ inputs.source_run_id }}"
-            echo "- Source artifact: ${{ inputs.artifact_name }}"
+            echo "- Source run: ${{ inputs.source_run_id || '46139756524' }}"
+            echo "- Source artifact: ${{ inputs.artifact_name || 'osm-district-sync-2' }}"
             echo "- Target: public.geographies.geom"
             echo "- Geometry: reconstructed MultiPolygon, SRID 4326"
             echo "- Writes: existing district rows only, conditional on geom IS NULL"
