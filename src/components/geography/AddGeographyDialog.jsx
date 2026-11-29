@@ -30,7 +30,7 @@ const DEFAULT_GEOGRAPHY_FOCUS_ID = "6f3dda25-6cf4-43f2-a5b7-1c8aa9d2113f";
 const PAGE_SIZE = 80;
 
 const FIELDS =
-  "id,name,official_name,geography_type,boundary_category,parent_id,country_code,osm_type,osm_id,center,metadata";
+  "id,name,official_name,geography_type,boundary_category,parent_id,country_code,osm_type,osm_id,center,metadata,status";
 
 function getGeographyZoom(geographyType) {
   if (geographyType === "state") return 6;
@@ -62,7 +62,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     enabled: selectionOnly && Boolean(value),
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("geographies").select(FIELDS).eq("id", value).maybeSingle();
+      const { data, error } = await supabase.from("geographies").select(FIELDS).eq("id", value).eq("status", "active").maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -131,7 +131,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         query = query.or("boundary_category.eq.administrative,boundary_category.is.null");
         const { data, error } = await query;
         if (error) throw error;
-        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
       if (!needle && category === "local_government") {
@@ -140,7 +140,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("geography_type", "state")
             .order("name", { ascending: true }).range(from, to);
           if (error) throw error;
-          return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+          return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
         }
         if (browseMode === "metropolitan" || browseMode === "local-bodies") {
           const kind = browseMode === "metropolitan" ? "metropolitan_area" : "local_government";
@@ -150,7 +150,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           if (parent?.id) localQuery = localQuery.eq("parent_id", parent.id);
           const { data, error } = await localQuery;
           if (error) throw error;
-          return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+          return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
         }
         if (browseMode === "zones" || browseMode === "wards") {
           if (browseMode === "zones") {
@@ -158,7 +158,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
               .eq("parent_id", parent?.id).eq("geography_type", "zone")
               .order("name", { ascending: true }).range(from, to);
             if (error) throw error;
-            return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+            return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
           }
           const { data: zones, error: zonesError } = await supabase.from("geographies")
             .select("id").eq("parent_id", parent?.id).eq("geography_type", "zone");
@@ -168,7 +168,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             .in("parent_id", parentIds).eq("geography_type", "ward")
             .order("name", { ascending: true }).range(from, to);
           if (error) throw error;
-          return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+          return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
         }
       }
 
@@ -180,7 +180,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         if (politicalStateFilter !== "all") politicalQuery = politicalQuery.eq("parent_id", politicalStateFilter);
         const { data, error } = await politicalQuery;
         if (error) throw error;
-        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
       if (!needle && category === "political" && politicalLevel === "state") {
@@ -188,7 +188,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("geography_type", "state")
           .order("name", { ascending: true }).range(from, to);
         if (error) throw error;
-        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
       if (category === "political" && !needle && politicalLevel === "parliamentary") {
@@ -204,7 +204,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         }
         const { data, error } = await politicalQuery;
         if (error) throw error;
-        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
       if (category === "political" && !needle && ["parliamentary", "assembly"].includes(politicalLevel)) {
@@ -215,7 +215,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         if (politicalStateFilter !== "all") politicalQuery = politicalQuery.eq("parent_id", politicalStateFilter);
         const { data, error } = await politicalQuery;
         if (error) throw error;
-        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
+        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
       let query = supabase
@@ -251,7 +251,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       if (error) throw error;
 
       return {
-        rows: data || [],
+        rows: (data || []).filter((row) => row.status === "active"),
         hasMore: data?.length === PAGE_SIZE,
       };
     },

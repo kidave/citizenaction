@@ -33,6 +33,7 @@ export default function GeographyPicker({ open, onOpenChange, value = null, onVa
       let query = supabase.from("geographies")
         .select("id,name,official_name,geography_type,boundary_category,parent_id")
         .eq("boundary_category", category)
+        .eq("status", "active")
         .order("name", { ascending: true })
         .limit(PAGE_SIZE);
       if (type !== "all") query = query.eq("geography_type", type);
