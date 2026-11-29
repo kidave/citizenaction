@@ -10,7 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { OPENFREEMAP_STYLES } from "@/config/maps/openFreeMap";
 
-const TILESET_ID = "01a1c410-4845-77a6-bb9d-68585341ace3";
+const TILESET_ID = "01a22557-2c61-7e35-b1bb-faae9162ae25";
 const SOURCE_ID = "citizenaction-geographies";
 const FILL_LAYER_ID = "citizenaction-geography-fill";
 const LINE_LAYER_ID = "citizenaction-geography-outline";
