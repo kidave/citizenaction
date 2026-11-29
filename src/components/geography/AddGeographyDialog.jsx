@@ -35,8 +35,7 @@ const FIELDS =
 function getGeographyZoom(geographyType) {
   if (geographyType === "state") return 6;
   if (geographyType === "district") return 8;
-  if (geographyType === "parliamentary_constituency") return 8;
-  if (geographyType === "assembly_constituency") return 10;
+  if (geographyType === "parliamentary_constituency" || geographyType === "assembly_constituency") return 8;
   if (geographyType === "metropolitan_area" || geographyType === "local_government") return 11;
   if (geographyType === "zone") return 13;
   if (geographyType === "ward") return 14;
@@ -499,17 +498,10 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   );
   const center = mapFocus?.center || { lat: 20.5937, lng: 78.9629 };
   const localBodyContext = browsePath.find((item) => item.geography_type === "local_government") || null;
-  // When an individual political constituency is selected, scope the
-  // overlay to that feature rather than continuing to render every sibling
-  // constituency belonging to its parent state. While browsing a state's
-  // constituencies (no individual selection), keep the state as the parent.
-  const selectedPoliticalBoundaryId =
-    category === "political" &&
-    ["parliamentary_constituency", "assembly_constituency"].includes(selected?.geography_type)
-      ? selected.id
-      : null;
+  // Keep the overlay scoped to the selected state's complete constituency
+  // set. selectedId is passed separately and only controls highlight styling.
   const mapParentId = category === "political"
-    ? selectedPoliticalBoundaryId || (
+    ? (
       ["all-parliamentary", "all-assembly"].includes(browseMode) && politicalStateFilter === "all"
         ? "__all__"
         : politicalStateFilter !== "all" ? politicalStateFilter : DEFAULT_GEOGRAPHY_FOCUS_ID
