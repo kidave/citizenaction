@@ -1,0 +1,98 @@
+name: Repair missing district geometries
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "GitHub Actions run containing the OSM district boundary artifact"
+        required: true
+        default: "46139756524"
+        type: string
+      artifact_name:
+        description: "OSM district boundary artifact name"
+        required: true
+        default: "osm-district-sync-2"
+        type: string
+      dry_run:
+        description: "Validate all geometry and mappings without writing to Supabase"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: repair-missing-district-geometries
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    name: Reconstruct and repair missing district polygons
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/geography/requirements.txt
+
+      - name: Install repair dependencies
+        run: python -m pip install -r scripts/geography/requirements.txt
+
+      - name: Validate repair script syntax
+        run: python -m py_compile scripts/geography/repair_missing_district_geometries.py
+
+      - name: Download OSM district boundary artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/osm-districts
+
+      - name: Reconstruct and update missing district geometries
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python scripts/geography/repair_missing_district_geometries.py \
+            --artifact artifacts/osm-districts/india-osm-district-boundaries.geojson \
+            --report district-geometry-repair-report.json \
+            "\${args[@]}"
+
+      - name: Upload repair report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: district-geometry-repair-report-${{ github.run_number }}
+          path: district-geometry-repair-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish repair summary
+        if: always()
+        run: |
+          {
+            echo "## District geometry repair"
+            echo ""
+            echo "- Source run: ${{ inputs.source_run_id }}"
+            echo "- Source artifact: ${{ inputs.artifact_name }}"
+            echo "- Target: public.geographies.geom"
+            echo "- Geometry: reconstructed MultiPolygon, SRID 4326"
+            echo "- Writes: existing district rows only, conditional on geom IS NULL"
+            echo "- Dry run: ${{ inputs.dry_run }}"
+            echo "- Report: district-geometry-repair-report.json"
+          } >> "$GITHUB_STEP_SUMMARY"
