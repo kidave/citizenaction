@@ -9,6 +9,7 @@ on:
       - "scripts/geography/**"
       - "supabase/migrations/20261110110000_add_geography_geojson_export_rpc.sql"
       - ".github/workflows/geography-geojson-export.yml"
+      - ".github/workflows/repair-missing-district-geometries.yml"
   workflow_dispatch:
   schedule:
     # Half-yearly export: January 1 and July 1 at 06:00 UTC (11:30 IST).
@@ -40,8 +41,11 @@ jobs:
       - name: Install exporter dependencies
         run: python -m pip install -r scripts/geography/requirements.txt
 
-      - name: Validate exporter syntax
-        run: python -m py_compile scripts/geography/export_geojson.py
+      - name: Validate geography scripts syntax
+        run: |
+          python -m py_compile \
+            scripts/geography/export_geojson.py \
+            scripts/geography/repair_missing_district_geometries.py
 
       # Only trusted runs on main may access the Supabase service-role secret.
       # Pull requests still validate the exporter syntax but never execute it.
@@ -105,12 +109,12 @@ jobs:
           {
             echo "## Geography GeoJSON export"
             echo ""
-            echo "- Source: `public.geographies`"
+            echo "- Source: public.geographies"
             echo "- Scope: all geographies with non-null geometry (active and former)"
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"
             echo "- Required attributes: id, name, parent_id, geography_type, boundary_category, status"
             echo "- Batch size: 250"
-            echo "- Artifact: `citizenaction-geographies-${GITHUB_RUN_NUMBER}`"
+            echo "- Artifact: citizenaction-geographies-\${GITHUB_RUN_NUMBER}"
             echo "- MapTiler publication: manual upload; this workflow does not modify the live tileset"
           } >> "$GITHUB_STEP_SUMMARY"
