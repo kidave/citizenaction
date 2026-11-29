@@ -1,6 +1,12 @@
 name: Repair missing district geometries
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/repair-missing-district-geometries.yml"
+      - "scripts/geography/repair_missing_district_geometries.py"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -16,7 +22,7 @@ on:
       dry_run:
         description: "Validate all geometry and mappings without writing to Supabase"
         required: true
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -62,7 +68,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'push' && 'false' || inputs.dry_run }}
         run: |
           set -euo pipefail
           args=()
