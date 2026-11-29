@@ -72,12 +72,13 @@ function buildFeatureFilter({ parentId, selectedId, category, geographyType }) {
   const childCategory = isCountryRoot ? "administrative" : category;
   const children = [
     "all",
+    ["==", ["get", "status"], "active"],
     ...(showAll ? [] : [["==", ["get", "parent_id"], parentId]]),
     ["==", ["get", "boundary_category"], childCategory],
     ...(geographyType ? [["==", ["get", "geography_type"], geographyType]] : []),
   ];
   if (!selectedId) return children;
-  return ["any", ["==", ["get", "id"], selectedId], children];
+  return ["any", ["all", ["==", ["get", "id"], selectedId], ["==", ["get", "status"], "active"]], children];
 }
 
 function getFeaturePaint(category, selectedId) {
