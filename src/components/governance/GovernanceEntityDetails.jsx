@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { MapPin } from "lucide-react";
 
 import {
@@ -12,31 +13,34 @@ import {
 import {
   getGovernanceInitials,
   formatGovernanceDate,
+  getGovernanceHref,
 } from "@/utils/governance";
 
-function RelationItem({ entity, onSelect }) {
+function RelationItem({ entity }) {
   if (!entity) return null;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect?.(entity)}
-      className="flex min-w-0 items-center gap-2 text-left hover:opacity-80"
-    >
+  const href = getGovernanceHref(entity);
+  const content = (
+    <>
       <Avatar className="h-8 w-8 shrink-0 rounded-full">
         <AvatarImage src={entity.image_url || undefined} alt="" />
         <AvatarFallback className="text-[10px]">
           {getGovernanceInitials(entity.name)}
         </AvatarFallback>
       </Avatar>
-      <span className="min-w-0 truncate text-sm font-medium" title={entity.name}>
-        {entity.name}
-      </span>
-    </button>
+      <span className="min-w-0 truncate text-sm font-medium">{entity.name}</span>
+    </>
+  );
+
+  return href ? (
+    <Link href={href} className="flex min-w-0 items-center gap-2 rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+      {content}
+    </Link>
+  ) : (
+    <div className="flex min-w-0 items-center gap-2 text-left">{content}</div>
   );
 }
 
-function Leader({ leader }) {
+function Leader({ leader, domain }) {
   if (!leader) return null;
 
   const name = leader.is_vacant
@@ -45,25 +49,36 @@ function Leader({ leader }) {
   if (!name) return null;
 
   const role = leader?.role?.name || leader?.position_name || "Role";
-  const avatar = leader?.person?.image_url || leader?.person_avatar_url || null;
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Avatar className="h-8 w-8 shrink-0 rounded-full">
-        <AvatarImage src={avatar || undefined} alt="" />
+  const person = leader?.person || (leader?.person_id ? {
+    id: leader.person_id,
+    name,
+    slug: leader.person_slug,
+    image_url: leader.person_avatar_url,
+  } : null);
+  const href = !leader.is_vacant && person
+    ? getGovernanceHref({ ...person, type: "person", tab: "people", domain })
+    : null;
+  const content = (
+    <>
+      <Avatar className="h-9 w-9 shrink-0 rounded-full">
+        <AvatarImage src={person?.image_url || leader?.person_avatar_url || undefined} alt="" />
         <AvatarFallback className="text-[10px]">
           {getGovernanceInitials(name)}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 leading-tight">
-        <p className="text-[11px] font-medium text-muted-foreground" title={role}>
-          {role}
-        </p>
-        <p className="truncate text-sm font-medium" title={name}>
-          {name}
-        </p>
+        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="truncate text-xs text-muted-foreground">{role}</p>
       </div>
-    </div>
+    </>
+  );
+
+  return href ? (
+    <Link href={href} className="flex min-w-0 items-center gap-2 rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+      {content}
+    </Link>
+  ) : (
+    <div className="flex min-w-0 items-center gap-2">{content}</div>
   );
 }
 
@@ -117,18 +132,18 @@ export default function GovernanceEntityDetails({
 
         {leader && (
           <div className="min-w-0">
-            <InfoLabel>Role</InfoLabel>
+            
             <div className="mt-1">
-              <Leader leader={leader} />
+              <Leader leader={leader} domain={entity.domain} />
             </div>
           </div>
         )}
 
         {parent && (
-          <div className="min-w-0 sm:text-right">
-            <InfoLabel>Reports to</InfoLabel>
-            <div className="mt-1 flex justify-start sm:justify-end">
-              <RelationItem entity={parent} onSelect={onSelect} />
+          <div className="min-w-0">
+            <InfoLabel>Parent organization</InfoLabel>
+            <div className="mt-1">
+              <RelationItem entity={parent} />
             </div>
           </div>
         )}
