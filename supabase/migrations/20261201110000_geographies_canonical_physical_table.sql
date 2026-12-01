@@ -93,7 +93,24 @@ BEGIN
     v_definition := replace(r.definition, 'public.geography_boundary', 'public.geographies');
     v_definition := replace(v_definition, 'public.geography_unit', 'public.geographies');
 
-    v_definition := regexp_replace(v_definition, '((g|geo|gg|child|parent)\.)geography_type\b', '\1type', 'gi');
+    -- Replace longer aliases first so, for example, gg.* is not partially matched as g.*.
+    v_definition := replace(v_definition, 'gg.geography_type', 'gg.type');
+    v_definition := replace(v_definition, 'child.geography_type', 'child.type');
+    v_definition := replace(v_definition, 'parent.geography_type', 'parent.type');
+    v_definition := replace(v_definition, 'geo.geography_type', 'geo.type');
+    v_definition := replace(v_definition, 'g.geography_type', 'g.type');
+    v_definition := replace(v_definition, 'child.boundary_category', 'child.category');
+    v_definition := replace(v_definition, 'g.boundary_category', 'g.category');
+
+    v_definition := replace(v_definition, 'gg.osm_type', '(case when gg.source = ''openstreetmap'' then gg.source_type else null end)');
+    v_definition := replace(v_definition, 'child.osm_type', '(case when child.source = ''openstreetmap'' then child.source_type else null end)');
+    v_definition := replace(v_definition, 'parent.osm_type', '(case when parent.source = ''openstreetmap'' then parent.source_type else null end)');
+    v_definition := replace(v_definition, 'g.osm_type', '(case when g.source = ''openstreetmap'' then g.source_type else null end)');
+
+    v_definition := replace(v_definition, 'gg.osm_id', '(case when gg.source = ''openstreetmap'' and gg.source_id ~ ''^[0-9]+$'' then gg.source_id::bigint else null end)');
+    v_definition := replace(v_definition, 'child.osm_id', '(case when child.source = ''openstreetmap'' and child.source_id ~ ''^[0-9]+$'' then child.source_id::bigint else null end)');
+    v_definition := replace(v_definition, 'parent.osm_id', '(case when parent.source = ''openstreetmap'' and parent.source_id ~ ''^[0-9]+$'' then parent.source_id::bigint else null end)');
+    v_definition := replace(v_definition, 'g.osm_id', '(case when g.source = ''openstreetmap'' and g.source_id ~ ''^[0-9]+$'' then g.source_id::bigint else null end)');
     v_definition := regexp_replace(v_definition, '((g|geo|gg|child|parent)\.)boundary_category\b', '\1category', 'gi');
     v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_type\b', '(case when \2.source = ''openstreetmap'' then \2.source_type else null end)', 'gi');
     v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_id\b', '(case when \2.source = ''openstreetmap'' and \2.source_id ~ ''^[0-9]+$'' then \2.source_id::bigint else null end)', 'gi');
