@@ -4,7 +4,7 @@
 
 | Area | Canonical object | Contract |
 | --- | --- | --- |
-| Geography | `public.geography_unit` | One geography record per boundary or jurisdiction |
+| Geography | `public.geography_unit` | One geography record per boundary or jurisdiction; `public.geography` is reserved by PostGIS |
 | Geography classification | `type`, `category` | Replaces `geography_type`, `boundary_category` |
 | Geography identity | `source`, `source_type`, `source_id` | Provider, provider object type, provider object identifier |
 | Geography external code | `code` | Source code such as an LGD code; uniqueness is scoped by country and geography type |
