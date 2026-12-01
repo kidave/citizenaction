@@ -63,7 +63,7 @@ begin
     v_definition := pg_get_functiondef(r.oid);
     v_definition := regexp_replace(
       v_definition,
-      'RETURNS[[:space:]]+(public\.)?geography_unit([[:space:]]|$)',
+      'RETURNS[[:space:]]+(public\.)?geographies([[:space:]]|$)',
       'RETURNS public.geographies\2',
       'i'
     );
