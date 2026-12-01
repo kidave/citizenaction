@@ -5,65 +5,82 @@ import { Mail, MapPin, Phone, Globe } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getGovernanceInitials, formatGovernanceDate, getGovernanceHref } from "@/utils/governance";
 
-function OfficeholderCard({ organization, position }) {
-  const positionHref = position.slug
-    ? getGovernanceHref({
-        type: "position",
-        tab: "positions",
-        slug: position.slug,
-        parent_slug: organization.slug,
-        domain: organization.domain,
-      })
-    : null;
-  const appointments = position.appointments || [];
+function OfficeholderTable({ organization, positions }) {
+  const rows = positions.flatMap((position) => {
+    const appointments = position.appointments?.length ? position.appointments : [null];
+    return appointments.map((appointment) => ({ position, appointment }));
+  });
 
   return (
-    <div className="min-w-0 rounded-lg border bg-card p-3">
-      {positionHref ? (
-        <Link href={positionHref} className="text-sm font-semibold hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {position.name}
-        </Link>
-      ) : (
-        <p className="text-sm font-semibold">{position.name}</p>
-      )}
-      <div className="mt-3 space-y-3">
-        {appointments.length ? appointments.map((appointment) => {
-          const person = appointment.person;
-          const name = appointment.is_vacant ? "Vacant" : person?.name || "Incumbent not recorded";
-          const personHref = person?.slug ? getGovernanceHref({ ...person, type: "person", tab: "people" }) : null;
-          const personContent = (
-            <>
-              <Avatar className="h-8 w-8 shrink-0 rounded-full">
-                <AvatarImage src={person?.image_url || undefined} alt="" />
-                <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
-              </Avatar>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{name}</span>
-                {appointment.started_at && (
-                  <span className="block text-xs text-muted-foreground">
-                    Since {formatGovernanceDate(appointment.started_at)}
-                  </span>
-                )}
-              </span>
-            </>
-          );
-          return personHref ? (
-            <Link key={appointment.id} href={personHref} className="flex min-w-0 items-center gap-2 rounded-sm hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {personContent}
-            </Link>
-          ) : (
-            <div key={appointment.id} className="flex min-w-0 items-center gap-2">{personContent}</div>
-          );
-        }) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Avatar className="h-8 w-8 shrink-0 rounded-full">
-              <AvatarFallback className="text-[10px]">—</AvatarFallback>
-            </Avatar>
-            Vacant
-          </div>
-        )}
-      </div>
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full min-w-[440px] text-sm">
+        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="px-3 py-2.5 font-medium">Person</th>
+            <th scope="col" className="px-3 py-2.5 font-medium">Position</th>
+            <th scope="col" className="px-3 py-2.5 font-medium">Since</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map(({ position, appointment }, index) => {
+            const person = appointment?.person;
+            const name = appointment?.is_vacant ? "Vacant" : person?.name || "Vacant";
+            const personHref = person?.slug
+              ? getGovernanceHref({ ...person, type: "person", tab: "people" })
+              : null;
+            const positionHref = position.slug
+              ? getGovernanceHref({
+                  type: "position",
+                  tab: "positions",
+                  slug: position.slug,
+                  parent_slug: organization.slug,
+                  domain: organization.domain,
+                })
+              : null;
+
+            return (
+              <tr key={appointment?.id || `${position.id}-vacant-${index}`}>
+                <td className="px-3 py-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Avatar className="h-8 w-8 shrink-0">
+                      <AvatarImage src={person?.image_url || undefined} alt="" />
+                      <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
+                    </Avatar>
+                    {personHref ? (
+                      <Link href={personHref} className="min-w-0 truncate font-medium hover:text-primary hover:underline">{name}</Link>
+                    ) : (
+                      <span className="min-w-0 truncate text-muted-foreground">{name}</span>
+                    )}
+                  </div>
+                </td>
+                <td className="px-3 py-3">
+                  {positionHref ? (
+                    <Link href={positionHref} className="font-medium hover:text-primary hover:underline">{position.name}</Link>
+                  ) : position.name}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">
+                  {appointment?.started_at ? formatGovernanceDate(appointment.started_at) : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
+  );
+}
+
+function ContactLink({ href, icon: Icon, children, external = false }) {
+  return (
+    <a
+      href={href}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noreferrer" : undefined}
+      className="flex min-w-0 items-center gap-2 text-sm text-primary hover:underline"
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="truncate">{children}</span>
+    </a>
   );
 }
 
@@ -87,15 +104,19 @@ export default function GovernanceEntityDetails({
   const websiteHref = entity.website
     ? (/^https?:\/\//i.test(entity.website) ? entity.website : `https://${entity.website}`)
     : null;
+  const hasPhoneAndEmail = Boolean(entity.phone && entity.email);
+  const secondaryContacts = [
+    entity.phone && !hasPhoneAndEmail ? { key: "phone", href: `tel:${entity.phone}`, icon: Phone, label: entity.phone } : null,
+    entity.email && !hasPhoneAndEmail ? { key: "email", href: `mailto:${entity.email}`, icon: Mail, label: entity.email } : null,
+    websiteHref && !hasPhoneAndEmail ? { key: "website", href: websiteHref, icon: Globe, label: entity.website, external: true } : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-5 py-4">
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
         <div className="flex min-w-0 items-center gap-1.5 text-sm">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-medium" title={geography?.name}>
-            {geography?.name || "India"}
-          </span>
+          <span className="truncate font-medium" title={geography?.name}>{geography?.name || "India"}</span>
         </div>
         {entity.valid_from && (
           <p className="truncate text-sm sm:text-right">
@@ -111,11 +132,7 @@ export default function GovernanceEntityDetails({
       {primaryOfficeholders.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Principal officeholders</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {primaryOfficeholders.map((position) => (
-              <OfficeholderCard key={position.id} organization={entity} position={position} />
-            ))}
-          </div>
+          <OfficeholderTable organization={entity} positions={primaryOfficeholders} />
         </section>
       )}
 
@@ -126,24 +143,26 @@ export default function GovernanceEntityDetails({
         </section>
       )}
 
-      {(entity.website || entity.phone || entity.email || entity.address) && (
+      {(entity.phone || entity.email || websiteHref || entity.address) && (
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">Contact information</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {websiteHref && (
-              <a href={websiteHref} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 text-sm text-primary hover:underline">
-                <Globe className="h-4 w-4 shrink-0" /><span className="truncate">{entity.website}</span>
-              </a>
-            )}
-            {entity.phone && (
-              <a href={`tel:${entity.phone}`} className="flex min-w-0 items-center gap-2 text-sm text-primary hover:underline">
-                <Phone className="h-4 w-4 shrink-0" /><span className="truncate">{entity.phone}</span>
-              </a>
-            )}
-            {entity.email && (
-              <a href={`mailto:${entity.email}`} className="flex min-w-0 items-center gap-2 text-sm text-primary hover:underline">
-                <Mail className="h-4 w-4 shrink-0" /><span className="truncate">{entity.email}</span>
-              </a>
+          <div className="space-y-3">
+            {hasPhoneAndEmail ? (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <ContactLink href={`tel:${entity.phone}`} icon={Phone}>{entity.phone}</ContactLink>
+                  <ContactLink href={`mailto:${entity.email}`} icon={Mail}>{entity.email}</ContactLink>
+                </div>
+                {websiteHref && (
+                  <ContactLink href={websiteHref} icon={Globe} external>{entity.website}</ContactLink>
+                )}
+              </>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {secondaryContacts.map((item) => (
+                  <ContactLink key={item.key} href={item.href} icon={item.icon} external={item.external}>{item.label}</ContactLink>
+                ))}
+              </div>
             )}
             {entity.address && (
               <a
@@ -151,7 +170,7 @@ export default function GovernanceEntityDetails({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open office address for ${entity.name || "organization"} in Maps`}
-                className="flex min-w-0 items-start gap-2 text-sm text-primary hover:underline sm:col-span-2"
+                className="flex min-w-0 items-start gap-2 text-sm text-primary hover:underline"
               >
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{entity.address}</span>
