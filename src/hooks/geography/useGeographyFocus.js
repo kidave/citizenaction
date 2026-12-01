@@ -43,7 +43,7 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
     enabled: !!effectiveValue,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("geography_unit")
+        .from("geography_boundary")
         .select(GEOGRAPHY_SELECT)
         .eq("id", effectiveValue)
         .maybeSingle();
@@ -60,7 +60,7 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
     queryFn: async ({ pageParam = 0 }) => {
       const pageSize = 50;
       let query = supabase
-        .from("geography_unit")
+        .from("geography_boundary")
         .select(GEOGRAPHY_SELECT)
         .order("type")
         .order("name")

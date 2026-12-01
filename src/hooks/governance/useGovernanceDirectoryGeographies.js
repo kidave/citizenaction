@@ -17,7 +17,7 @@ export function useGovernanceDirectoryGeographies({ enabled = true } = {}) {
       if (!ids.length) return [];
 
       const { data, error } = await supabase
-        .from("geography_unit")
+        .from("geography_boundary")
         .select("id,name,type")
         .in("id", ids)
         .order("name");
