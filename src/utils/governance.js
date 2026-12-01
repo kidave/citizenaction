@@ -52,7 +52,7 @@ export function getGovernanceHref(entity) {
   const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
     .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
   if (entity.tab === "people" || entity.type === "person") {
-    return entity.slug ? `/governance/person/${entity.slug}` : null;
+    return entity.slug ? `/person/${entity.slug}` : null;
   }
   const basePath = domain ? `/${domain}` : "/governance";
   if (entity.tab === "positions" || entity.type === "position") {
@@ -74,7 +74,7 @@ export function getGovernanceRoute(entity, view = null) {
   const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
     .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
   if (entity.tab === "people" || entity.type === "person") {
-    return { pathname: "/governance/person/[personSlug]", query: { personSlug: entity.slug } };
+    return { pathname: "/person/[personSlug]", query: { personSlug: entity.slug } };
   }
   const basePath = domain ? `/${domain}` : "/governance";
   if (entity.tab === "positions" || entity.type === "position") {
