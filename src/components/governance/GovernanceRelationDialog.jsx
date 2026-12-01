@@ -75,9 +75,7 @@ export default function GovernanceRelationDialog({
   const [categoryId, setCategoryId] = useState("");
   const [imageUrl, setImageUrl] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [validFrom, setValidFrom] = useState(
-    new Date().toISOString().slice(0, 10),
-  );
+  const [validFrom, setValidFrom] = useState("");
   const [status, setStatus] = useState("active");
   const [validTo, setValidTo] = useState("");
   const [activeMode, setActiveMode] = useState(mode);
@@ -107,7 +105,7 @@ export default function GovernanceRelationDialog({
     setCategoryId("");
     setImageUrl(null);
     setSaving(false);
-    setValidFrom(new Date().toISOString().slice(0, 10));
+    setValidFrom("");
     setStatus("active");
     setValidTo("");
     setSelectedParent(null);
