@@ -20,10 +20,16 @@ and upload the GeoJSON to MapTiler Cloud as a vector tileset.
 
 ## Database migration
 
-Apply
-`supabase/migrations/20261110110000_add_geography_geojson_export_rpc.sql`
+Apply the latest canonical export RPC migration,
+`supabase/migrations/20261201150000_canonical_geography_geojson_properties.sql`,
 before running the workflow. It creates a read-only, keyset-paginated RPC
-restricted to the `service_role`.
+restricted to the `service_role`. The exported properties use the database
+column names: `id`, `name`, `official_name`, `slug`, `type`, `category`,
+`parent_id`, `admin_level`, `source`, `source_type`, `source_id`, `code`,
+`source_url`, `metadata`, `center`, `other_names`, `status`, `created_at`,
+and `updated_at`. The PostGIS `geom` column is represented by GeoJSON's
+top-level `geometry`; `country_code` and internal audit user IDs are omitted.
+No legacy property aliases are exported.
 
 ## Local execution
 
@@ -60,4 +66,14 @@ DataMeet `state_code` is retained as provider provenance and is not treated as a
 
 Code uniqueness is scoped by country, geography type and parent. Political codes also include the original DataMeet `state_code` in the uniqueness scope to preserve distinct historical constituencies under merged current administrative parents.
 
-The OSM district fetch workflow remains read-only. It discovers and exports relations; it does not write them to Supabase. Any future OSM import must keep the OSM relation ID in `source_id` and populate `code` only from an authoritative LGD code, never from the relation ID.
+The OSM district workflow compares the OSM relation version against
+`public.geographies.metadata.osm_version`. It fetches full boundary geometry
+only for new relations or relations whose OSM version changed. The default
+workflow mode is a dry run; selecting the explicit `sync` input applies the
+delta through the service-role-only `sync_osm_districts` RPC. The RPC matches
+OSM rows by `source='openstreetmap'`, `source_type='relation'`, and
+`source_id`; it inserts new districts, updates changed geometries/attributes,
+and leaves unchanged rows untouched. It never deletes districts missing from
+an Overpass response. OSM relation IDs remain in `source_id`; `code` is
+populated only from a numeric `ref:LGD:district` tag and never from the OSM
+relation ID.
