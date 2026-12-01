@@ -111,9 +111,6 @@ BEGIN
     v_definition := replace(v_definition, 'child.osm_id', '(case when child.source = ''openstreetmap'' and child.source_id ~ ''^[0-9]+$'' then child.source_id::bigint else null end)');
     v_definition := replace(v_definition, 'parent.osm_id', '(case when parent.source = ''openstreetmap'' and parent.source_id ~ ''^[0-9]+$'' then parent.source_id::bigint else null end)');
     v_definition := replace(v_definition, 'g.osm_id', '(case when g.source = ''openstreetmap'' and g.source_id ~ ''^[0-9]+$'' then g.source_id::bigint else null end)');
-    v_definition := regexp_replace(v_definition, '((g|geo|gg|child|parent)\.)boundary_category\b', '\1category', 'gi');
-    v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_type\b', '(case when \2.source = ''openstreetmap'' then \2.source_type else null end)', 'gi');
-    v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_id\b', '(case when \2.source = ''openstreetmap'' and \2.source_id ~ ''^[0-9]+$'' then \2.source_id::bigint else null end)', 'gi');
 
     v_definition := replace(v_definition, 'select id, geography_type, country_code', 'select id, type as geography_type, country_code');
     v_definition := replace(v_definition, 'and geography_type=', 'and type=');
