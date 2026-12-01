@@ -42,7 +42,7 @@ import {
 
 function emptyForm(record, defaultDomain = null) {
   const metadata = record?.metadata || {};
-  const domain = defaultDomain ?? null;
+  const domain = defaultDomain ?? record?.domain ?? null;
   return {
     name: record?.name || "",
     shortName: record?.short_name || "",
@@ -54,7 +54,7 @@ function emptyForm(record, defaultDomain = null) {
     status: record?.status || "active",
     validFrom: record?.valid_from
       ? String(record.valid_from).slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      : "",
     validTo: record?.valid_to ? String(record.valid_to).slice(0, 10) : "",
     imageUrl: record?.image_url || "",
     imageSourceUrl: "",
@@ -448,8 +448,11 @@ export default function GovernanceOrganizationSheet({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Valid from</Label>
+                <Label>Valid from <span className="text-destructive">*</span></Label>
                 <Input type="date" value={form.validFrom} onChange={(event) => setField("validFrom", event.target.value)} disabled={busy} />
+                <p className="text-xs text-muted-foreground">
+                  Required. Enter the date this organisation officially became effective.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label>Valid to</Label>
