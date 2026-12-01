@@ -31,6 +31,8 @@ BEGIN
 END;
 $preflight$;
 
+DROP INDEX IF EXISTS public.geographies_code_country_type_uidx;
+
 WITH state_codes(name,code) AS (VALUES
  ('Andaman and Nicobar Islands','35'),('Andhra Pradesh','28'),('Arunachal Pradesh','12'),
  ('Assam','18'),('Bihar','10'),('Chandigarh','4'),('Chhattisgarh','22'),
@@ -60,7 +62,6 @@ WHERE source='datameet'
   AND code IS NULL
   AND nullif(metadata->>'constituency_number','') ~ '^[0-9]+$';
 
-DROP INDEX IF EXISTS public.geographies_code_country_type_uidx;
 CREATE UNIQUE INDEX geographies_code_country_type_parent_uidx
 ON public.geographies (
  country_code,type,
