@@ -46,6 +46,8 @@ jobs:
       - name: Validate geography scripts syntax
         run: |
           python -m py_compile scripts/geography/export_geojson.py
+          python -m py_compile scripts/geography/sync_osm_districts.py
+          python -m unittest scripts.geography.test_export_geojson scripts.geography.test_sync_osm_districts -v
 
       # Only trusted runs on main may access the Supabase service-role secret.
       # Pull requests still validate the exporter syntax but never execute it.
