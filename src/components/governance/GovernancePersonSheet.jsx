@@ -128,7 +128,7 @@ export default function GovernancePersonSheet({
 
     const load = async () => {
       setLoadingRecord(true);
-      const [personResult, statesResult, servicesResult, educationResult, serviceLinksResult, educationLinksResult] = await Promise.all([
+      const [personResult, statesResult, servicesResult, educationPageOne, educationPageTwo, serviceLinksResult, educationLinksResult] = await Promise.all([
         isEditing
           ? supabase.from("person")
               .select("id,name,website,image_url,metadata,birth_date,date_of_death,hometown_geography_id")
@@ -136,13 +136,14 @@ export default function GovernancePersonSheet({
           : Promise.resolve({ data: null, error: null }),
         supabase.from("geographies").select("id,name").eq("type", "state").eq("country_code", "IN").order("name"),
         supabase.from("service").select("id,name,abbreviation").eq("status", "active").order("name"),
-        supabase.from("education").select("id,name,institution_type").eq("is_active", true).order("name"),
+        supabase.from("education").select("id,name,institution_type").eq("is_active", true).order("name").range(0, 999),
+        supabase.from("education").select("id,name,institution_type").eq("is_active", true).order("name").range(1000, 1999),
         isEditing ? supabase.from("person_service").select("service_id").eq("person_id", record.id) : Promise.resolve({ data: [], error: null }),
         isEditing ? supabase.from("person_education").select("education_id").eq("person_id", record.id) : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (cancelled) return;
-      const results = [personResult, statesResult, servicesResult, educationResult, serviceLinksResult, educationLinksResult];
+      const results = [personResult, statesResult, servicesResult, educationPageOne, educationPageTwo, serviceLinksResult, educationLinksResult];
       const failed = results.find((result) => result.error);
       if (failed) {
         toast.error(failed.error.message || "Unable to load person details");
@@ -153,7 +154,7 @@ export default function GovernancePersonSheet({
       const person = personResult.data;
       setStates(statesResult.data || []);
       setServices(servicesResult.data || []);
-      setEducationOptions(educationResult.data || []);
+      setEducationOptions([...(educationPageOne.data || []), ...(educationPageTwo.data || [])]);
 
       let hometownStateId = "";
       let districtsData = [];
