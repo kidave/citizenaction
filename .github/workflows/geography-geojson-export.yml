@@ -86,6 +86,7 @@ jobs:
           invalid = []
           statuses = Counter()
           missing_codes = 0
+          assigned_codes = 0
           for index, feature in enumerate(features):
               properties = feature.get("properties") or {}
               absent_keys = [field for field in required_keys if field not in properties]
@@ -102,6 +103,8 @@ jobs:
                   invalid.append((index, absent_keys, missing_values))
               if properties.get("code") is None:
                   missing_codes += 1
+              else:
+                  assigned_codes += 1
               statuses[str(properties.get("status", "missing"))] += 1
 
           if invalid:
@@ -112,6 +115,7 @@ jobs:
               raise SystemExit(f"Invalid canonical geography attributes: {sample}")
 
           print(f"Validated {len(features):,} features.")
+          print(f"Features with an assigned code: {assigned_codes:,}.")
           print(f"Features without an assigned code: {missing_codes:,} (allowed pending source reconciliation).")
           print("Status counts: " + ", ".join(f"{key}={value}" for key, value in sorted(statuses.items())))
           print("Canonical property keys and source-specific identities are valid.")
@@ -137,6 +141,7 @@ jobs:
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"
             echo "- Required attributes: id, name, type, category, source, source_type, source_id, status; code is nullable"
+            echo "- Identifier semantics: source_id is provider identity; code is LGD or constituency number where reconciled"
             echo "- Batch size: 250"
             echo "- Artifact: citizenaction-geographies-\${GITHUB_RUN_NUMBER}"
             echo "- MapTiler publication: manual upload; this workflow does not modify the live tileset"
