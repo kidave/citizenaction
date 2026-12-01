@@ -17,7 +17,6 @@ export default function GovernanceEntityModal({
   entity,
   childEntities = [],
   canEdit = false,
-  onSelect,
   onSaved,
   onDeleted,
   onEdit,
