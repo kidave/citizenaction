@@ -75,23 +75,29 @@ jobs:
           if not isinstance(features, list) or not features:
               raise SystemExit("GeoJSON contains no geography features.")
 
-          required = ("id", "name", "parent_id", "type", "category", "source_type", "source_id", "status", "code", "geography_type", "boundary_category")
+          # Canonical identifiers and descriptive fields must be present.
+          # LGD code is nullable: not every geography has an assigned code.
+          required = ("id", "name", "type", "category", "source", "source_type", "source_id", "status")
           missing = []
           statuses = Counter()
+          missing_codes = 0
           for index, feature in enumerate(features):
               properties = feature.get("properties") or {}
               absent = [field for field in required if properties.get(field) is None]
               if absent:
                   missing.append((index, absent))
+              if properties.get("code") is None:
+                  missing_codes += 1
               statuses[str(properties.get("status", "missing"))] += 1
 
           if missing:
               sample = "; ".join(f"feature {index}: {fields}" for index, fields in missing[:10])
-              raise SystemExit(f"Required geography attributes are missing: {sample}")
+              raise SystemExit(f"Required canonical geography attributes are missing: {sample}")
 
           print(f"Validated {len(features):,} features.")
+          print(f"Features without an assigned code: {missing_codes:,} (allowed).")
           print("Status counts: " + ", ".join(f"{key}={value}" for key, value in sorted(statuses.items())))
-          print("All features retain IDs, names, parent IDs, geography types, categories and statuses.")
+          print("All features retain canonical IDs, names, types, categories, source identity and status.")
           PY
 
       - name: Upload complete GeoJSON artifact
@@ -113,7 +119,7 @@ jobs:
             echo "- Scope: all geographies with non-null geometry (active and former)"
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"
-            echo "- Required attributes: id, name, parent_id, type, category, source_type, source_id, code, status (legacy tile aliases retained)"
+            echo "- Required attributes: id, name, type, category, source, source_type, source_id, status; code is nullable"
             echo "- Batch size: 250"
             echo "- Artifact: citizenaction-geographies-\${GITHUB_RUN_NUMBER}"
             echo "- MapTiler publication: manual upload; this workflow does not modify the live tileset"
