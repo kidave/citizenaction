@@ -112,7 +112,7 @@ def validate_feature(feature: Any) -> str:
 
     non_scalar = [
         key for key, value in properties.items()
-        if value is not None and not isinstance(value, (str, int, float, bool))
+        if not isinstance(value, (str, int, float, bool))
     ]
     if non_scalar:
         raise RuntimeError(
