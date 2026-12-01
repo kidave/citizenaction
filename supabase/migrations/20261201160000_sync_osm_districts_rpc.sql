@@ -43,8 +43,8 @@ BEGIN
     incoming_code := nullif(btrim(properties->>'code'), '');
     incoming_metadata := coalesce(properties->'metadata', '{}'::jsonb);
 
-    IF properties->>'source' <> 'openstreetmap'
-       OR properties->>'source_type' <> 'relation'
+    IF properties->>'source' IS DISTINCT FROM 'openstreetmap'
+       OR properties->>'source_type' IS DISTINCT FROM 'relation'
        OR source_id_value IS NULL
        OR source_id_value !~ '^[0-9]+$'
        OR state_source_id_value IS NULL
@@ -127,11 +127,12 @@ BEGIN
         OR NOT ST_Equals(existing_row.geom, geometry_value);
       fields_changed :=
         existing_row.name IS DISTINCT FROM properties->>'name'
-        OR existing_row.official_name IS DISTINCT FROM nullif(properties->>'official_name', '')
+        OR (nullif(properties->>'official_name', '') IS NOT NULL
+            AND existing_row.official_name IS DISTINCT FROM nullif(properties->>'official_name', ''))
         OR existing_row.parent_id IS DISTINCT FROM parent_value
         OR existing_row.admin_level IS DISTINCT FROM 5
         OR existing_row.source_url IS DISTINCT FROM nullif(properties->>'source_url', '')
-        OR existing_row.center IS DISTINCT FROM center_value
+        OR (center_value IS NOT NULL AND existing_row.center IS DISTINCT FROM center_value)
         OR (existing_row.code IS NULL AND incoming_code IS NOT NULL)
         OR existing_row.metadata IS DISTINCT FROM (coalesce(existing_row.metadata, '{}'::jsonb) || incoming_metadata);
 
@@ -139,11 +140,11 @@ BEGIN
         UPDATE public.geographies
         SET
           name = properties->>'name',
-          official_name = nullif(properties->>'official_name', ''),
+          official_name = coalesce(nullif(properties->>'official_name', ''), official_name),
           parent_id = parent_value,
           admin_level = 5,
           source_url = nullif(properties->>'source_url', ''),
-          center = center_value,
+          center = coalesce(center_value, center),
           code = coalesce(code, incoming_code),
           metadata = coalesce(metadata, '{}'::jsonb) || incoming_metadata,
           geom = CASE WHEN geometry_changed THEN geometry_value ELSE geom END,
