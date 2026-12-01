@@ -179,74 +179,66 @@ export default function GovernancePersonSheet({
       }
 
       const created = await createPerson(baseParams);
-
       if (!created?.id) {
         throw new Error("Person was created but no person ID was returned.");
       }
 
-      if (form.imageUrl) {
-        const marker = "/storage/v1/object/public/governance/";
-        const imageUrl = form.imageUrl.split("?")[0];
-        const markerIndex = imageUrl.indexOf(marker);
-        const draftPath =
-          markerIndex >= 0
+      let finalRecord = created;
+      let imageError = null;
+
+      try {
+        if (form.imageUrl) {
+          const marker = "/storage/v1/object/public/governance/";
+          const imageUrl = form.imageUrl.split("?")[0];
+          const markerIndex = imageUrl.indexOf(marker);
+          const draftPath = markerIndex >= 0
             ? decodeURIComponent(imageUrl.slice(markerIndex + marker.length))
             : null;
 
-        if (draftPath?.startsWith(`person/draft-${draftId}`)) {
-          const extension = draftPath.split(".").pop() || "jpg";
-          const finalPath = `person/${created.id}.${extension}`;
-          const publicUrl = await moveGovernanceFile(draftPath, finalPath);
+          if (draftPath?.startsWith(`person/draft-${draftId}`)) {
+            const extension = draftPath.split(".").pop() || "jpg";
+            const finalPath = `person/${created.id}.${extension}`;
+            const publicUrl = await moveGovernanceFile(draftPath, finalPath);
+            finalRecord = await updatePerson({
+              p_person_id: created.id,
+              p_name: form.name.trim(),
+              p_image_url: publicUrl,
+              p_metadata: null,
+            });
+          }
+        }
 
-          await updatePerson({
+        if (form.imageSourceUrl.trim()) {
+          if (!isValidGovernanceImageUrl(form.imageSourceUrl.trim())) {
+            throw new Error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
+          }
+
+          setImportingImage(true);
+          const imported = await importPersonImage({
+            personId: created.id,
+            sourceUrl: form.imageSourceUrl.trim(),
+          });
+          finalRecord = await updatePerson({
             p_person_id: created.id,
             p_name: form.name.trim(),
-                p_image_url: publicUrl,
+            p_image_url: imported.imageUrl,
             p_metadata: null,
           });
-
-          setForm((current) => ({ ...current, imageUrl: publicUrl }));
         }
+      } catch (error) {
+        imageError = error;
       }
 
-      if (form.imageSourceUrl.trim()) {
-        if (!isValidGovernanceImageUrl(form.imageSourceUrl.trim())) {
-          throw new Error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
-        }
-
-        setImportingImage(true);
-
-        const imported = await importPersonImage({
-          personId: created.id,
-          sourceUrl: form.imageSourceUrl.trim(),
-        });
-
-        const updated = await updatePerson({
-          p_person_id: created.id,
-          p_name: form.name.trim(),
-            p_image_url: imported.imageUrl,
-          p_metadata: null,
-        });
-
-        setForm((current) => ({
-          ...current,
-          imageUrl: imported.imageUrl,
-          imageSourceUrl: "",
-        }));
-
-        setImportingImage(false);
-        toast.success("Person created with image");
-        await onSaved?.(updated);
-      } else {
-        toast.success("Person created");
-        await onSaved?.(created);
+      await onSaved?.(finalRecord);
+      toast.success("Person created");
+      if (imageError) {
+        toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
       }
-
       onOpenChange?.(false);
     } catch (error) {
-      setImportingImage(false);
-      toast.error(error?.message || "Unable to save person");
+      toast.error(error?.message || "Unable to create person");
     } finally {
+      setImportingImage(false);
       setLoading(false);
     }
   };
