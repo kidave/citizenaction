@@ -561,14 +561,13 @@ export default function GovernancePersonSheet({
                   values={form.educationIds}
                   options={educationSelectOptions.filter((item) => {
                     if (!educationStateId && !educationDistrictId) return true;
-                    const selectedDistrict = educationDistricts.find((district) => district.id === educationDistrictId);
                     const districtIds = educationDistricts
                       .filter((district) => educationDistrictId
                         ? district.id === educationDistrictId
                         : district.parent_id === educationStateId)
                       .map((district) => district.id);
                     const selectedIds = new Set(form.educationIds.filter(Boolean));
-                    return (item.geography_id && districtIds.includes(item.geography_id)) || selectedIds.has(item.value);
+                    return (item.geographyId && districtIds.includes(item.geographyId)) || selectedIds.has(item.value);
                   })}
                   onChange={(value) => setField("educationIds", value)}
                   disabled={busy}
