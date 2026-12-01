@@ -17,7 +17,10 @@ It uses the repository's existing GitHub Actions secrets:
 
 The completed `citizenaction-geographies.geojson` is uploaded as a workflow
 artifact for 30 days. Download the artifact from the completed workflow run
-and upload the GeoJSON to MapTiler Cloud as a vector tileset.
+and update the existing MapTiler Cloud tileset referenced by
+`TILESET_ID` in `src/components/geography/GeographyTilesMap.jsx` (currently
+`01a22557-2c61-7e35-b1bb-faae9162ae25`). Do not create a duplicate tileset;
+if the target tileset changes, update `TILESET_ID` in the same code change.
 
 ## Database migration
 
