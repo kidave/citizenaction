@@ -81,15 +81,16 @@ jobs:
 
           # Validate the canonical property schema without requiring every
           # geography to have a code or source identity.
-          required_keys = (
+          required_keys = {"id", "name", "type", "source", "status"}
+          allowed_keys = {
               "id", "name", "official_name", "slug", "type", "category",
               "parent_id", "admin_level", "source", "source_type", "source_id",
-              "code", "source_url", "metadata", "center", "other_names",
-              "status", "created_at", "updated_at"
-          )
+              "code", "source_url", "status"
+          }
           deprecated_keys = {
               "geography_type", "boundary_category", "osm_type", "osm_id", "lgd_code",
-              "country_code"
+              "country_code", "metadata", "center", "other_names",
+              "created_at", "updated_at", "created_by", "updated_by"
           }
           invalid = []
           statuses = Counter()
@@ -97,8 +98,13 @@ jobs:
           assigned_codes = 0
           for index, feature in enumerate(features):
               properties = feature.get("properties") or {}
-              absent_keys = [field for field in required_keys if field not in properties]
+              absent_keys = sorted(required_keys - set(properties))
               deprecated = sorted(deprecated_keys.intersection(properties))
+              unknown = sorted(set(properties) - allowed_keys)
+              non_scalar = sorted(
+                  key for key, value in properties.items()
+                  if not isinstance(value, (str, int, float, bool))
+              )
               missing_values = [
                   field for field in ("id", "name", "type", "source", "status")
                   if properties.get(field) is None
@@ -114,8 +120,8 @@ jobs:
                   missing_values.append("other_names (must be array)")
               if feature.get("geometry") is None:
                   missing_values.append("geometry")
-              if absent_keys or deprecated or missing_values:
-                  invalid.append((index, absent_keys, deprecated, missing_values))
+              if absent_keys or deprecated or unknown or non_scalar or missing_values:
+                  invalid.append((index, absent_keys, deprecated, unknown, non_scalar, missing_values))
               if properties.get("code") is None:
                   missing_codes += 1
               else:
@@ -124,8 +130,8 @@ jobs:
 
           if invalid:
               sample = "; ".join(
-                  f"feature {index}: missing keys={keys}, deprecated keys={deprecated}, invalid values={values}"
-                  for index, keys, deprecated, values in invalid[:10]
+                  f"feature {index}: missing keys={keys}, deprecated keys={deprecated}, unknown keys={unknown}, non-scalar keys={non_scalar}, invalid values={values}"
+                  for index, keys, deprecated, unknown, non_scalar, values in invalid[:10]
               )
               raise SystemExit(f"Invalid canonical geography attributes: {sample}")
 
@@ -155,7 +161,7 @@ jobs:
             echo "- Scope: all geographies with non-null geometry (active and former)"
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"
-            echo "- Properties: canonical public.geographies column names; geom is represented as GeoJSON geometry; country_code and internal audit user IDs are omitted"
+            echo "- Properties: scalar public.geographies column names only; geom is represented as GeoJSON geometry; nested metadata/center/other_names and internal audit columns remain in Supabase"
             echo "- Identifier semantics: source/source_type/source_id are provider identity; code is the LGD or constituency number where reconciled"
             echo "- Batch size: 250"
             echo "- Artifact: citizenaction-geographies-\${GITHUB_RUN_NUMBER}"
