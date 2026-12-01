@@ -6,17 +6,18 @@ export function useGovernanceEntityDetails(entityId, enabled = true) {
     queryKey: ["governance-entity-details", entityId],
     enabled: Boolean(entityId) && enabled,
     queryFn: async () => {
-      const [leaderResult, attachmentResult, linkResult, geographyResult] = await Promise.all([
+      const [leaderResult, attachmentResult, linkResult, geographyResult, organizationResult] = await Promise.all([
         supabase.rpc("get_governance_leader_at", { p_entity_id: entityId, p_at: new Date().toISOString() }),
         supabase.from("attachment").select("*").eq("governance_id", entityId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
         supabase.from("link").select("*").eq("governance_id", entityId).order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
-        supabase.from("governance").select("geography_id").eq("id", entityId).maybeSingle(),
+        supabase.from("governance").select("geography_id,email,phone,website,address,metadata").eq("id", entityId).maybeSingle(),
       ]);
 
       if (leaderResult.error) throw leaderResult.error;
       if (attachmentResult.error) throw attachmentResult.error;
       if (linkResult.error) throw linkResult.error;
       if (geographyResult.error) throw geographyResult.error;
+      if (organizationResult.error) throw organizationResult.error;
       let geography = null;
       if (geographyResult.data?.geography_id) {
         const { data, error } = await supabase.from("geographies")
@@ -44,7 +45,17 @@ export function useGovernanceEntityDetails(entityId, enabled = true) {
         };
       }
 
+      const organization = organizationResult.data || {};
+      const metadata = organization.metadata || {};
+      const contact = {
+        email: organization.email || metadata.official_email || null,
+        phone: organization.phone || metadata.official_phone || null,
+        website: organization.website || metadata.website || null,
+        address: organization.address || metadata.office_address || null,
+      };
+
       return {
+        contact,
         leader,
         geography,
         geographyId: geographyResult.data?.geography_id || null,
