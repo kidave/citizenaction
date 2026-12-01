@@ -74,8 +74,8 @@ function buildFeatureFilter({ parentId, selectedId, category, geographyType }) {
     "all",
     ["==", ["get", "status"], "active"],
     ...(showAll ? [] : [["==", ["get", "parent_id"], parentId]]),
-    ["==", ["get", "boundary_category"], childCategory],
-    ...(geographyType ? [["==", ["get", "geography_type"], geographyType]] : []),
+    ["==", ["get", "category"], childCategory],
+    ...(geographyType ? [["==", ["get", "type"], geographyType]] : []),
   ];
   if (!selectedId) return children;
   return ["any", ["all", ["==", ["get", "id"], selectedId], ["==", ["get", "status"], "active"]], children];
@@ -299,8 +299,8 @@ export default function GeographyTilesMap({
             name: properties.name || properties.official_name || "Unnamed boundary",
             official_name: properties.official_name || null,
             parent_id: properties.parent_id || null,
-            geography_type: properties.geography_type || "other",
-            boundary_category: properties.boundary_category || "administrative",
+            geography_type: properties.type || "other",
+            boundary_category: properties.category || "administrative",
             status: properties.status || "active",
             center,
             bounds,
