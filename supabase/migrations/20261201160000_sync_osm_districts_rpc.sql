@@ -134,7 +134,7 @@ BEGIN
         OR existing_row.source_url IS DISTINCT FROM nullif(properties->>'source_url', '')
         OR (center_value IS NOT NULL AND existing_row.center IS DISTINCT FROM center_value)
         OR (existing_row.code IS NULL AND incoming_code IS NOT NULL)
-        OR existing_row.metadata IS DISTINCT FROM (coalesce(existing_row.metadata, '{}'::jsonb) || incoming_metadata);
+        OR existing_row.metadata IS DISTINCT FROM ((coalesce(existing_row.metadata, '{}'::jsonb) - 'lgd_code') || (incoming_metadata - 'lgd_code'));
 
       IF geometry_changed OR fields_changed THEN
         UPDATE public.geographies
@@ -146,7 +146,7 @@ BEGIN
           source_url = nullif(properties->>'source_url', ''),
           center = coalesce(center_value, center),
           code = coalesce(code, incoming_code),
-          metadata = coalesce(metadata, '{}'::jsonb) || incoming_metadata,
+          metadata = (coalesce(metadata, '{}'::jsonb) - 'lgd_code') || (incoming_metadata - 'lgd_code'),
           geom = CASE WHEN geometry_changed THEN geometry_value ELSE geom END,
           updated_at = now()
         WHERE id = existing_row.id;
@@ -172,7 +172,7 @@ BEGIN
         source_id_value,
         incoming_code,
         nullif(properties->>'source_url', ''),
-        incoming_metadata,
+        incoming_metadata - 'lgd_code',
         center_value,
         geometry_value,
         'active'
