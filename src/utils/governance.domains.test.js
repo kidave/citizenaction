@@ -19,9 +19,9 @@ describe("governance domain routes", () => {
   it("routes people globally and positions through their organization domain", () => {
     const person = { type: "person", slug: "member-one", domain: "legislature" };
     const position = { type: "position", slug: "commissioner", parent_slug: "municipal-corporation", domain: "executive" };
-    expect(getGovernanceHref(person)).toBe("/governance/person/member-one");
+    expect(getGovernanceHref(person)).toBe("/person/member-one");
     expect(getGovernanceRoute(person)).toEqual({
-      pathname: "/governance/person/[personSlug]",
+      pathname: "/person/[personSlug]",
       query: { personSlug: "member-one" },
     });
     expect(getGovernanceHref(position)).toBe("/executive/municipal-corporation/commissioner");
