@@ -58,20 +58,11 @@ function Leader({ leader }) {
   );
 }
 
-function InfoLabel({ children }) {
-  return (
-    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-      {children}
-    </p>
-  );
-}
-
 export default function GovernanceEntityDetails({
   entity,
   leader,
   geography = null,
   isLoading = false,
-  canEdit = false,
 }) {
   if (!entity) return null;
 
@@ -106,10 +97,7 @@ export default function GovernanceEntityDetails({
 
         {leader && (
           <div className="min-w-0">
-            
-            <div className="mt-1">
-              <Leader leader={leader} />
-            </div>
+            <Leader leader={leader} />
           </div>
         )}
 
