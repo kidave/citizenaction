@@ -302,7 +302,8 @@ export default function GeographyTilesMap({
           if (!properties?.id) return;
 
           const bounds = getGeometryBounds(event.features?.[0]?.geometry);
-          if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 17, duration: 450 });
+          // Camera movement is coordinated by the parent after the canonical
+          // geography row and its full geometry have been loaded.
           const center = bounds ? { lat: (bounds[0][1] + bounds[1][1]) / 2, lng: (bounds[0][0] + bounds[1][0]) / 2 } : event?.lngLat ? { lat: event.lngLat.lat, lng: event.lngLat.lng } : null;
           onFeatureClickRef.current?.({
             id: properties.id,
@@ -345,16 +346,18 @@ export default function GeographyTilesMap({
     const map = mapRef.current;
     if (!map) return;
 
-    if (!focusEnabled) return;
-
-    const focusKey = [selectedId || parentId || "india", lat, lng, zoom, JSON.stringify(selectedBounds || null)].join(":");
-    if (lastFocusRef.current !== focusKey) {
-      if (selectedBounds?.length === 2) {
-        map.fitBounds(selectedBounds, { padding: 48, maxZoom: 17, duration: 450 });
-      } else {
-        map.flyTo({ center: [Number(lng) || 78.9629, Number(lat) || 20.5937], zoom, duration: 450 });
+    // Camera focus can be deferred until full geometry bounds are available.
+    // Keep layer filters responsive even while the camera is waiting.
+    if (focusEnabled) {
+      const focusKey = [selectedId || parentId || "india", lat, lng, zoom, JSON.stringify(selectedBounds || null)].join(":");
+      if (lastFocusRef.current !== focusKey) {
+        if (selectedBounds?.length === 2) {
+          map.fitBounds(selectedBounds, { padding: 48, maxZoom: 17, duration: 650 });
+        } else {
+          map.flyTo({ center: [Number(lng) || 78.9629, Number(lat) || 20.5937], zoom, duration: 650 });
+        }
+        lastFocusRef.current = focusKey;
       }
-      lastFocusRef.current = focusKey;
     }
 
     if (!map.getLayer(FILL_LAYER_ID) || !map.getLayer(LINE_LAYER_ID)) return;
