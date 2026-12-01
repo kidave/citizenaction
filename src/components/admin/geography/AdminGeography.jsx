@@ -32,9 +32,9 @@ export default function AdminGeography({ embedded = false }) {
   const { data: result = { rows: [], count: 0 }, isLoading, error } = useQuery({
     queryKey: queryKeys.geography.list({ category, type, search: query.trim(), page, pageSize }),
     queryFn: async () => {
-      let request = supabase.from("geographies").select("id,name,official_name,other_names,status,geography_type,boundary_category,parent_id,country_code,source_id,source_type,osm_type,osm_id,admin_level,source,source_url", { count: "exact" }).order("name", { ascending: true }).range(page * pageSize, page * pageSize + pageSize - 1);
-      if (category !== "all") request = request.eq("boundary_category", category);
-      if (type !== "all") request = request.eq("geography_type", type);
+      let request = supabase.from("geography").select("id,name,official_name,other_names,status,type,category,parent_id,country_code,source_type,source_id,code,admin_level,source,source_url", { count: "exact" }).order("name", { ascending: true }).range(page * pageSize, page * pageSize + pageSize - 1);
+      if (category !== "all") request = request.eq("category", category);
+      if (type !== "all") request = request.eq("type", type);
       const needle = query.trim();
       if (needle) request = request.or(`name.ilike.%${needle}%,official_name.ilike.%${needle}%`);
       const { data, count, error } = await request;
@@ -50,7 +50,7 @@ export default function AdminGeography({ embedded = false }) {
   const totalCount = result.count;
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const parentIds = [...new Set(rows.map((row) => row.parent_id).filter(Boolean))];
-  const { data: parentRows = [] } = useQuery({ queryKey: ["admin-geography-parents", parentIds], enabled: parentIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name").in("id", parentIds); if (error) throw error; return data || []; } });
+  const { data: parentRows = [] } = useQuery({ queryKey: ["admin-geography-parents", parentIds], enabled: parentIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geography").select("id,name").in("id", parentIds); if (error) throw error; return data || []; } });
   const parentNames = new Map(parentRows.map((item) => [item.id, item.name]));
 
   const remove = async (id) => {
@@ -85,11 +85,12 @@ export default function AdminGeography({ embedded = false }) {
       </div>
       <Card><CardContent className="p-0">
         {isLoading ? <div className="p-8 text-center text-sm text-muted-foreground">Loading geography…</div> : error ? <div className="p-8 text-center text-sm text-destructive">Unable to load geography.</div> : rows.length === 0 ? <div className="p-10 text-center"><MapPinned className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-medium">No geography found</p><p className="mt-1 text-sm text-muted-foreground">Add a geography and upload its boundary.</p></div> : <Table>
-          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead>Type</TableHead><TableHead>Parent</TableHead><TableHead>Status</TableHead><TableHead>Source</TableHead><TableHead className="w-[88px] text-right">Actions</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>LGD code</TableHead><TableHead>Category</TableHead><TableHead>Type</TableHead><TableHead>Parent</TableHead><TableHead>Status</TableHead><TableHead>Source</TableHead><TableHead className="w-[88px] text-right">Actions</TableHead></TableRow></TableHeader>
           <TableBody>{rows.map((row) => <TableRow key={row.id}>
             <TableCell className="min-w-[180px]"><div className="font-medium">{row.name}</div>{row.official_name && row.official_name !== row.name && <div className="text-xs text-muted-foreground">{row.official_name}</div>}{row.other_names?.length > 0 && <div className="text-xs text-muted-foreground">Also: {row.other_names.join(", ")}</div>}</TableCell>
-            <TableCell className="whitespace-nowrap"><Badge variant="secondary">{row.boundary_category ? row.boundary_category.replace("_", " ") : "Administrative"}</Badge></TableCell>
-            <TableCell className="whitespace-nowrap">{getGeographyTypeLabel(row.geography_type)}</TableCell>
+            <TableCell className="whitespace-nowrap tabular-nums">{row.code || "—"}</TableCell>
+            <TableCell className="whitespace-nowrap"><Badge variant="secondary">{row.category ? row.category.replace("_", " ") : "Administrative"}</Badge></TableCell>
+            <TableCell className="whitespace-nowrap">{getGeographyTypeLabel(row.type)}</TableCell>
             <TableCell className="max-w-[180px] truncate">{row.parent_id ? (parentNames.get(row.parent_id) || "Loading…") : <span className="text-muted-foreground">—</span>}</TableCell>
             <TableCell><Badge variant={row.status === "defunct" ? "destructive" : row.status === "former" ? "outline" : "secondary"}>{row.status || "active"}</Badge></TableCell>
             <TableCell><div>{row.source || "—"}</div>{row.source_id && <div className="text-xs text-muted-foreground">{row.source_type ? row.source_type + ": " : ""}{row.source_id}</div>}</TableCell>

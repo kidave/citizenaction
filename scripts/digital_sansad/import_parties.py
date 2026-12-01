@@ -61,7 +61,7 @@ def fetch_parties(base_url: str, key: str) -> list[dict[str, Any]]:
         response = request(
             "GET", url, key,
             params={
-                "select": "id,name,short_name,slug,type,domain,source_system,source_id,metadata",
+                "select": "id,name,short_name,slug,type,domain,source,source_id,metadata",
                 "type": "eq.political_party",
                 "limit": size,
                 "offset": offset,
@@ -109,7 +109,7 @@ def main() -> int:
                 raise ValueError(f"Duplicate party_code {source_id!r} in source file; refusing to import.")
             seen_codes.add(source_id)
             parties.append({
-                "source_system": SOURCE_SYSTEM,
+                "source": SOURCE_SYSTEM,
                 "source_id": source_id,
                 "name": name,
                 "short_name": short_name,
@@ -133,7 +133,7 @@ def main() -> int:
         existing = fetch_parties(base_url, key) if base_url and key else []
         by_source: dict[str, dict[str, Any]] = {}
         for row in existing:
-            if row.get("source_system") == SOURCE_SYSTEM and clean(row.get("source_id")):
+            if row.get("source") == SOURCE_SYSTEM and clean(row.get("source_id")):
                 source_id = clean(row.get("source_id"))
                 if source_id in by_source:
                     raise ValueError(f"Duplicate existing governance source identity {SOURCE_SYSTEM}:{source_id}; fix before importing.")
@@ -159,7 +159,7 @@ def main() -> int:
                     or normalize(clean(row.get("slug")).replace("-", " ")) in labels
                 ]
                 conflicting_source_match = any(
-                    row.get("source_system") == SOURCE_SYSTEM
+                    row.get("source") == SOURCE_SYSTEM
                     and clean(row.get("source_id"))
                     and clean(row.get("source_id")) != source_id
                     for row in matches
@@ -181,8 +181,8 @@ def main() -> int:
 
             matched += 1
             patch: dict[str, Any] = {}
-            if not current.get("source_system") and not current.get("source_id"):
-                patch.update({"source_system": SOURCE_SYSTEM, "source_id": source_id})
+            if not current.get("source") and not current.get("source_id"):
+                patch.update({"source": SOURCE_SYSTEM, "source_id": source_id})
             if current.get("domain") != "politics":
                 patch["domain"] = "politics"
             # Enrich only blank display fields and preserve unrelated/user metadata.
@@ -201,7 +201,7 @@ def main() -> int:
 
         report = {
             "source": "Digital Sansad party dataset supplied as local JSON",
-            "source_system": SOURCE_SYSTEM,
+            "source": SOURCE_SYSTEM,
             "source_rows": len(source_rows),
             "valid_unique_parties": len(parties),
             "existing_parties_scanned": len(existing),

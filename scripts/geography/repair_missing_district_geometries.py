@@ -57,13 +57,13 @@ def fetch_missing_districts(session: requests.Session, base_url: str, headers: d
     while True:
         page = fetch_rows(
             session,
-            f"{base_url}/rest/v1/geographies",
+            f"{base_url}/rest/v1/geography",
             headers,
             {
-                "select": "id,osm_id,name,parent_id,geography_type",
-                "geography_type": "eq.district",
+                "select": "id,source_id,name,parent_id,type",
+                "type": "eq.district",
                 "geom": "is.null",
-                "order": "osm_id.asc",
+                "order": "source_id.asc",
                 "limit": str(PAGE_SIZE),
                 "offset": str(offset),
             },
@@ -86,7 +86,7 @@ def fetch_parent_names(
         batch = parent_ids[start : start + 100]
         page = fetch_rows(
             session,
-            f"{base_url}/rest/v1/geographies",
+            f"{base_url}/rest/v1/geography",
             headers,
             {"select": "id,name", "id": f"in.({','.join(batch)})", "limit": "100"},
         )
@@ -155,10 +155,10 @@ def load_artifact(path: Path) -> dict[int, dict[str, Any]]:
     features: dict[int, dict[str, Any]] = {}
     for feature in collection.get("features", []):
         properties = feature.get("properties") or {}
-        raw_id = properties.get("osm_id")
+        raw_id = properties.get("source_id")
         if raw_id is None:
             continue
-        if properties.get("osm_type") != "relation" or int(properties.get("admin_level") or 0) != 5:
+        if properties.get("source_type") != "relation" or int(properties.get("admin_level") or 0) != 5:
             continue
         osm_id = int(raw_id)
         if osm_id in features:
@@ -172,7 +172,7 @@ def prepare_updates(
     features: dict[int, dict[str, Any]],
     parent_names: dict[str, str],
 ) -> list[tuple[dict[str, Any], str]]:
-    ids = [int(row["osm_id"]) for row in rows if row.get("osm_id") is not None]
+    ids = [int(row["source_id"]) for row in rows if row.get("source_id") is not None]
     if len(ids) != len(rows):
         raise ValueError("One or more missing-geometry district rows has no OSM relation ID.")
     if len(set(ids)) != len(ids):
@@ -184,17 +184,17 @@ def prepare_updates(
 
     prepared: list[tuple[dict[str, Any], str]] = []
     for row in rows:
-        if row.get("geography_type") != "district":
-            raise ValueError(f"Unexpected row type: {row.get('geography_type')!r}")
-        feature = features[int(row["osm_id"])]
+        if row.get("type") != "district":
+            raise ValueError(f"Unexpected row type: {row.get('type')!r}")
+        feature = features[int(row["source_id"])]
         props = feature.get("properties") or {}
         parent_name = parent_names.get(row.get("parent_id"))
         state_name = props.get("state_name")
         if not parent_name:
-            raise ValueError(f"Missing state parent for {row['name']} ({row['osm_id']}).")
+            raise ValueError(f"Missing state parent for {row['name']} ({row['source_id']}).")
         if normalized_name(parent_name) != normalized_name(state_name):
             raise ValueError(
-                f"State mismatch for {row['name']} ({row['osm_id']}): "
+                f"State mismatch for {row['name']} ({row['source_id']}): "
                 f"Supabase parent={parent_name!r}; artifact state={state_name!r}"
             )
 
@@ -212,7 +212,7 @@ def patch_geometry(
     ewkt: str,
 ) -> dict[str, Any]:
     response = session.patch(
-        f"{base_url}/rest/v1/geographies",
+        f"{base_url}/rest/v1/geography",
         params={"id": f"eq.{row['id']}", "geom": "is.null"},
         headers={**headers, "Prefer": "return=representation"},
         json={"geom": ewkt},
@@ -222,10 +222,10 @@ def patch_geometry(
     updated = response.json()
     if len(updated) != 1 or updated[0].get("id") != row["id"]:
         raise RuntimeError(
-            f"Expected exactly one update of district {row['name']} ({row['osm_id']}); "
+            f"Expected exactly one update of district {row['name']} ({row['source_id']}); "
             f"received {len(updated)} rows."
         )
-    return {"id": row["id"], "osm_id": row["osm_id"], "name": row["name"]}
+    return {"id": row["id"], "source_id": row["source_id"], "name": row["name"]}
 
 
 def verify_geometry(
@@ -299,7 +299,7 @@ def main() -> int:
                 try:
                     updated.append(patch_geometry(session, base_url, headers, row, ewkt))
                 except Exception as error:
-                    failures.append(f"{row['name']} ({row['osm_id']}): {error}")
+                    failures.append(f"{row['name']} ({row['source_id']}): {error}")
             report["updated"] = len(updated)
             report["updated_districts"] = updated
             if failures:
@@ -309,7 +309,7 @@ def main() -> int:
             remaining = fetch_missing_districts(session, base_url, headers)
             report["remaining_missing"] = len(remaining)
             if remaining:
-                sample = [f"{row['name']} ({row['osm_id']})" for row in remaining[:20]]
+                sample = [f"{row['name']} ({row['source_id']})" for row in remaining[:20]]
                 raise RuntimeError(f"District geometry still missing after repair: {sample}")
 
         print(f"Updated {report['updated']} district geometries; null-geometry verification passed.")

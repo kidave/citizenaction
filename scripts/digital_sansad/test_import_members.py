@@ -142,7 +142,7 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertNotIn("constituency", person["metadata"])
         self.assertNotIn("lsExpr", person["metadata"])
         self.assertNotIn("status", person["metadata"])
-        self.assertEqual(person["source_system"], "sansad")
+        self.assertEqual(person["source"], "sansad")
         self.assertEqual(person["source_id"], "344")
         self.assertNotIn("mpsno", person["metadata"])
 
@@ -168,7 +168,7 @@ class DigitalSansadImporterTests(unittest.TestCase):
             "phoneNumbers": ["111-222-3333", "444-555-6666"],
             "emailAddresses": ["one@example.in", "two@example.in"],
         })
-        self.assertEqual(person["source_system"], "sansad")
+        self.assertEqual(person["source"], "sansad")
         self.assertEqual(person["source_id"], "9876")
         self.assertNotIn("mpsno", person["metadata"])
         self.assertEqual(person["gender"], "female")
@@ -181,12 +181,12 @@ class DigitalSansadImporterTests(unittest.TestCase):
 
     def test_merge_missing_migrates_legacy_mpsno_to_canonical_identity(self):
         existing = {
-            "source_system": None, "source_id": None,
+            "source": None, "source_id": None,
             "metadata": {"official_source": "Digital Sansad", "mpsno": "5031"},
         }
         incoming = to_person({"mpsno": 5031, "fullName": "Example Member"})
         patch = merge_missing(existing, incoming)
-        self.assertEqual(patch["source_system"], "sansad")
+        self.assertEqual(patch["source"], "sansad")
         self.assertEqual(patch["source_id"], "5031")
         self.assertNotIn("mpsno", patch["metadata"])
 
@@ -234,9 +234,9 @@ class DigitalSansadImporterTests(unittest.TestCase):
     def test_party_resolution_prefers_stable_digital_sansad_source_identity(self):
         parties = [
             {"id": "party-1", "name": "Example Party", "short_name": "EP", "type": "political_party",
-             "source_system": "digital_sansad", "source_id": "101"},
+             "source": "digital_sansad", "source_id": "101"},
             {"id": "party-2", "name": "Example Party", "short_name": "EP", "type": "political_party",
-             "source_system": "digital_sansad", "source_id": "202"},
+             "source": "digital_sansad", "source_id": "202"},
         ]
         party, ambiguous = resolve_party("Example Party", parties, "202")
         self.assertEqual(party["id"], "party-2")

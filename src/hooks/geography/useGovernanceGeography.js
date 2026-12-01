@@ -1,24 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
 
-const geographySelect = `
-  geography_id,
-  geographies (
-    id,
-    name,
-    official_name,
-    geography_type,
-    parent_id,
-    country_code,
-    osm_type,
-    osm_id,
-    admin_level,
-    source,
-    source_url,
-    center,
-    metadata
-  )
-`;
+
 
 const resourceConfig = {
   governance: { table: "governance", key: "governanceId" },
@@ -40,18 +23,23 @@ export function useGovernanceGeography(entityId, enabled = true, entityType = "g
       const { table, key } = getConfig(entityType);
       const { data, error } = await supabase
         .from(table)
-        .select(geographySelect)
+        .select("geography_id")
         .eq("id", entityId)
         .maybeSingle();
 
       if (error) throw error;
-      return data?.geography_id
-        ? [{
-            [key]: entityId,
-            geography_id: data.geography_id,
-            geographies: data.geographies,
-          }]
-        : [];
+      if (!data?.geography_id) return [];
+      const { data: geography, error: geographyError } = await supabase
+        .from("geography")
+        .select("id,name,official_name,type,category,parent_id,country_code,source,source_type,source_id,admin_level,source_url,center,metadata,code")
+        .eq("id", data.geography_id)
+        .maybeSingle();
+      if (geographyError) throw geographyError;
+      return [{
+        [key]: entityId,
+        geography_id: data.geography_id,
+        geographies: geography,
+      }];
     },
   });
 }

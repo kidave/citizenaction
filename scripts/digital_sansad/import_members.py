@@ -38,7 +38,7 @@ HEADERS = {
 # Keep this list intentionally limited to public biographical/professional fields.
 PERSONAL_FIELDS = {
     "name", "image_url", "birth_date", "date_of_death",
-    "phone", "email", "gender", "marital_status", "metadata", "source_system", "source_id"
+    "phone", "email", "gender", "marital_status", "metadata", "source", "source_id"
 }
 
 
@@ -371,7 +371,7 @@ def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
         if value is not None:
             metadata[target] = value
 
-    person: dict[str, Any] = {"name": name, "slug": slugify(name), "source_system": "sansad", "source_id": mpsno, "metadata": metadata}
+    person: dict[str, Any] = {"name": name, "slug": slugify(name), "source": "sansad", "source_id": mpsno, "metadata": metadata}
     gender = normalize_gender(first(record, "gender", "sex"))
     if gender:
         person["gender"] = gender
@@ -467,7 +467,7 @@ def fetch_existing_people(base_url: str, key: str, allow_legacy_schema: bool = F
     people: list[dict[str, Any]] = []
     offset = 0
     page_size = 1000
-    select_fields = "id,name,slug,metadata,image_url,qualification,education,profession,birth_date,date_of_death,phone,email,gender,marital_status,source_system,source_id"
+    select_fields = "id,name,slug,metadata,image_url,birth_date,date_of_death,phone,email,gender,marital_status,source,source_id"
     while True:
         try:
             response = supabase_request(
@@ -477,13 +477,13 @@ def fetch_existing_people(base_url: str, key: str, allow_legacy_schema: bool = F
             )
         except RuntimeError as error:
             message = str(error).lower()
-            missing_new_columns = any(column in message for column in ("gender", "marital_status", "source_system", "source_id")) and (
+            missing_new_columns = any(column in message for column in ("gender", "marital_status", "source", "source_id")) and (
                 "column" in message or "schema cache" in message or "does not exist" in message
             )
             if not allow_legacy_schema or offset != 0 or not missing_new_columns:
                 raise
             print("WARNING: Supabase person schema lacks one or more new identity/demographic columns; dry-run is using legacy columns.", file=sys.stderr)
-            select_fields = "id,name,slug,metadata,image_url,qualification,education,profession,birth_date,date_of_death,phone,email"
+            select_fields = "id,name,slug,metadata,image_url,birth_date,date_of_death,phone,email"
             response = supabase_request(
                 "GET", url, key,
                 params={"select": select_fields, "limit": page_size, "offset": offset},
@@ -756,7 +756,7 @@ def resolve_party(
     if source_id:
         source_matches = [
             p for p in candidates
-            if p.get("source_system") == "digital_sansad"
+            if p.get("source") == "digital_sansad"
             and clean(p.get("source_id")) == source_id
         ]
         if len(source_matches) == 1:
@@ -772,7 +772,7 @@ def resolve_party(
         normalize_name(str(p.get("slug") or "").replace("-", " ")),
     }]
     if source_id and any(
-        p.get("source_system") == "digital_sansad"
+        p.get("source") == "digital_sansad"
         and clean(p.get("source_id"))
         and clean(p.get("source_id")) != source_id
         for p in matches
@@ -786,35 +786,13 @@ def resolve_party(
 def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
     """Only enrich blanks and merge the importer-owned metadata keys."""
     patch: dict[str, Any] = {}
-    for field in ("image_url", "birth_date", "date_of_death", "phone", "email", "gender", "marital_status", "source_system", "source_id"):
+    for field in ("image_url", "birth_date", "date_of_death", "phone", "email", "gender", "marital_status", "source", "source_id"):
         if not existing.get(field) and incoming.get(field):
             patch[field] = incoming[field]
 
     old_metadata = existing.get("metadata") if isinstance(existing.get("metadata"), dict) else {}
     new_metadata = incoming.get("metadata") or {}
     merged = dict(old_metadata)
-
-    # Fold legacy scalar columns into metadata so metadata becomes canonical.
-    legacy_qualification = clean_profile_text(existing.get("qualification"))
-    legacy_education = normalize_education(existing.get("education"))
-    if legacy_qualification:
-        entry = {"qualification": legacy_qualification}
-        if entry not in legacy_education:
-            legacy_education.insert(0, entry)
-    current_education = normalize_education(merged.get("education"))
-    for entry in legacy_education:
-        if entry not in current_education:
-            current_education.append(entry)
-    if current_education:
-        merged["education"] = current_education
-
-    legacy_professions = normalize_professions(existing.get("profession"))
-    current_professions = normalize_professions(merged.get("professions"))
-    for entry in legacy_professions:
-        if entry not in current_professions:
-            current_professions.append(entry)
-    if current_professions:
-        merged["professions"] = current_professions
 
     # Preserve unrelated/user-created metadata. Update only fields this importer owns.
     for key, value in new_metadata.items():
@@ -845,7 +823,7 @@ def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[st
             patch["gender"] = legacy_gender
         merged.pop("gender", None)
     # Remove the legacy duplicate once the canonical Sansad identity is present.
-    if clean(patch.get("source_system") or existing.get("source_system")) == "sansad" and clean(patch.get("source_id") or existing.get("source_id")):
+    if clean(patch.get("source") or existing.get("source")) == "sansad" and clean(patch.get("source_id") or existing.get("source_id")):
         merged.pop("mpsno", None)
     if merged != old_metadata:
         patch["metadata"] = merged
@@ -948,10 +926,10 @@ def main() -> int:
     if supabase_url and supabase_key:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
-            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,geography_type,boundary_category", {"geography_type": "eq.parliamentary_constituency", "boundary_category": "eq.political"})
+            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geography", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
             existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
-            existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source_system,source_id")
+            existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")
             existing_positions = fetch_rest_rows(supabase_url, supabase_key, "position", "id,name,slug,governance_id,appointing_organization_id,geography_id,metadata")
             existing_appointments = fetch_rest_rows(supabase_url, supabase_key, "position_appointment", "id,position_id,person_id,organization_id,term,term_id,status,started_at,ended_at,geography_id,historical_constituency_id,official_phone,official_email,metadata")
             existing_terms = fetch_rest_rows(supabase_url, supabase_key, "governance_term", "id,governance_id,name,started_at,ended_at")
@@ -975,7 +953,7 @@ def main() -> int:
     for existing in existing_people:
         metadata = existing.get("metadata") if isinstance(existing.get("metadata"), dict) else {}
         source_id = clean(existing.get("source_id"))
-        if source_id and existing.get("source_system") == "sansad":
+        if source_id and existing.get("source") == "sansad":
             by_source_id[source_id] = existing
         elif metadata.get("official_source") == "Digital Sansad":
             legacy_id = clean(metadata.get("mpsno"))
@@ -1036,9 +1014,9 @@ def main() -> int:
         party, party_ambiguous = resolve_party(party_name, existing_governance, party_source_id)
         if party:
             source_meta["party_governance_id"] = party["id"]
-            if party_source_id and not party.get("source_id") and not party.get("source_system"):
+            if party_source_id and not party.get("source_id") and not party.get("source"):
                 party_identity_updates[str(party["id"])] = {
-                    "id": party["id"], "source_system": "digital_sansad", "source_id": party_source_id,
+                    "id": party["id"], "source": "digital_sansad", "source_id": party_source_id,
                 }
         elif party_name and not party_ambiguous:
             party_key = normalize_name(party_name)
@@ -1047,7 +1025,7 @@ def main() -> int:
                 party_to_create.setdefault(party_key_for_create, {
                     "name": party_name, "slug": slugify(party_name), "type": "political_party",
                     "short_name": clean(source_meta.get("party_short_name")),
-                    "source_system": "digital_sansad" if party_source_id else None,
+                    "source": "digital_sansad" if party_source_id else None,
                     "source_id": party_source_id,
                     "metadata": {
                         "official_source": "Digital Sansad", "party_name": party_name,
@@ -1238,7 +1216,7 @@ def main() -> int:
                 supabase_request(
                     "PATCH", governance_url, supabase_key,
                     params={"id": f"eq.{identity_patch['id']}"},
-                    json={"source_system": identity_patch["source_system"], "source_id": identity_patch["source_id"]},
+                    json={"source": identity_patch["source"], "source_id": identity_patch["source_id"]},
                     headers={"Prefer": "return=minimal"},
                 )
             except Exception as exc:
@@ -1254,7 +1232,7 @@ def main() -> int:
                 # Recheck immediately before creation so reruns reuse an existing party.
                 current_governance = fetch_rest_rows(
                     supabase_url, supabase_key, "governance",
-                    "id,name,short_name,slug,type,metadata,source_system,source_id",
+                    "id,name,short_name,slug,type,metadata,source,source_id",
                     {"type": "eq.political_party"},
                 )
                 existing_match, existing_ambiguous = resolve_party(
@@ -1262,7 +1240,7 @@ def main() -> int:
                 )
                 if existing_match:
                     party["id"] = existing_match["id"]
-                    party["source_system"] = existing_match.get("source_system")
+                    party["source"] = existing_match.get("source")
                     party["source_id"] = existing_match.get("source_id")
                 elif existing_ambiguous:
                     raise RuntimeError("Party identity matched multiple existing governance records.")
@@ -1274,7 +1252,7 @@ def main() -> int:
                         party["id"] = payload[0].get("id")
                     if not party.get("id"):
                         # Re-read by slug if PostgREST did not return a representation.
-                        found = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,metadata,source_system,source_id", {"slug": f"eq.{slug}"})
+                        found = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,metadata,source,source_id", {"slug": f"eq.{slug}"})
                         if found:
                             party["id"] = found[0]["id"]
                 if party.get("id"):
@@ -1295,7 +1273,7 @@ def main() -> int:
         for party_row in existing_governance:
             if not party_row.get("id") or str(party_row.get("type") or "") != "political_party":
                 continue
-            if party_row.get("source_system") == "digital_sansad" and clean(party_row.get("source_id")):
+            if party_row.get("source") == "digital_sansad" and clean(party_row.get("source_id")):
                 party_ids[f"source:{clean(party_row.get('source_id'))}"] = str(party_row["id"])
             for party_label in (party_row.get("name"), party_row.get("short_name"), str(party_row.get("slug") or "").replace("-", " ")):
                 if clean(party_label):
@@ -1425,7 +1403,7 @@ def main() -> int:
                 source_to_person_id = {}
                 for person in refreshed_people:
                     metadata = person.get("metadata") if isinstance(person.get("metadata"), dict) else {}
-                    if person.get("source_system") == "sansad" and clean(person.get("source_id")):
+                    if person.get("source") == "sansad" and clean(person.get("source_id")):
                         source_to_person_id[clean(person.get("source_id"))] = person.get("id")
                     elif metadata.get("official_source") == "Digital Sansad" and clean(metadata.get("mpsno")):
                         source_to_person_id.setdefault(clean(metadata.get("mpsno")), person.get("id"))
@@ -1570,7 +1548,7 @@ def main() -> int:
                 people_by_source_id = {
                     clean(person.get("source_id") or (person.get("metadata") or {}).get("mpsno")): person
                     for person in refreshed_people_for_photos
-                    if (person.get("source_system") == "sansad" and clean(person.get("source_id"))) or (
+                    if (person.get("source") == "sansad" and clean(person.get("source_id"))) or (
                         isinstance(person.get("metadata"), dict)
                         and person["metadata"].get("official_source") == "Digital Sansad"
                         and clean(person["metadata"].get("mpsno"))

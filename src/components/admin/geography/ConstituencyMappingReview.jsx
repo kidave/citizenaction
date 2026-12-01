@@ -33,7 +33,7 @@ export default function ConstituencyMappingReview() {
   });
   const {data:geographies=[]} = useQuery({
     queryKey:["sansad-review-geographies"],
-    queryFn:async()=>{ const {data,error}=await supabase.from("geographies").select("id,name,official_name,other_names,status").eq("geography_type","parliamentary_constituency").eq("boundary_category","political").order("name").limit(1000); if(error) throw error; return data||[]; },
+    queryFn:async()=>{ const {data,error}=await supabase.from("geography").select("id,name,official_name,other_names,status").eq("type","parliamentary_constituency").eq("category","political").order("name").limit(1000); if(error) throw error; return data||[]; },
     staleTime:300000,
   });
   const states = useMemo(()=>[...new Set(mappings.map(r=>r.source_state).filter(Boolean))].sort(),[mappings]);

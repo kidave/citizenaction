@@ -10,8 +10,8 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
     enabled,
     queryFn: async () => {
       let query = supabase
-        .from("geographies")
-        .select("id,name,official_name,geography_type,parent_id,country_code,osm_type,osm_id,admin_level,source,source_url,center,metadata")
+        .from("geography")
+        .select("id,name,official_name,type,parent_id,country_code,source_type,source_id,admin_level,source,source_url,center,metadata")
         .order("name", { ascending: true })
         .limit(search.trim() ? 50 : 200);
 
@@ -21,7 +21,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
       } else if (parentId) {
         query = query.eq("parent_id", parentId);
       } else {
-        query = query.eq("geography_type", "country").eq("country_code", "IN");
+        query = query.eq("type", "country").eq("country_code", "IN");
       }
 
       const { data, error } = await query;
@@ -35,7 +35,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
       // children so the UI can offer navigation only where it is meaningful.
       const ids = rows.map((item) => item.id);
       const { data: children, error: childError } = await supabase
-        .from("geographies")
+        .from("geography")
         .select("parent_id")
         .in("parent_id", ids)
         .limit(1000);
@@ -60,8 +60,8 @@ export async function fetchGeographyGeometry(geography) {
     return geometry;
   }
 
-  if (!geography?.osm_type || !geography?.osm_id) return null;
-  const response = await fetch(`/api/osm-admin-lookup?osm_type=${encodeURIComponent(geography.osm_type)}&osm_id=${encodeURIComponent(geography.osm_id)}`);
+  if (geography?.source !== "openstreetmap" || geography?.source_type !== "relation" || !geography?.source_id) return null;
+  const response = await fetch(`/api/osm-admin-lookup?osm_type=${encodeURIComponent(geography.source_type)}&osm_id=${encodeURIComponent(geography.source_id)}`);
   if (!response.ok) throw new Error("Boundary lookup failed");
   const fallbackData = await response.json();
   const geometry = fallbackData?.feature?.geometry || null;
