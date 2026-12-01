@@ -622,6 +622,70 @@ def resolve_geography(
 
 
 
+def resolve_approved_constituency_mapping(
+    name: str | None,
+    state_name: str | None,
+    mappings: list[dict[str, Any]],
+    historical_constituencies: list[dict[str, Any]],
+) -> tuple[str | None, str | None, bool, bool]:
+    """Apply an explicitly approved Digital Sansad mapping before label heuristics.
+
+    Returns (current_geography_id, historical_constituency_id, ambiguous, reviewed).
+    A reviewed-but-unresolved mapping intentionally blocks unsafe name-based fallback.
+    """
+    if not name:
+        return None, None, False, False
+
+    name_key = normalize_name(name)
+    candidates = [
+        row for row in mappings
+        if row.get("review_status") == "approved"
+        and normalize_name(str(row.get("source_name") or "")) == name_key
+    ]
+    if not candidates:
+        return None, None, False, False
+
+    state_key = normalize_name(state_name or "")
+    if state_key:
+        exact_state = [
+            row for row in candidates
+            if normalize_name(str(row.get("source_state") or "")) == state_key
+        ]
+        if exact_state:
+            candidates = exact_state
+        else:
+            unscoped = [row for row in candidates if not clean(row.get("source_state"))]
+            if unscoped:
+                candidates = unscoped
+            else:
+                # Same label is approved for a different state. Do not fall back
+                # to a name-only match that could attach the member to the wrong PC.
+                return None, None, False, True
+
+    if len(candidates) != 1:
+        return None, None, True, True
+
+    mapping = candidates[0]
+    resolution = clean(mapping.get("resolution_type"))
+    if resolution in {"exact", "other_name"}:
+        geography_id = clean(mapping.get("geography_id"))
+        return geography_id, None, False, True
+
+    if resolution in {"former", "successor"}:
+        mapping_id = str(mapping.get("id") or "")
+        historical = [
+            row for row in historical_constituencies
+            if str(row.get("source_mapping_id") or "") == mapping_id
+        ]
+        if len(historical) == 1:
+            return None, str(historical[0]["id"]), False, True
+        return None, None, len(historical) > 1, True
+
+    # Approved "unresolved" decisions are deliberate and must not be bypassed
+    # by a later fuzzy/name-only match.
+    return None, None, False, True
+
+
 def resolve_historical_constituency(
     name: str | None,
     state_name: str | None,
@@ -926,9 +990,9 @@ def main() -> int:
     if supabase_url and supabase_key:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
-            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
-            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
-            existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
+            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category,source,source_type,source_id,code,metadata", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
+            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,source_mapping_id,name,state_name")
+            existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,canonical_name,geography_id,resolution_type,review_status")
             existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")
             existing_positions = fetch_rest_rows(supabase_url, supabase_key, "position", "id,name,slug,governance_id,appointing_organization_id,geography_id,metadata")
             existing_appointments = fetch_rest_rows(supabase_url, supabase_key, "position_appointment", "id,position_id,person_id,organization_id,term,term_id,status,started_at,ended_at,geography_id,historical_constituency_id,official_phone,official_email,metadata")
@@ -985,10 +1049,31 @@ def main() -> int:
         source_record = source_record_by_id.get(source_id, {})
         source_meta = incoming.get("metadata") or {}
         constituency_name = source_constituencies.get(source_id)
-        geography_id, geography_ambiguous, geography_status = resolve_geography(constituency_name, existing_geographies)
-        historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
-            constituency_name, clean(source_meta.get("state")), existing_historical_constituencies
+        approved_geography_id, approved_historical_id, mapping_ambiguous, mapping_reviewed = (
+            resolve_approved_constituency_mapping(
+                constituency_name,
+                clean(source_meta.get("state")),
+                existing_mappings,
+                existing_historical_constituencies,
+            )
         )
+        if mapping_reviewed:
+            geography_id = approved_geography_id
+            historical_constituency_id = approved_historical_id
+            geography_ambiguous = mapping_ambiguous
+            historical_ambiguous = False
+            geography_status = next(
+                (clean(row.get("status")) or "active" for row in existing_geographies
+                 if str(row.get("id")) == str(geography_id)),
+                None,
+            ) if geography_id else None
+        else:
+            geography_id, geography_ambiguous, geography_status = resolve_geography(
+                constituency_name, existing_geographies
+            )
+            historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
+                constituency_name, clean(source_meta.get("state")), existing_historical_constituencies
+            )
         if geography_id:
             resolved_constituencies[source_id] = geography_id
             if geography_status == "former":
