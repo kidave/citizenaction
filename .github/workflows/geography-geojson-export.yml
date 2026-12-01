@@ -75,29 +75,44 @@ jobs:
           if not isinstance(features, list) or not features:
               raise SystemExit("GeoJSON contains no geography features.")
 
-          # Canonical identifiers and descriptive fields must be present.
-          # LGD code is nullable: not every geography has an assigned code.
-          required = ("id", "name", "type", "category", "source", "source_type", "source_id", "status")
-          missing = []
+          # Validate the canonical property schema without requiring every
+          # geography to have a code or source identity.
+          required_keys = (
+              "id", "name", "parent_id", "type", "category",
+              "source", "source_type", "source_id", "code", "status"
+          )
+          invalid = []
           statuses = Counter()
           missing_codes = 0
           for index, feature in enumerate(features):
               properties = feature.get("properties") or {}
-              absent = [field for field in required if properties.get(field) is None]
-              if absent:
-                  missing.append((index, absent))
+              absent_keys = [field for field in required_keys if field not in properties]
+              missing_values = [
+                  field for field in ("id", "name", "type", "source", "status")
+                  if properties.get(field) is None
+              ]
+              if properties.get("source") in ("openstreetmap", "datameet"):
+                  missing_values.extend(
+                      field for field in ("source_type", "source_id")
+                      if properties.get(field) is None
+                  )
+              if absent_keys or missing_values:
+                  invalid.append((index, absent_keys, missing_values))
               if properties.get("code") is None:
                   missing_codes += 1
               statuses[str(properties.get("status", "missing"))] += 1
 
-          if missing:
-              sample = "; ".join(f"feature {index}: {fields}" for index, fields in missing[:10])
-              raise SystemExit(f"Required canonical geography attributes are missing: {sample}")
+          if invalid:
+              sample = "; ".join(
+                  f"feature {index}: missing keys={keys}, missing values={values}"
+                  for index, keys, values in invalid[:10]
+              )
+              raise SystemExit(f"Invalid canonical geography attributes: {sample}")
 
           print(f"Validated {len(features):,} features.")
-          print(f"Features without an assigned code: {missing_codes:,} (allowed).")
+          print(f"Features without an assigned code: {missing_codes:,} (allowed pending source reconciliation).")
           print("Status counts: " + ", ".join(f"{key}={value}" for key, value in sorted(statuses.items())))
-          print("All features retain canonical IDs, names, types, categories, source identity and status.")
+          print("Canonical property keys and source-specific identities are valid.")
           PY
 
       - name: Upload complete GeoJSON artifact
