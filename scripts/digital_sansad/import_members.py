@@ -1043,6 +1043,7 @@ def main() -> int:
     ambiguous: list[dict[str, Any]] = []
     matched_existing = 0
     resolved_constituencies: dict[str, str] = {}
+    approved_mapping_results: list[dict[str, Any]] = []
     appointment_candidates: list[dict[str, Any]] = []
 
     for source_id, incoming in source_people.items():
@@ -1062,11 +1063,29 @@ def main() -> int:
             historical_constituency_id = approved_historical_id
             geography_ambiguous = mapping_ambiguous
             historical_ambiguous = False
-            geography_status = next(
-                (clean(row.get("status")) or "active" for row in existing_geographies
-                 if str(row.get("id")) == str(geography_id)),
+            geography_row = next(
+                (row for row in existing_geographies if str(row.get("id")) == str(geography_id)),
                 None,
             ) if geography_id else None
+            geography_status = (clean(geography_row.get("status")) or "active") if geography_row else None
+            approved_mapping_results.append({
+                "mpsno": source_id,
+                "source_name": constituency_name,
+                "source_state": clean(source_meta.get("state")),
+                "result": (
+                    "ambiguous" if mapping_ambiguous else
+                    "current_geography" if geography_id else
+                    "historical_constituency" if historical_constituency_id else
+                    "reviewed_unresolved"
+                ),
+                "geography_id": geography_id,
+                "historical_constituency_id": historical_constituency_id,
+                "geography_source": geography_row.get("source") if geography_row else None,
+                "geography_source_type": geography_row.get("source_type") if geography_row else None,
+                "geography_source_id": geography_row.get("source_id") if geography_row else None,
+                "geography_code": geography_row.get("code") if geography_row else None,
+                "geography_metadata": geography_row.get("metadata") if geography_row else None,
+            })
         else:
             geography_id, geography_ambiguous, geography_status = resolve_geography(
                 constituency_name, existing_geographies
@@ -1260,6 +1279,8 @@ def main() -> int:
         "planned_updates": len(updates),
         "ambiguous_name_matches_skipped": ambiguous,
         "unresolved_constituencies": unresolved_constituencies,
+        "approved_constituency_mappings_applied": sum(1 for item in approved_mapping_results if item["result"] in {"current_geography", "historical_constituency"}),
+        "approved_constituency_mapping_results": approved_mapping_results,
         "members_without_constituency_count": sum(1 for source_id in source_people if not source_constituencies.get(source_id)),
         "ambiguous_constituencies": ambiguous_constituencies,
         "matched_historical_constituencies": [c for c in appointment_candidates if c.get("historical_constituency_id")],
