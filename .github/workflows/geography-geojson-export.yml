@@ -10,8 +10,10 @@ on:
       - "supabase/migrations/20261110110000_add_geography_geojson_export_rpc.sql"
       - "supabase/migrations/20261201123000_update_geography_geojson_export_rpc.sql"
       - "supabase/migrations/20261201130000_backfill_geography_codes_and_importer.sql"
+      - "supabase/migrations/20261201150000_canonical_geography_geojson_properties.sql"
+      - "supabase/migrations/20261201155000_remove_duplicate_lgd_code_metadata.sql"
+      - "supabase/migrations/20261201160000_sync_osm_districts_rpc.sql"
       - ".github/workflows/geography-geojson-export.yml"
-      - ".github/workflows/repair-missing-district-geometries.yml"
   workflow_dispatch:
   schedule:
     # Half-yearly export: January 1 and July 1 at 06:00 UTC (11:30 IST).
@@ -45,9 +47,8 @@ jobs:
 
       - name: Validate geography scripts syntax
         run: |
-          python -m py_compile \
-            scripts/geography/export_geojson.py \
-            scripts/geography/repair_missing_district_geometries.py
+          python -m py_compile scripts/geography/export_geojson.py
+          python -m unittest scripts.geography.test_export_geojson -v
 
       # Only trusted runs on main may access the Supabase service-role secret.
       # Pull requests still validate the exporter syntax but never execute it.
@@ -79,17 +80,30 @@ jobs:
 
           # Validate the canonical property schema without requiring every
           # geography to have a code or source identity.
-          required_keys = (
-              "id", "name", "parent_id", "type", "category",
-              "source", "source_type", "source_id", "code", "status"
-          )
+          required_keys = {"id", "name", "type", "source", "status"}
+          allowed_keys = {
+              "id", "name", "official_name", "slug", "type", "category",
+              "parent_id", "admin_level", "source", "source_type", "source_id",
+              "code", "source_url", "status"
+          }
+          deprecated_keys = {
+              "geography_type", "boundary_category", "osm_type", "osm_id", "lgd_code",
+              "country_code", "metadata", "center", "other_names",
+              "created_at", "updated_at", "created_by", "updated_by"
+          }
           invalid = []
           statuses = Counter()
           missing_codes = 0
           assigned_codes = 0
           for index, feature in enumerate(features):
               properties = feature.get("properties") or {}
-              absent_keys = [field for field in required_keys if field not in properties]
+              absent_keys = sorted(required_keys - set(properties))
+              deprecated = sorted(deprecated_keys.intersection(properties))
+              unknown = sorted(set(properties) - allowed_keys)
+              non_scalar = sorted(
+                  key for key, value in properties.items()
+                  if not isinstance(value, (str, int, float, bool))
+              )
               missing_values = [
                   field for field in ("id", "name", "type", "source", "status")
                   if properties.get(field) is None
@@ -99,8 +113,12 @@ jobs:
                       field for field in ("source_type", "source_id")
                       if properties.get(field) is None
                   )
-              if absent_keys or missing_values:
-                  invalid.append((index, absent_keys, missing_values))
+              # JSONB/array columns (metadata, center, other_names) are intentionally
+              # retained in Supabase and omitted from scalar MapTiler tile properties.
+              if feature.get("geometry") is None:
+                  missing_values.append("geometry")
+              if absent_keys or deprecated or unknown or non_scalar or missing_values:
+                  invalid.append((index, absent_keys, deprecated, unknown, non_scalar, missing_values))
               if properties.get("code") is None:
                   missing_codes += 1
               else:
@@ -109,8 +127,8 @@ jobs:
 
           if invalid:
               sample = "; ".join(
-                  f"feature {index}: missing keys={keys}, missing values={values}"
-                  for index, keys, values in invalid[:10]
+                  f"feature {index}: missing keys={keys}, deprecated keys={deprecated}, unknown keys={unknown}, non-scalar keys={non_scalar}, invalid values={values}"
+                  for index, keys, deprecated, unknown, non_scalar, values in invalid[:10]
               )
               raise SystemExit(f"Invalid canonical geography attributes: {sample}")
 
@@ -118,7 +136,7 @@ jobs:
           print(f"Features with an assigned code: {assigned_codes:,}.")
           print(f"Features without an assigned code: {missing_codes:,} (allowed pending source reconciliation).")
           print("Status counts: " + ", ".join(f"{key}={value}" for key, value in sorted(statuses.items())))
-          print("Canonical property keys and source-specific identities are valid.")
+          print("Database-aligned geography property keys and source-specific identities are valid.")
           PY
 
       - name: Upload complete GeoJSON artifact
@@ -140,8 +158,8 @@ jobs:
             echo "- Scope: all geographies with non-null geometry (active and former)"
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"
-            echo "- Required attributes: id, name, type, category, source, source_type, source_id, status; code is nullable"
-            echo "- Identifier semantics: source_id is provider identity; code is LGD or constituency number where reconciled"
+            echo "- Properties: scalar public.geographies column names only; geom is represented as GeoJSON geometry; nested metadata/center/other_names and internal audit columns remain in Supabase"
+            echo "- Identifier semantics: source/source_type/source_id are provider identity; code is the LGD or constituency number where reconciled"
             echo "- Batch size: 250"
             echo "- Artifact: citizenaction-geographies-\${GITHUB_RUN_NUMBER}"
             echo "- MapTiler publication: manual upload; this workflow does not modify the live tileset"

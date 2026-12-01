@@ -74,8 +74,18 @@ function buildFeatureFilter({ parentId, selectedId, category, geographyType }) {
     "all",
     ["==", ["get", "status"], "active"],
     ...(showAll ? [] : [["==", ["get", "parent_id"], parentId]]),
-    ["==", ["get", "boundary_category"], childCategory],
-    ...(geographyType ? [["==", ["get", "geography_type"], geographyType]] : []),
+    [
+      "any",
+      ["==", ["get", "category"], childCategory],
+      ["==", ["get", "boundary_category"], childCategory],
+    ],
+    ...(geographyType
+      ? [[
+          "any",
+          ["==", ["get", "type"], geographyType],
+          ["==", ["get", "geography_type"], geographyType],
+        ]]
+      : []),
   ];
   if (!selectedId) return children;
   return ["any", ["all", ["==", ["get", "id"], selectedId], ["==", ["get", "status"], "active"]], children];
@@ -299,8 +309,10 @@ export default function GeographyTilesMap({
             name: properties.name || properties.official_name || "Unnamed boundary",
             official_name: properties.official_name || null,
             parent_id: properties.parent_id || null,
-            geography_type: properties.geography_type || "other",
-            boundary_category: properties.boundary_category || "administrative",
+            // Keep the current MapTiler tileset working until the canonical
+            // GeoJSON artifact has been uploaded and republished.
+            geography_type: properties.type || properties.geography_type || "other",
+            boundary_category: properties.category || properties.boundary_category || "administrative",
             status: properties.status || "active",
             center,
             bounds,
