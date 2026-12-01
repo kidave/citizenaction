@@ -44,7 +44,12 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
   const slug = segments[segments.length - 1] || null;
   const view = router.query.view === "tree" ? "tree" : "organization";
   const year = Number(router.query.year) || new Date().getFullYear();
-  const asOf = `${year}-12-31T23:59:59.999Z`;
+  const asOf = useMemo(() => {
+    const now = new Date();
+    return year === now.getFullYear()
+      ? now.toISOString()
+      : `${year}-12-31T23:59:59.999Z`;
+  }, [year]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [modalEntity, setModalEntity] = useState(null);
@@ -323,7 +328,8 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
             records={treeRecords}
             selectedId={governance.id}
             initialExpandedIds={initialExpandedIds}
-                canEdit={canEdit}
+            canEdit={canEdit}
+            onSelect={selectEntity}
             onViewOrganization={(entity) => openOrganizationPage(entity)}
             onViewTree={(entity) => openTreePage(entity)}
             onEdit={editEntity}
@@ -347,6 +353,7 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
         open={modalOpen}
         onOpenChange={(value) => { setModalOpen(value); if (!value) setModalEntity(null); }}
         entity={currentEntity}
+        asOf={asOf}
         childEntities={currentEntity ? family.filter((entity) => entity.parent_id === currentEntity.id) : []}
         canEdit={canEdit}
         onSelect={selectEntity}

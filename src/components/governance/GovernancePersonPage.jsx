@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
 import GovernancePersonSheet from "@/components/governance/GovernancePersonSheet";
+import GovernancePersonReferences from "@/components/governance/GovernancePersonReferences";
 import LoadingState from "@/components/ui/loading-state";
 import ErrorState from "@/components/ui/error-state";
 import EmptyState from "@/components/ui/empty-state";
@@ -23,28 +24,6 @@ import { formatGovernanceDate, getGovernanceInitials } from "@/utils/governance"
 function getValue(value) {
   if (Array.isArray(value)) return value[0] || null;
   return typeof value === "string" ? value : null;
-}
-
-function getEducationItems(person) {
-  const value = person.metadata?.education;
-  const items = Array.isArray(value) ? value : value ? [value] : [];
-  return items.map((item) => {
-    if (typeof item === "string") return item.trim();
-    if (!item || typeof item !== "object") return "";
-    const qualification = item.qualification || item.degree || item.course || item.title || item.name;
-    const details = [item.field, item.institution, item.year].filter(Boolean).join(" · ");
-    return [qualification, details].filter(Boolean).join(" — ");
-  }).filter(Boolean);
-}
-
-function getProfessionItems(person) {
-  const value = person.metadata?.professions;
-  const items = Array.isArray(value) ? value : value ? [value] : [];
-  return items.map((item) => {
-    if (typeof item === "string") return item.trim();
-    if (!item || typeof item !== "object") return "";
-    return String(item.title || item.profession || item.occupation || item.name || "").trim();
-  }).filter(Boolean);
 }
 
 export default function GovernancePersonPage() {
@@ -188,33 +167,16 @@ export default function GovernancePersonPage() {
                   {(person.official_email || person.metadata?.official_email) && <a className="hover:underline" href={"mailto:" + (person.official_email || person.metadata.official_email)}>{person.official_email || person.metadata.official_email}</a>}
                 </div>
               )}
-              {(person.hometown || person.metadata?.hometown || getEducationItems(person).length > 0 || getProfessionItems(person).length > 0) && (
-                <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
-                  {(person.hometown || person.metadata?.hometown) && <div><dt className="text-xs text-muted-foreground">Hometown</dt><dd className="mt-0.5">{person.hometown || person.metadata.hometown}</dd></div>}
-                  {getEducationItems(person).length > 0 && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Education & qualifications</dt>
-                      <dd className="mt-1">
-                        <ul className="space-y-1">
-                          {getEducationItems(person).map((item, index) => <li key={`education-${index}`}>{item}</li>)}
-                        </ul>
-                      </dd>
-                    </div>
-                  )}
-                  {getProfessionItems(person).length > 0 && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Professions</dt>
-                      <dd className="mt-1">
-                        <ul className="space-y-1">
-                          {getProfessionItems(person).map((item, index) => <li key={`profession-${index}`}>{item}</li>)}
-                        </ul>
-                      </dd>
-                    </div>
-                  )}
-                </dl>
+              {(person.hometown || person.metadata?.hometown) && (
+                <div className="mt-3 text-sm">
+                  <div className="text-xs text-muted-foreground">Hometown</div>
+                  <div className="mt-0.5">{person.hometown || person.metadata.hometown}</div>
+                </div>
               )}
             </div>
           </div>
+
+          <GovernancePersonReferences personId={person.id} canManage={canManage} onSaved={refresh} />
 
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">

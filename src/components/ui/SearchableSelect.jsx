@@ -56,7 +56,7 @@ export default function SearchableSelect({
       <PopoverContent align="start" className={contentClassName}>
         <Command shouldFilter={!onSearch}>
           <CommandInput placeholder={searchPlaceholder} value={onSearch ? search : undefined} onValueChange={onSearch ? setSearch : undefined} />
-          <CommandList>
+          <CommandList className="max-h-[min(60vh,360px)] overflow-y-scroll overscroll-contain touch-pan-y">
             {onSearch && searchLoading ? (
               <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{loadingText}</div>
             ) : (

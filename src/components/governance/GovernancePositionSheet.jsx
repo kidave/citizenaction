@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetFooter, SheetHeader } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { supabase } from "@/lib/supabase/client";
@@ -23,6 +24,7 @@ function emptyForm() {
     officialEmail: "",
     organizationId: "",
     reportsToPositionId: "",
+    isPrimary: false,
   };
 }
 
@@ -55,7 +57,7 @@ export default function GovernancePositionSheet({
       const positionResult = isEditing
         ? await supabase
             .from("position")
-            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address")
+            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -118,10 +120,12 @@ export default function GovernancePositionSheet({
               officialEmail: position.official_email || position.metadata?.official_email || "",
               organizationId: position.appointing_organization_id || "",
               reportsToPositionId: position.reports_to_position_id || "",
+              isPrimary: Boolean(position.is_primary),
             }
           : {
               ...emptyForm(),
               organizationId,
+              isPrimary: false,
             },
       );
       setLoadingRecord(false);
@@ -165,14 +169,15 @@ export default function GovernancePositionSheet({
       const result = isEditing ? await updatePosition(params) : await createPosition(params);
       const savedPositionId = record?.id || result?.id || result?.data?.id;
       if (savedPositionId) {
-        const { error: contactError } = await supabase
+        const { error: positionError } = await supabase
           .from("position")
           .update({
             official_phone: form.officialPhone.trim() || null,
             official_email: form.officialEmail.trim() || null,
+            is_primary: Boolean(form.isPrimary),
           })
           .eq("id", savedPositionId);
-        if (contactError) throw contactError;
+        if (positionError) throw positionError;
       }
 
       toast.success(isEditing ? "Position updated" : "Position created");
@@ -202,18 +207,28 @@ export default function GovernancePositionSheet({
           </div>
         ) : (
           <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-name">Name</Label>
-              <Input
-                id="governance-position-name"
-                value={form.name}
-                onChange={(event) => setField("name", event.target.value)}
-                placeholder="e.g. Commissioner"
-                disabled={loading}
-                autoFocus
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-name">Name</Label>
+                <Input
+                  id="governance-position-name"
+                  value={form.name}
+                  onChange={(event) => setField("name", event.target.value)}
+                  placeholder="e.g. Commissioner"
+                  disabled={loading}
+                  autoFocus
+                />
+              </div>
+              <div className="flex min-h-9 items-center gap-2 rounded-md border px-3 py-2 sm:mb-0">
+                <Checkbox
+                  id="governance-position-primary"
+                  checked={form.isPrimary}
+                  onCheckedChange={(checked) => setField("isPrimary", checked === true)}
+                  disabled={loading}
+                />
+                <Label htmlFor="governance-position-primary" className="whitespace-nowrap">Primary position</Label>
+              </div>
             </div>
-
 
 
             <div className="space-y-2">
@@ -229,13 +244,15 @@ export default function GovernancePositionSheet({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-official-phone">Official office phone</Label>
-              <Input id="governance-position-official-phone" type="tel" value={form.officialPhone} onChange={(event) => setField("officialPhone", event.target.value)} placeholder="Office contact number" disabled={loading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-official-email">Official office email</Label>
-              <Input id="governance-position-official-email" type="email" value={form.officialEmail} onChange={(event) => setField("officialEmail", event.target.value)} placeholder="office@example.gov" disabled={loading} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-official-phone">Official office phone</Label>
+                <Input id="governance-position-official-phone" type="tel" value={form.officialPhone} onChange={(event) => setField("officialPhone", event.target.value)} placeholder="Office contact number" disabled={loading} />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-official-email">Official office email</Label>
+                <Input id="governance-position-official-email" type="email" value={form.officialEmail} onChange={(event) => setField("officialEmail", event.target.value)} placeholder="office@example.gov" disabled={loading} />
+              </div>
             </div>
 
             <div className="space-y-2">

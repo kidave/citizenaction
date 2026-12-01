@@ -15,6 +15,7 @@ export default function GovernanceEntityModal({
   open,
   onOpenChange,
   entity,
+  asOf = null,
   childEntities = [],
   canEdit = false,
   onSaved,
@@ -37,7 +38,7 @@ export default function GovernanceEntityModal({
   onRemoveGeography: externalRemoveGeography,
 }) {
   const [geographyOpen, setGeographyOpen] = useState(false);
-  const { data: details, isLoading } = useGovernanceEntityDetails(entity?.id, open);
+  const { data: details, isLoading } = useGovernanceEntityDetails(entity?.id, open, asOf);
   const { removeGeography } = useGovernanceGeographyMutation();
   const { deleteOrganization, isPending } = useGovernanceCrud();
 
@@ -101,7 +102,7 @@ export default function GovernanceEntityModal({
             <div className="mt-2">
               <GovernanceEntityDetails
                 entity={{ ...entity, ...details?.contact }}
-                leader={details?.leader}
+                primaryOfficeholders={details?.primaryOfficeholders || []}
                 geography={details?.geography}
                 attachments={details?.attachments || []}
                 links={details?.links || []}
