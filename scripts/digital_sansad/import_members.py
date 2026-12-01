@@ -709,13 +709,11 @@ def resolve_approved_constituency_mapping(
             normalize_state_context(str(value))
             for value in target_state_names if clean(value)
         }
-        target_state_key = next(iter(target_state_keys), "")
-
         # Never apply an unscoped alias across states. The target geography's
         # parent state must agree with both the member and mapping context.
-        if state_key and (not target_state_key or state_key != target_state_key):
+        if state_key and state_key not in target_state_keys:
             return None, None, False, True
-        if mapping_state_key and target_state_key and mapping_state_key != target_state_key:
+        if mapping_state_key and mapping_state_key not in target_state_keys:
             return None, None, False, True
         return geography_id, None, False, True
 
