@@ -148,9 +148,7 @@ export default function GovernanceOrganizationSheet({
     }
     if (!form.validFrom) return toast.error("Valid from is required");
     if (requiresValidTo && !form.validTo) {
-      return toast.error(
-        "Add Valid to when the entity becomes inactive or deprecated",
-      );
+      return toast.error("Add Valid to when the entity becomes inactive or deprecated");
     }
     if (form.validTo && form.validTo < form.validFrom) {
       return toast.error("Valid to cannot be earlier than valid from");
@@ -182,66 +180,56 @@ export default function GovernanceOrganizationSheet({
         p_metadata: metadata,
       };
 
-      let saved = isEditing
+      let finalRecord = isEditing
         ? await updateOrganization({ ...baseParams, p_entity_id: record.id })
         : await createOrganization(baseParams);
+      const entityId = finalRecord?.id || record?.id;
+      let imageError = null;
 
-      if (!isEditing && form.website.trim() && saved?.id) {
-        saved = await updateOrganization({
-          ...baseParams,
-          p_entity_id: saved.id,
-        });
-      }
-
-      let finalRecord = saved;
-
-      if (!isEditing && form.imageUrl && saved?.id) {
-        const marker = "/storage/v1/object/public/governance/";
-        const imageUrl = form.imageUrl.split("?")[0];
-        const markerIndex = imageUrl.indexOf(marker);
-        const draftPath =
-          markerIndex >= 0
+      try {
+        if (!isEditing && form.imageUrl && entityId) {
+          const marker = "/storage/v1/object/public/governance/";
+          const imageUrl = form.imageUrl.split("?")[0];
+          const markerIndex = imageUrl.indexOf(marker);
+          const draftPath = markerIndex >= 0
             ? decodeURIComponent(imageUrl.slice(markerIndex + marker.length))
             : null;
 
-        if (draftPath?.startsWith(`organization/draft-${draftId}/`)) {
-          const extension = draftPath.split(".").pop() || "jpg";
-          const finalPath = `organization/${saved.id}/logo.${extension}`;
-          const publicUrl = await moveGovernanceFile(draftPath, finalPath);
+          if (draftPath?.startsWith(`organization/draft-${draftId}/`)) {
+            const extension = draftPath.split(".").pop() || "jpg";
+            const finalPath = `organization/${entityId}/logo.${extension}`;
+            const publicUrl = await moveGovernanceFile(draftPath, finalPath);
+            finalRecord = await updateOrganization({
+              ...baseParams,
+              p_entity_id: entityId,
+              p_image_url: publicUrl,
+            });
+          }
+        }
 
+        if (form.imageSourceUrl.trim()) {
+          if (!imageSourceIsValid) throw new Error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
+          if (!entityId) throw new Error("Organization was saved but no organization ID was returned.");
+
+          setImportingImage(true);
+          const imported = await importOrganizationImage({
+            organizationId: entityId,
+            sourceUrl: form.imageSourceUrl.trim(),
+          });
           finalRecord = await updateOrganization({
             ...baseParams,
-            p_entity_id: saved.id,
-            p_image_url: publicUrl,
+            p_entity_id: entityId,
+            p_image_url: imported.imageUrl,
           });
         }
+      } catch (error) {
+        imageError = error;
       }
 
-      if (form.imageSourceUrl.trim()) {
-        if (!imageSourceIsValid)
-          throw new Error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
-        if (!saved?.id)
-          throw new Error(
-            "Organization was saved but no organization ID was returned.",
-          );
-
-        setImportingImage(true);
-        const imported = await importOrganizationImage({
-          organizationId: saved.id,
-          sourceUrl: form.imageSourceUrl.trim(),
-        });
-
-        finalRecord = await updateOrganization({
-          ...baseParams,
-          p_entity_id: saved.id,
-          p_image_url: imported.imageUrl,
-        });
+      toast.success(isEditing ? "Organization updated" : "Organization created");
+      if (imageError) {
+        toast.warning(`Organization saved, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
       }
-
-
-      toast.success(
-        isEditing ? "Organization updated" : "Organization created",
-      );
       await onSaved?.(finalRecord);
       onOpenChange?.(false);
     } catch (error) {
