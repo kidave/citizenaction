@@ -23,13 +23,14 @@ and upload the GeoJSON to MapTiler Cloud as a vector tileset.
 Apply the latest canonical export RPC migration,
 `supabase/migrations/20261201150000_canonical_geography_geojson_properties.sql`,
 before running the workflow. It creates a read-only, keyset-paginated RPC
-restricted to the `service_role`. The exported properties use the database
+restricted to the `service_role`. MapTiler properties use canonical database
 column names: `id`, `name`, `official_name`, `slug`, `type`, `category`,
 `parent_id`, `admin_level`, `source`, `source_type`, `source_id`, `code`,
-`source_url`, `metadata`, `center`, `other_names`, `status`, `created_at`,
-and `updated_at`. The PostGIS `geom` column is represented by GeoJSON's
-top-level `geometry`; `country_code` and internal audit user IDs are omitted.
-No legacy property aliases are exported.
+`source_url`, and `status`. The PostGIS `geom` column is represented by
+GeoJSON's top-level `geometry`. Nested/array columns (`metadata`, `center`,
+`other_names`) and internal audit fields remain in Supabase rather than being
+sent as non-scalar MVT properties; `country_code` is also omitted. No legacy
+property aliases are exported.
 
 ## Local execution
 
