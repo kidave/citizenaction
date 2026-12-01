@@ -513,23 +513,23 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const politicalState = selected?.type === "state"
     ? selected
     : browsePath.find((item) => item.type === "state") || null;
-  // Keep the chosen state as the map focus after switching to its
-  // parliamentary/assembly constituencies (the active selection is cleared).
-  const isSelectedPoliticalConstituency =
-    category === "political" &&
-    ["parliamentary_constituency", "assembly_constituency"].includes(selected?.type);
-  // Keep the full state in view while highlighting a selected constituency.
-  // This leaves sibling constituency tiles visible for visual comparison.
-  const mapFocus = isSelectedPoliticalConstituency
-    ? politicalState || selected
-    : selected || (
-      category === "political" &&
-      ["all-parliamentary", "all-assembly"].includes(browseMode)
-        ? politicalState
-        : null
-    );
-  const center = mapFocus?.center || { lat: 20.5937, lng: 78.9629 };
   const localBodyContext = browsePath.find((item) => item.type === "local_government") || null;
+  // When a level button clears the active selection, retain its parent as
+  // the camera focus so the child tiles remain framed by their containing area.
+  const contextualMapFocus =
+    category === "political" && ["all-parliamentary", "all-assembly"].includes(browseMode)
+      ? politicalState
+      : category === "administrative" && browseMode === "state-districts"
+        ? politicalParent
+        : category === "local_government" && ["metropolitan", "local-bodies"].includes(browseMode)
+          ? politicalParent
+          : category === "local_government" && ["zones", "wards"].includes(browseMode)
+            ? localBodyContext
+            : null;
+  // A specifically selected boundary always takes focus, including individual
+  // parliamentary and assembly constituencies, wards, and zones.
+  const mapFocus = selected || contextualMapFocus;
+  const center = mapFocus?.center || { lat: 20.5937, lng: 78.9629 };
   // Keep the overlay scoped to the selected state's complete constituency
   // set. selectedId is passed separately and only controls highlight styling.
   const mapParentId = category === "political"
@@ -727,7 +727,9 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
               lat={Number(center?.lat) || 20.5937}
               lng={Number(center?.lng) || 78.9629}
               zoom={mapFocus ? getGeographyZoom(mapFocus.type) : 4}
-              focusEnabled
+              // Wait for selected geometry bounds before animating. This avoids
+              // an initial center/zoom followed by a second bounds animation.
+              focusEnabled={!mapFocus || Boolean(mapFocus.bounds) || !loadingGeometry}
               parentId={mapParentId}
               selectedId={selected?.id || null}
               category={mapCategory}
