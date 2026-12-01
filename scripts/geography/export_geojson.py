@@ -18,11 +18,7 @@ OUTPUT_PATH = Path(os.environ.get("OUTPUT_PATH", "citizenaction-geographies.geoj
 BATCH_SIZE = min(max(int(os.environ.get("BATCH_SIZE", "250")), 1), 500)
 RPC_URL = f"{SUPABASE_URL}/rest/v1/rpc/export_geographies_geojson"
 
-CANONICAL_PROPERTY_KEYS = (
-    "id", "name", "official_name", "slug", "type", "category", "parent_id",
-    "admin_level", "source", "source_type", "source_id", "code", "source_url",
-    "metadata", "center", "other_names", "status", "created_at", "updated_at",
-)
+REQUIRED_PROPERTY_KEYS = ("id", "name", "type", "source", "status")
 LEGACY_PROPERTY_KEYS = (
     "geography_type", "boundary_category", "osm_type", "osm_id", "lgd_code",
 )
@@ -82,7 +78,7 @@ def validate_feature(feature: Any) -> str:
     if not isinstance(properties, dict) or properties.get("id") != feature_id:
         raise RuntimeError(f"Feature {feature_id} has inconsistent properties.")
 
-    missing_keys = [key for key in CANONICAL_PROPERTY_KEYS if key not in properties]
+    missing_keys = [key for key in REQUIRED_PROPERTY_KEYS if key not in properties]
     legacy_keys = [key for key in LEGACY_PROPERTY_KEYS if key in properties]
     if missing_keys:
         raise RuntimeError(f"Feature {feature_id} is missing canonical properties: {missing_keys}")
@@ -98,10 +94,14 @@ def validate_feature(feature: Any) -> str:
             if not properties.get(field):
                 raise RuntimeError(f"Feature {feature_id} is missing {field} for source {properties['source']}")
 
-    if not isinstance(properties.get("metadata"), dict):
-        raise RuntimeError(f"Feature {feature_id} has a non-object metadata property.")
-    if not isinstance(properties.get("other_names"), list):
-        raise RuntimeError(f"Feature {feature_id} has a non-array other_names property.")
+    non_scalar = [
+        key for key, value in properties.items()
+        if value is not None and not isinstance(value, (str, int, float, bool))
+    ]
+    if non_scalar:
+        raise RuntimeError(
+            f"Feature {feature_id} contains non-scalar MapTiler properties: {non_scalar}"
+        )
 
     return feature_id
 
