@@ -59,6 +59,7 @@ jobs:
         run: |
           python -m py_compile scripts/fetch-osm-districts.py
           python -m py_compile scripts/geography/sync_osm_districts.py
+          python -m unittest scripts.geography.test_sync_osm_districts -v
 
       - name: Fetch district relations and boundary geometry
         env:
