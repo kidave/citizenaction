@@ -2,11 +2,11 @@
 
 import unittest
 
-from scripts.geography.export_geojson import validate_feature, CANONICAL_PROPERTY_KEYS
+from scripts.geography.export_geojson import validate_feature, ALLOWED_PROPERTY_KEYS
 
 
 def make_feature(source="openstreetmap", source_type="relation", source_id="123"):
-    properties = {key: None for key in CANONICAL_PROPERTY_KEYS}
+    properties = {key: None for key in ALLOWED_PROPERTY_KEYS}
     properties.update({
         "id": "geo-1",
         "name": "Example District",
@@ -19,6 +19,7 @@ def make_feature(source="openstreetmap", source_type="relation", source_id="123"
         "other_names": [],
         "code": None,
     })
+    properties = {key: value for key, value in properties.items() if value is not None}
     return {
         "type": "Feature",
         "id": "geo-1",
@@ -42,10 +43,10 @@ class GeographyExporterTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "source_type"):
             validate_feature(feature)
 
-    def test_requires_metadata_object(self):
+    def test_rejects_nested_database_columns_from_maptiler_properties(self):
         feature = make_feature()
-        feature["properties"]["metadata"] = []
-        with self.assertRaisesRegex(RuntimeError, "metadata property"):
+        feature["properties"]["metadata"] = "{}"
+        with self.assertRaisesRegex(RuntimeError, "unsupported MapTiler properties"):
             validate_feature(feature)
 
 
