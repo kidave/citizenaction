@@ -34,9 +34,9 @@ export const GEOGRAPHY_TYPE_LABELS = {
 };
 
 export function getGeographyBoundaryCategory(item) {
-  return item?.boundary_category || (
+  return item?.category || item?.boundary_category || (
     GEOGRAPHY_BOUNDARY_CATEGORIES.find((category) =>
-      category.types.includes(item?.geography_type)
+      category.types.includes(item?.type || item?.geography_type)
     )?.value || "administrative"
   );
 }

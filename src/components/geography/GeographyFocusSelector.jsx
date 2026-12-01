@@ -154,7 +154,7 @@ export default function GeographyFocusSelector({ value, onValueChange, className
                     <div className="min-w-0">
                       <div className="truncate text-sm">{item.name}</div>
                       <div className="truncate text-[11px] text-muted-foreground">
-                        {getGeographyTypeLabel(item.geography_type)}
+                        {getGeographyTypeLabel((item.type || item.geography_type))}
                       </div>
                     </div>
                   </ComboboxItem>

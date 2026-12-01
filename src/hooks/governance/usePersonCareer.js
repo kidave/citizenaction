@@ -9,7 +9,7 @@ export function usePersonCareer(governanceId, enabled = true) {
     queryFn: async () => {
       const personResult = await supabase
         .from("person")
-        .select("id,name,governance_id,slug,biography,image_url,website,profile_user_id")
+        .select("id,name,governance_id,slug,image_url,website,profile_user_id")
         .eq("governance_id", governanceId)
         .maybeSingle();
       if (personResult.error) throw personResult.error;

@@ -26,7 +26,7 @@ function getValue(value) {
 }
 
 function getEducationItems(person) {
-  const value = person.metadata?.education ?? person.education;
+  const value = person.metadata?.education;
   const items = Array.isArray(value) ? value : value ? [value] : [];
   return items.map((item) => {
     if (typeof item === "string") return item.trim();
@@ -38,7 +38,7 @@ function getEducationItems(person) {
 }
 
 function getProfessionItems(person) {
-  const value = person.metadata?.professions ?? person.profession;
+  const value = person.metadata?.professions;
   const items = Array.isArray(value) ? value : value ? [value] : [];
   return items.map((item) => {
     if (typeof item === "string") return item.trim();
@@ -214,7 +214,6 @@ export default function GovernancePersonPage() {
                   )}
                 </dl>
               )}
-              {person.biography && <p className="mt-3 max-w-2xl whitespace-pre-line text-sm leading-6 text-muted-foreground">{person.biography}</p>}
             </div>
           </div>
 

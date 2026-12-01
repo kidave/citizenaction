@@ -7,7 +7,7 @@ export const DEFAULT_GEOGRAPHY_FOCUS_ID =
   "6f3dda25-6cf4-43f2-a5b7-1c8aa9d2113f";
 
 const GEOGRAPHY_SELECT =
-  "id,name,official_name,geography_type,boundary_category,parent_id,country_code,osm_type,osm_id,admin_level,source,source_url,center,metadata";
+  "id,name,official_name,type,category,parent_id,country_code,source_type,source_id,admin_level,source,source_url,center,metadata";
 
 const EXCLUDED_FOCUS_TYPES = ["country", "city", "division"];
 
@@ -18,7 +18,7 @@ export function getGeographyTypeLabel(type) {
 function groupGeographies(rows) {
   const groups = new Map();
   rows.forEach((row) => {
-    const category = row.boundary_category || "administrative";
+    const category = row.category || "administrative";
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(row);
   });
@@ -28,7 +28,7 @@ function groupGeographies(rows) {
       value: category,
       label: getGeographyCategoryLabel(category),
       items: items.sort((x, y) =>
-        getGeographyTypeLabel(x.geography_type).localeCompare(getGeographyTypeLabel(y.geography_type)) ||
+        getGeographyTypeLabel(x.type).localeCompare(getGeographyTypeLabel(y.type)) ||
         x.name.localeCompare(y.name)
       ),
     }));
@@ -43,7 +43,7 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
     enabled: !!effectiveValue,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("geographies")
+        .from("geography_unit")
         .select(GEOGRAPHY_SELECT)
         .eq("id", effectiveValue)
         .maybeSingle();
@@ -60,9 +60,9 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
     queryFn: async ({ pageParam = 0 }) => {
       const pageSize = 50;
       let query = supabase
-        .from("geographies")
+        .from("geography_unit")
         .select(GEOGRAPHY_SELECT)
-        .order("geography_type")
+        .order("type")
         .order("name")
         .range(pageParam * pageSize, pageParam * pageSize + pageSize - 1);
 
@@ -76,7 +76,7 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
       }
 
       query = query.not(
-        "geography_type",
+        "type",
         "in",
         `(${EXCLUDED_FOCUS_TYPES.join(",")})`,
       );

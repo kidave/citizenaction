@@ -30,13 +30,13 @@ export default function GeographyPicker({ open, onOpenChange, value = null, onVa
     enabled: open,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      let query = supabase.from("geographies")
-        .select("id,name,official_name,geography_type,boundary_category,parent_id")
-        .eq("boundary_category", category)
+      let query = supabase.from("geography_unit")
+        .select("id,name,official_name,type,category,parent_id")
+        .eq("category", category)
         .eq("status", "active")
         .order("name", { ascending: true })
         .limit(PAGE_SIZE);
-      if (type !== "all") query = query.eq("geography_type", type);
+      if (type !== "all") query = query.eq("type", type);
       const needle = search.trim().replace(/[%_]/g, "").slice(0, 80);
       if (needle) query = query.or(`name.ilike.%${needle}%,official_name.ilike.%${needle}%`);
       const { data, error } = await query;
@@ -74,7 +74,7 @@ export default function GeographyPicker({ open, onOpenChange, value = null, onVa
                 const selected = item.id === value;
                 return <button key={item.id} type="button" onClick={() => { onValueChange?.(item); onOpenChange?.(false); }} className="flex w-full items-center gap-3 rounded-md px-3 py-3 text-left hover:bg-muted">
                   <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.official_name || item.name}</span><span className="block truncate text-xs text-muted-foreground">{getGeographyTypeLabel(item.geography_type)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.official_name || item.name}</span><span className="block truncate text-xs text-muted-foreground">{getGeographyTypeLabel(item.type)}</span></span>
                   {selected && <Check className="h-4 w-4 shrink-0" />}
                 </button>;
               })}

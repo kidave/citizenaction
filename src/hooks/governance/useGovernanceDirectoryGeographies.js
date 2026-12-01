@@ -7,20 +7,22 @@ export function useGovernanceDirectoryGeographies({ enabled = true } = {}) {
     enabled,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: links, error: linksError } = await supabase
         .from("governance")
-        .select("geography_id,geographies:geography_id(id,name,geography_type)")
+        .select("geography_id")
         .not("geography_id", "is", null);
+      if (linksError) throw linksError;
 
+      const ids = [...new Set((links || []).map((row) => row.geography_id).filter(Boolean))];
+      if (!ids.length) return [];
+
+      const { data, error } = await supabase
+        .from("geography_unit")
+        .select("id,name,type")
+        .in("id", ids)
+        .order("name");
       if (error) throw error;
-
-      const seen = new Map();
-      for (const row of data || []) {
-        const geography = row?.geographies;
-        if (geography?.id) seen.set(geography.id, geography);
-      }
-
-      return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
+      return data || [];
     },
   });
 }

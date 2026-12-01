@@ -54,7 +54,7 @@ async function fetchStateDistricts(state) {
       return {
         state_id: state.id,
         state_name: state.name,
-        state_osm_id: state.osm_id,
+        state_osm_id: state.source_id,
         count: payload.count || 0,
         osm_timestamp: payload.osm_timestamp || null,
         endpoint_diagnostics: payload.endpoint_diagnostics || [],
@@ -70,7 +70,7 @@ async function fetchStateDistricts(state) {
     return {
       state_id: state.id,
       state_name: state.name,
-      state_osm_id: state.osm_id,
+      state_osm_id: state.source_id,
       count: 0,
       results: [],
       complete: false,
@@ -106,12 +106,12 @@ export default function OsmDistrictFetch() {
   const loadStates = useCallback(async () => {
     if (states.length) return states;
     const { data, error } = await supabase
-      .from("geographies")
-      .select("id,name,osm_id,admin_level")
-      .eq("geography_type", "state")
+      .from("geography_unit")
+      .select("id,name,source_id,admin_level")
+      .eq("type", "state").eq("source", "openstreetmap").eq("source_type", "relation")
       .eq("country_code", "IN")
       .eq("admin_level", 4)
-      .not("osm_id", "is", null)
+      .not("source_id", "is", null)
       .order("name", { ascending: true });
     if (error) throw error;
     if (!data?.length) throw new Error("No OSM-linked Indian states were found.");

@@ -16,7 +16,7 @@ Core Citizen Action data currently includes:
 - `meeting`-related records where present in the active migrations
 - `governance`, `governance_contribution`, `governance_timeline`
 - normalized governance directory entities: `person`, `position`, `position_appointment`
-- `geographies`
+- `geography`
 - `category` and classification/taxonomy tables
 - `directory_contributions`
 - `website_metadata`
@@ -74,13 +74,13 @@ Governance is the canonical model for public authorities/entities. The normalize
 - `position` — roles/positions.
 - `position_appointment` — person-to-position appointments and reporting relationships.
 - `governance_contribution` and `governance_timeline` — contribution/history data.
-- `geographies` — canonical geographic entities/jurisdictions.
+- `geography` — canonical geographic entities/jurisdictions.
 
 The recent governance migrations intentionally consolidated older overlapping models. New code should use the canonical model rather than recreating legacy scope/authority structures.
 
 ### Geography
 
-`geographies` is the canonical application geography model. OSM-derived identifiers and geometry are stored with geography records where required. Mapping/import/cache tables should remain implementation-specific and should not become competing application geography sources of truth.
+`geography` is the canonical application geography model. OSM-derived identifiers and geometry are stored with geography records where required. Mapping/import/cache tables should remain implementation-specific and should not become competing application geography sources of truth.
 
 ## Authorization model
 

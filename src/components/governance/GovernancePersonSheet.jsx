@@ -17,7 +17,6 @@ import ImageUpload from "@/components/ui/ImageUpload";
 import { moveGovernanceFile } from "@/lib/supabase/storage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabase/client";
 import { useImportGovernancePersonImage } from "@/hooks/governance/useImportGovernancePersonImage";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
@@ -25,7 +24,6 @@ import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 function emptyForm() {
   return {
     name: "",
-    biography: "",
     imageUrl: "",
     imageSourceUrl: "",
   };
@@ -66,7 +64,7 @@ export default function GovernancePersonSheet({
       const personResult = isEditing
         ? await supabase
             .from("person")
-            .select("id,name,biography,website,image_url,metadata")
+            .select("id,name,website,image_url,metadata")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -84,7 +82,6 @@ export default function GovernancePersonSheet({
         person
           ? {
               name: person.name || "",
-              biography: person.biography || "",
               imageUrl: person.image_url || "",
               imageSourceUrl: "",
             }
@@ -134,7 +131,6 @@ export default function GovernancePersonSheet({
       const updated = await updatePerson({
         p_person_id: record.id,
         p_name: form.name.trim(),
-        p_biography: form.biography.trim() || null,
         p_image_url: imported.imageUrl,
         p_metadata: null,
       });
@@ -165,7 +161,6 @@ export default function GovernancePersonSheet({
 
       const baseParams = {
         p_name: form.name.trim(),
-        p_biography: form.biography.trim() || null,
         p_image_url: form.imageUrl.trim() || null,
         p_metadata: {},
       };
@@ -206,8 +201,7 @@ export default function GovernancePersonSheet({
           await updatePerson({
             p_person_id: created.id,
             p_name: form.name.trim(),
-            p_biography: form.biography.trim() || null,
-            p_image_url: publicUrl,
+                p_image_url: publicUrl,
             p_metadata: null,
           });
 
@@ -230,8 +224,7 @@ export default function GovernancePersonSheet({
         const updated = await updatePerson({
           p_person_id: created.id,
           p_name: form.name.trim(),
-          p_biography: form.biography.trim() || null,
-          p_image_url: imported.imageUrl,
+            p_image_url: imported.imageUrl,
           p_metadata: null,
         });
 
@@ -358,20 +351,6 @@ export default function GovernancePersonSheet({
                   placeholder="e.g. Jane Doe"
                   disabled={busy}
                   autoFocus
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="governance-person-biography">Biography</Label>
-                <Textarea
-                  id="governance-person-biography"
-                  value={form.biography}
-                  onChange={(event) =>
-                    setField("biography", event.target.value)
-                  }
-                  placeholder="Short biography or background"
-                  rows={4}
-                  disabled={busy}
                 />
               </div>
 

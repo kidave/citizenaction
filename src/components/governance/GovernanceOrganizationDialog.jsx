@@ -99,7 +99,7 @@ export default function GovernanceOrganizationDialog({ open, onOpenChange, gover
       }
       if (!nextPositionId) throw new Error("Unable to create position");
       if (!isVacant && !nextPersonId) {
-        const result = await supabase.rpc("create_person", { p_name: personName.trim(), p_biography: null, p_website: null, p_image_url: null, p_profile_user_id: null, p_metadata: {} });
+        const result = await supabase.rpc("create_person", { p_name: personName.trim(), p_website: null, p_image_url: null, p_profile_user_id: null, p_metadata: {} });
         if (result.error) throw result.error;
         nextPersonId = result.data?.id;
       }
