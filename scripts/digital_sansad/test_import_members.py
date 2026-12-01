@@ -18,7 +18,6 @@ from scripts.digital_sansad.import_members import (
     resolve_geography,
     resolve_historical_constituency,
     resolve_approved_constituency_mapping,
-    find_lok_sabha_governance,
     to_person,
     normalize_gender,
     normalize_marital_status,
