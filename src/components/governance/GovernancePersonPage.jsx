@@ -114,13 +114,12 @@ export default function GovernancePersonPage() {
     },
   });
 
-  const personDomain = query.data?.domain || null;
-  const directoryHref = `${personDomain ? `/${personDomain}` : "/governance"}?tab=people`;
+  const directoryHref = "/person";
   useEffect(() => {
     if (!router.isReady || !personSlug || !query.data) return;
-    const target = `${personDomain ? `/${personDomain}` : "/governance"}/person/${personSlug}`;
+    const target = `/person/${personSlug}`;
     if (router.asPath.split("?")[0] !== target) router.replace(target);
-  }, [router, personSlug, query.data, personDomain]);
+  }, [router, personSlug, query.data]);
 
   if (query.isLoading) {
     return <div className="flex min-h-dvh w-full flex-col"><GovernancePageHeader items={[{ label: "Governance", href: directoryHref }, { label: "Loading..." }]} backHref={directoryHref} /><main className="flex flex-1"><LoadingState className="w-full" label="Loading person" /></main></div>;
