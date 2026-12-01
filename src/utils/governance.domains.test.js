@@ -16,12 +16,12 @@ describe("governance domain routes", () => {
   it("keeps unassigned organizations on the legacy governance route", () => {
     expect(getGovernanceHref({ slug: "public-works" })).toBe("/governance/public-works");
   });
-  it("routes people and positions through their organization domain", () => {
+  it("routes people globally and positions through their organization domain", () => {
     const person = { type: "person", slug: "member-one", domain: "legislature" };
     const position = { type: "position", slug: "commissioner", parent_slug: "municipal-corporation", domain: "executive" };
-    expect(getGovernanceHref(person)).toBe("/legislature/person/member-one");
+    expect(getGovernanceHref(person)).toBe("/governance/person/member-one");
     expect(getGovernanceRoute(person)).toEqual({
-      pathname: "/legislature/person/[personSlug]",
+      pathname: "/governance/person/[personSlug]",
       query: { personSlug: "member-one" },
     });
     expect(getGovernanceHref(position)).toBe("/executive/municipal-corporation/commissioner");
