@@ -97,7 +97,6 @@ export default function GovernanceEntityDetails({
   geography = null,
   isLoading = false,
   canEdit = false,
-  onSelect,
 }) {
   if (!entity) return null;
 
