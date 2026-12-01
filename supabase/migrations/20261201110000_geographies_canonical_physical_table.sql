@@ -89,7 +89,7 @@ ALTER POLICY geography_boundary_public_read ON public.geographies RENAME TO geog
 DO $rebind_geography_functions$
 DECLARE r record; v_definition text; v_owner text; a record; v_grantee text;
 BEGIN
-  FOR r IN SELECT * FROM _geographies_function_definitions ORDER BY signature LOOP
+  FOR r IN SELECT * FROM _geographies_function_definitions ORDER BY CASE WHEN proname='upsert_geography' THEN 0 ELSE 1 END, pronargs DESC, signature LOOP
     v_definition := replace(r.definition, 'public.geography_boundary', 'public.geographies');
     v_definition := replace(v_definition, 'public.geography_unit', 'public.geographies');
 
