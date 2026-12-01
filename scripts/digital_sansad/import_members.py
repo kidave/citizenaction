@@ -587,18 +587,17 @@ def is_constituency_applicable(record: dict[str, Any], label: str | None) -> boo
 def resolve_geography(
     name: str | None,
     geographies: list[dict[str, Any]],
+    state_name: str | None = None,
+    states: list[dict[str, Any]] | None = None,
 ) -> tuple[str | None, bool, str | None]:
-    """Resolve a label only when all canonical/alias matches identify one geography."""
+    """Resolve a unique geography, using member state to prevent cross-state matches."""
     if not name:
         return None, False, None
 
     def geography_key(value: Any) -> str:
-        # Treat ampersand and the word "and" as equivalent without dropping
-        # meaningful words from a constituency name.
         return normalize_name(str(value).replace("&", " and "))
 
     keys = {geography_key(name)}
-    # Abbreviations are expanded to "district"; the word is never discarded.
     keys.update({
         re.sub(r"\b(?:distt|dist|zila)\b", "district", key)
         for key in tuple(keys)
@@ -613,13 +612,33 @@ def resolve_geography(
         ]
         if any(clean(label) and geography_key(label) in keys for label in labels):
             matches.append(geography)
-    # A canonical-name/alias collision is just as ambiguous as alias/alias collision.
-    # Do not silently prefer the canonical label: require admins to fix the conflict.
+
+    # A matching name is not sufficient when the source provides state context.
+    # Only accept rows whose parent state agrees with that context.
+    state_key = normalize_state_context(state_name)
+    if state_key and states is not None:
+        state_by_id = {str(row.get("id")): row for row in states}
+        state_matches = []
+        for geography in matches:
+            parent = state_by_id.get(str(geography.get("parent_id") or ""))
+            parent_labels = [
+                parent.get("name"),
+                parent.get("official_name"),
+                *(parent.get("other_names") or []),
+            ] if parent else []
+            parent_keys = {
+                normalize_state_context(str(label))
+                for label in parent_labels if clean(label)
+            }
+            if state_key in parent_keys:
+                state_matches.append(geography)
+        matches = state_matches
+
+    # Name/alias collisions remain ambiguous; never choose arbitrarily.
     if len(matches) != 1:
         return None, len(matches) > 1, None
     geography = matches[0]
     return str(geography["id"]), False, clean(geography.get("status")) or "active"
-
 
 
 def normalize_state_context(value: str | None) -> str:
@@ -1145,7 +1164,10 @@ def main() -> int:
             })
         else:
             geography_id, geography_ambiguous, geography_status = resolve_geography(
-                constituency_name, existing_geographies
+                constituency_name,
+                existing_geographies,
+                clean(source_meta.get("state")),
+                existing_states,
             )
             historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
                 constituency_name, clean(source_meta.get("state")), existing_historical_constituencies
