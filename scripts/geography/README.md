@@ -43,3 +43,21 @@ Optional environment variables:
 
 The exporter validates each feature, rejects duplicate IDs, validates the
 completed JSON, and only renames the temporary file after a successful export.
+
+
+## Canonical geography identifiers
+
+The canonical identity fields have separate meanings:
+
+- `source`: provider, such as `openstreetmap` or `datameet`.
+- `source_type`: provider object/dataset type, such as OSM `relation` or DataMeet dataset type.
+- `source_id`: provider's stable identifier. OSM relations retain their relation ID; DataMeet records retain the original dataset identifier (including composite assembly IDs).
+- `code`: official/domain code. Indian state and district rows use LGD codes; parliamentary and assembly constituencies use their constituency number.
+
+The code backfill migration assigns state LGD codes from the supplied 36-state/UT LGD workbook, district LGD codes only where `metadata.lgd_code` is already present, and DataMeet constituency numbers from `metadata.constituency_number`. It deliberately leaves unmatched district codes null. It does not rewrite `source_id` or discard source metadata.
+
+DataMeet `state_code` is retained as provider provenance and is not treated as a reliable current LGD parent key: historical records can use former state codes/names after state reorganisation. The importer resolves the current state parent spatially against OSM state geometries and preserves the established parent for an existing record if the geometry does not yield exactly one state match.
+
+Code uniqueness is scoped by country, geography type and parent. Political codes also include the original DataMeet `state_code` in the uniqueness scope to preserve distinct historical constituencies under merged current administrative parents.
+
+The OSM district fetch workflow remains read-only. It discovers and exports relations; it does not write them to Supabase. Any future OSM import must keep the OSM relation ID in `source_id` and populate `code` only from an authoritative LGD code, never from the relation ID.
