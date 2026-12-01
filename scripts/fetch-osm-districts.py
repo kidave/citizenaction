@@ -20,7 +20,7 @@ USER_AGENT = "CitizenAction-OSM-District-Ingestion/2.0 (https://github.com/kidav
 STATE_QUERY = """[out:json][timeout:90];
 area["ISO3166-1"="IN"]["boundary"="administrative"]->.india;
 rel["boundary"="administrative"]["admin_level"="4"](area.india);
-out tags center;"""
+out meta tags center;"""
 
 
 def now():
@@ -80,13 +80,13 @@ def overpass(query, attempts, delay, require_nonempty=False):
 
 def district_queries(state):
     """Run both area-resolution strategies; do not treat one valid response as exhaustive."""
-    area_id = 3_600_000_000 + state["osm_id"]
+    area_id = 3_600_000_000 + state["source_id"]
     primary = f"""[out:json][timeout:90];
 area(id:{area_id})->.stateArea;
 rel["type"="boundary"]["boundary"="administrative"]["admin_level"="5"](area.stateArea);
 out tags center;"""
     fallback = f"""[out:json][timeout:90];
-rel({state["osm_id"]})->.stateRelation;
+rel({state["source_id"]})->.stateRelation;
 .stateRelation map_to_area -> .stateArea;
 rel["type"="boundary"]["boundary"="administrative"]["admin_level"="5"](area.stateArea);
 out tags center;"""
@@ -100,12 +100,28 @@ def normalize(element, state):
     name = tags.get("name") or tags.get("name:en") or tags.get("official_name")
     center = element.get("center") or {}
     lat, lon = center.get("lat"), center.get("lon")
+    raw_lgd_code = tags.get("ref:LGD:district")
+    metadata = {
+        key: value for key, value in {
+            "boundary": tags.get("boundary"),
+            "ref": tags.get("ref"),
+            "lgd_code": raw_lgd_code,
+            "wikidata": tags.get("wikidata"),
+            "osm_version": element.get("version"),
+            "osm_timestamp": element.get("timestamp"),
+        }.items() if value not in (None, "")
+    }
     return {
-        "osm_type": "relation", "osm_id": str(element["id"]), "name": name,
-        "official_name": tags.get("official_name"), "admin_level": 5,
-        "boundary": tags.get("boundary"), "ref": tags.get("ref"),
-        "ref_lgd_district": tags.get("ref:LGD:district"), "wikidata": tags.get("wikidata"),
-        "state_name": state["name"], "state_osm_id": str(state["osm_id"]),
+        "source": "openstreetmap",
+        "source_type": "relation",
+        "source_id": str(element["id"]),
+        "name": name,
+        "official_name": tags.get("official_name"),
+        "admin_level": 5,
+        "code": str(raw_lgd_code) if raw_lgd_code is not None and str(raw_lgd_code).isdigit() else None,
+        "metadata": metadata,
+        "state_name": state["name"],
+        "state_source_id": str(state["source_id"]),
         "center": {"lat": lat, "lon": lon} if lat is not None and lon is not None else None,
         "source_url": f"https://www.openstreetmap.org/relation/{element['id']}",
         "has_name": bool(name),
@@ -136,25 +152,26 @@ def fetch_boundaries(records, out, attempts, delay, batch_size):
     features = []
     report = {"requested_relations": len(records), "fetched_relations": 0,
               "missing_geometry": [], "failed_batches": [], "batch_count": 0}
-    ids = [int(item["osm_id"]) for item in records]
-    by_id = {item["osm_id"]: item for item in records}
+    ids = [int(item["source_id"]) for item in records]
+    by_id = {item["source_id"]: item for item in records}
     for offset in range(0, len(ids), batch_size):
         batch = ids[offset:offset + batch_size]
-        query = "[out:json][timeout:180];\n(" + "".join(f"rel({osm_id});" for osm_id in batch) + "\n);\nout body geom;"
+        query = "[out:json][timeout:180];\n(" + "".join(f"rel({source_id});" for source_id in batch) + "\n);\nout body geom;"
         report["batch_count"] += 1
         try:
             payload, request = overpass(query, attempts, delay, require_nonempty=True)
             returned = {str(item.get("id")): item for item in payload["elements"]
                         if item.get("type") == "relation"}
-            for osm_id in batch:
-                key = str(osm_id)
+            for source_id in batch:
+                key = str(source_id)
                 relation = returned.get(key)
                 lines = relation_lines(relation) if relation else []
                 if not lines:
                     report["missing_geometry"].append(key)
                     continue
                 properties = dict(by_id[key])
-                properties["boundary_role_note"] = "OSM relation member ways; line geometry, not polygon topology"
+                properties.pop("has_name", None)
+                properties["geometry_representation"] = "OSM relation member ways; MultiLineString for polygon reconstruction"
                 features.append({
                     "type": "Feature", "id": f"relation/{key}",
                     "geometry": {"type": "MultiLineString", "coordinates": lines},
@@ -165,7 +182,7 @@ def fetch_boundaries(records, out, attempts, delay, batch_size):
                   f"{sum(1 for key in map(str, batch) if key in returned)} relations returned "
                   f"via {request['endpoint']}", flush=True)
         except Exception as error:
-            report["failed_batches"].append({"osm_ids": [str(value) for value in batch],
+            report["failed_batches"].append({"source_ids": [str(value) for value in batch],
                                              "error": str(error)})
             print(f"  Geometry batch {report['batch_count']} failed: {error}", file=sys.stderr, flush=True)
         if offset + batch_size < len(ids):
@@ -196,7 +213,7 @@ def main():
     report = {"generated_at": now(), "source": "OpenStreetMap via public Overpass APIs",
               "discovery_level": 5, "boundary_geometry": "OSM relation member ways as MultiLineString",
               "state_count": 0, "successful_states": 0, "failed_states": 0,
-              "district_count": 0, "unnamed_relations": [], "duplicate_osm_ids": [],
+              "district_count": 0, "unnamed_relations": [], "duplicate_source_ids": [],
               "query_discrepancies": [], "states": []}
 
     print("Fetching India state/UT relation index...", flush=True)
@@ -217,7 +234,7 @@ def main():
             continue
         name = tags.get("name") or tags.get("name:en") or tags.get("official_name")
         if name:
-            states.append({"name": name, "osm_id": int(item["id"]), "tags": tags})
+            states.append({"name": name, "source_id": int(item["id"]), "tags": tags})
     states.sort(key=lambda item: item["name"].casefold())
     if args.state.casefold() != "all":
         states = [item for item in states if item["name"].casefold() == args.state.casefold()]
@@ -238,17 +255,17 @@ def main():
                               if (item := normalize(element, state)) is not None]
                 query_results[strategy] = {
                     "records": normalized, "raw": payload, "request": request,
-                    "relation_ids": sorted({item["osm_id"] for item in normalized}, key=int),
+                    "relation_ids": sorted({item["source_id"] for item in normalized}, key=int),
                 }
             except Exception as error:
                 query_errors.append({"strategy": strategy, "error": str(error)})
         union = {}
         for result in query_results.values():
             for record in result["records"]:
-                union[record["osm_id"]] = record
+                union[record["source_id"]] = record
         if not union:
             report["failed_states"] += 1
-            state_report = {"state_name": name, "state_osm_id": str(state["osm_id"]),
+            state_report = {"state_name": name, "state_source_id": str(state["source_id"]),
                             "complete": False, "count": 0, "query_errors": query_errors}
             print(f"  FAILED: neither strategy returned district relations", file=sys.stderr, flush=True)
         else:
@@ -257,17 +274,17 @@ def main():
                                  key=int) if len(strategy_ids) > 1 else []
             if discrepancy:
                 report["query_discrepancies"].append({
-                    "state_name": name, "state_osm_id": str(state["osm_id"]),
+                    "state_name": name, "state_source_id": str(state["source_id"]),
                     "relation_ids_in_only_one_strategy": discrepancy,
                     "counts": {key: len(value) for key, value in strategy_ids.items()},
                 })
-            unnamed = [item["osm_id"] for item in union.values() if not item["has_name"]]
+            unnamed = [item["source_id"] for item in union.values() if not item["has_name"]]
             report["unnamed_relations"].extend(unnamed)
             state_records = sorted(union.values(), key=lambda item: ((item["name"] or "").casefold(),
-                                                                      int(item["osm_id"])))
+                                                                      int(item["source_id"])))
             all_districts.extend(state_records)
             state_report = {
-                "state_name": name, "state_osm_id": str(state["osm_id"]),
+                "state_name": name, "state_source_id": str(state["source_id"]),
                 "complete": not query_errors and len(query_results) == 2,
                 "count": len(state_records),
                 "strategy_counts": {key: len(value["records"]) for key, value in query_results.items()},
@@ -294,10 +311,10 @@ def main():
     seen = set()
     duplicates = set()
     for item in all_districts:
-        if item["osm_id"] in seen:
-            duplicates.add(item["osm_id"])
-        seen.add(item["osm_id"])
-    report["duplicate_osm_ids"] = sorted(duplicates, key=int)
+        if item["source_id"] in seen:
+            duplicates.add(item["source_id"])
+        seen.add(item["source_id"])
+    report["duplicate_source_ids"] = sorted(duplicates, key=int)
     report["district_count"] = len(all_districts)
     save_json(out / "india-osm-districts.json",
               {"generated_at": report["generated_at"], "count": len(all_districts),
@@ -308,7 +325,7 @@ def main():
         center = record.get("center")
         if center and center.get("lon") is not None and center.get("lat") is not None:
             properties = {key: value for key, value in record.items() if key != "center"}
-            centre_features.append({"type": "Feature", "id": "relation/" + record["osm_id"],
+            centre_features.append({"type": "Feature", "id": "relation/" + record["source_id"],
                                     "geometry": {"type": "Point", "coordinates": [center["lon"], center["lat"]]},
                                     "properties": properties})
     save_json(out / "india-osm-district-centres.geojson",
