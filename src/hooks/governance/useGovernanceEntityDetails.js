@@ -10,7 +10,6 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
       const [
         attachmentResult,
         linkResult,
-        geographyResult,
         organizationResult,
         positionsResult,
       ] = await Promise.all([
@@ -18,22 +17,21 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
           .order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
         supabase.from("link").select("*").eq("governance_id", entityId)
           .order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
-        supabase.from("governance").select("geography_id").eq("id", entityId).maybeSingle(),
-        supabase.from("governance").select("email,phone,website,address,metadata").eq("id", entityId).maybeSingle(),
+        supabase.from("governance").select("geography_id,email,phone,website,address,metadata").eq("id", entityId).maybeSingle(),
         supabase.from("position").select("id,name,slug,is_primary,display_order")
           .eq("appointing_organization_id", entityId).eq("is_primary", true)
           .order("display_order", { ascending: true }).order("name", { ascending: true }),
       ]);
 
-      for (const result of [attachmentResult, linkResult, geographyResult, organizationResult, positionsResult]) {
+      for (const result of [attachmentResult, linkResult, organizationResult, positionsResult]) {
         if (result.error) throw result.error;
       }
 
       let geography = null;
-      if (geographyResult.data?.geography_id) {
+      if (organizationResult.data?.geography_id) {
         const { data, error } = await supabase.from("geographies")
           .select("id,name,official_name,slug,type,category,parent_id,country_code,source,source_type,source_id,admin_level,source_url,center,metadata,code")
-          .eq("id", geographyResult.data.geography_id).maybeSingle();
+          .eq("id", organizationResult.data.geography_id).maybeSingle();
         if (error) throw error;
         geography = data;
       }
@@ -89,7 +87,7 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
         contact,
         primaryOfficeholders,
         geography,
-        geographyId: geographyResult.data?.geography_id || null,
+        geographyId: organizationResult.data?.geography_id || null,
         attachments: attachmentResult.data || [],
         links: linkResult.data || [],
       };
