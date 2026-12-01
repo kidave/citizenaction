@@ -27,8 +27,13 @@ def make_feature(source="openstreetmap", source_type="relation", source_id="123"
 
 
 class GeographyExporterTests(unittest.TestCase):
-    def test_accepts_canonical_schema_and_nullable_code(self):
+    def test_accepts_canonical_schema_with_code(self):
         self.assertEqual(validate_feature(make_feature()), "geo-1")
+
+    def test_accepts_canonical_schema_without_unreconciled_code(self):
+        feature = make_feature()
+        feature["properties"].pop("code", None)
+        self.assertEqual(validate_feature(feature), "geo-1")
 
     def test_rejects_legacy_property_aliases(self):
         feature = make_feature()
