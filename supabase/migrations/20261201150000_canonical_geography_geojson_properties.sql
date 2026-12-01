@@ -1,6 +1,8 @@
 -- Export the canonical geography schema to GeoJSON.
 -- GeoJSON's top-level "geometry" represents public.geographies.geom.
--- Internal audit user IDs and country_code are intentionally not exported.
+-- Only scalar attributes are sent to MapTiler/MVT. JSONB/array columns remain
+-- canonical in Supabase and are intentionally not duplicated into vector tiles.
+-- Internal audit user IDs and country_code are omitted.
 -- No legacy aliases (geography_type, boundary_category, osm_type, osm_id) are emitted.
 
 CREATE OR REPLACE FUNCTION public.export_geographies_geojson(
@@ -29,12 +31,7 @@ AS $$
       g.code,
       g.admin_level,
       g.source_url,
-      g.metadata,
-      g.center,
-      g.other_names,
-      g.status,
-      g.created_at,
-      g.updated_at
+      g.status
     FROM public.geographies AS g
     WHERE g.geom IS NOT NULL
       AND (p_after_id IS NULL OR g.id > p_after_id)
@@ -49,7 +46,7 @@ AS $$
             'type', 'Feature',
             'id', b.id::text,
             'geometry', ST_AsGeoJSON(ST_Force2D(b.geom), 6)::jsonb,
-            'properties', jsonb_build_object(
+            'properties', jsonb_strip_nulls(jsonb_build_object(
               'id', b.id::text,
               'name', b.name,
               'official_name', b.official_name,
@@ -63,13 +60,8 @@ AS $$
               'source_id', b.source_id,
               'code', b.code,
               'source_url', b.source_url,
-              'metadata', b.metadata,
-              'center', b.center,
-              'other_names', b.other_names,
-              'status', b.status,
-              'created_at', b.created_at,
-              'updated_at', b.updated_at
-            )
+              'status', b.status
+            ))
           )
           ORDER BY b.id
         ),
@@ -94,6 +86,6 @@ REVOKE ALL ON FUNCTION public.export_geographies_geojson(uuid, integer) FROM aut
 GRANT EXECUTE ON FUNCTION public.export_geographies_geojson(uuid, integer) TO service_role;
 
 COMMENT ON FUNCTION public.export_geographies_geojson(uuid, integer) IS
-  'Keyset-paginated GeoJSON export using public.geographies column names; geom is represented by GeoJSON geometry and legacy aliases are omitted.';
+  'Keyset-paginated MapTiler GeoJSON export using scalar public.geographies column names; geom is GeoJSON geometry, nested columns stay in Supabase, and legacy aliases are omitted.';
 
 NOTIFY pgrst, 'reload schema';
