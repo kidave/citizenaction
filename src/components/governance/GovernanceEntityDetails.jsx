@@ -32,9 +32,9 @@ function OfficeholderGrid({ organization, positions }) {
         return (
           <div
             key={appointment?.id || `${position.id}-vacant-${index}`}
-            className="flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-3"
+            className="flex min-w-0 items-center gap-3"
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-3">
               <Avatar className="h-9 w-9 shrink-0">
                 <AvatarImage src={person?.image_url || undefined} alt="" />
                 <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
@@ -50,11 +50,11 @@ function OfficeholderGrid({ organization, positions }) {
                 )}
               </div>
             </div>
-            <div className="min-w-0 shrink-0 text-right">
+            <div className="min-w-0 flex-1">
               {positionHref ? (
-                <Link href={positionHref} className="line-clamp-2 text-sm font-medium hover:text-primary hover:underline">{position.name}</Link>
+                <Link href={positionHref} className="block truncate text-sm text-muted-foreground hover:text-primary hover:underline">{position.name}</Link>
               ) : (
-                <span className="line-clamp-2 text-sm font-medium">{position.name}</span>
+                <span className="block truncate text-sm text-muted-foreground">{position.name}</span>
               )}
             </div>
           </div>
@@ -98,12 +98,7 @@ export default function GovernanceEntityDetails({
   const websiteHref = entity.website
     ? (/^https?:\/\//i.test(entity.website) ? entity.website : `https://${entity.website}`)
     : null;
-  const hasPhoneAndEmail = Boolean(entity.phone && entity.email);
-  const secondaryContacts = [
-    entity.phone && !hasPhoneAndEmail ? { key: "phone", href: `tel:${entity.phone}`, icon: Phone, label: entity.phone } : null,
-    entity.email && !hasPhoneAndEmail ? { key: "email", href: `mailto:${entity.email}`, icon: Mail, label: entity.email } : null,
-    websiteHref && !hasPhoneAndEmail ? { key: "website", href: websiteHref, icon: Globe, label: entity.website, external: true } : null,
-  ].filter(Boolean);
+
 
   return (
     <div className="space-y-5 py-4">
@@ -140,23 +135,11 @@ export default function GovernanceEntityDetails({
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">Contact information</h3>
           <div className="space-y-3">
-            {hasPhoneAndEmail ? (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <ContactLink href={`tel:${entity.phone}`} icon={Phone}>{entity.phone}</ContactLink>
-                  <ContactLink href={`mailto:${entity.email}`} icon={Mail}>{entity.email}</ContactLink>
-                </div>
-                {websiteHref && (
-                  <ContactLink href={websiteHref} icon={Globe} external>{entity.website}</ContactLink>
-                )}
-              </>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {secondaryContacts.map((item) => (
-                  <ContactLink key={item.key} href={item.href} icon={item.icon} external={item.external}>{item.label}</ContactLink>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              {entity.phone && <ContactLink href={`tel:${entity.phone}`} icon={Phone}>{entity.phone}</ContactLink>}
+              {entity.email && <ContactLink href={`mailto:${entity.email}`} icon={Mail}>{entity.email}</ContactLink>}
+              {websiteHref && <ContactLink href={websiteHref} icon={Globe} external>{entity.website}</ContactLink>}
+            </div>
             {entity.address && (
               <a
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entity.address)}`}
@@ -169,7 +152,7 @@ export default function GovernanceEntityDetails({
                 <span>{entity.address}</span>
               </a>
             )}
-          </div>
+          </div></div>
         </section>
       )}
     </div>
