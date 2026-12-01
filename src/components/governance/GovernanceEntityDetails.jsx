@@ -5,67 +5,61 @@ import { Mail, MapPin, Phone, Globe } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getGovernanceInitials, formatGovernanceDate, getGovernanceHref } from "@/utils/governance";
 
-function OfficeholderTable({ organization, positions }) {
-  const rows = positions.flatMap((position) => {
+function OfficeholderGrid({ organization, positions }) {
+  const items = positions.flatMap((position) => {
     const appointments = position.appointments?.length ? position.appointments : [null];
     return appointments.map((appointment) => ({ position, appointment }));
-  });
+  }).slice(0, 4);
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full min-w-[440px] text-sm">
-        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-3 py-2.5 font-medium">Person</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Position</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Since</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map(({ position, appointment }, index) => {
-            const person = appointment?.person;
-            const name = appointment?.is_vacant ? "Vacant" : person?.name || "Vacant";
-            const personHref = person?.slug
-              ? getGovernanceHref({ ...person, type: "person", tab: "people" })
-              : null;
-            const positionHref = position.slug
-              ? getGovernanceHref({
-                  type: "position",
-                  tab: "positions",
-                  slug: position.slug,
-                  parent_slug: organization.slug,
-                  domain: organization.domain,
-                })
-              : null;
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {items.map(({ position, appointment }, index) => {
+        const person = appointment?.person;
+        const name = appointment?.is_vacant ? "Vacant" : person?.name || "Vacant";
+        const personHref = person?.slug
+          ? getGovernanceHref({ ...person, type: "person", tab: "people" })
+          : null;
+        const positionHref = position.slug
+          ? getGovernanceHref({
+              type: "position",
+              tab: "positions",
+              slug: position.slug,
+              parent_slug: organization.slug,
+              domain: organization.domain,
+            })
+          : null;
 
-            return (
-              <tr key={appointment?.id || `${position.id}-vacant-${index}`}>
-                <td className="px-3 py-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Avatar className="h-8 w-8 shrink-0">
-                      <AvatarImage src={person?.image_url || undefined} alt="" />
-                      <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
-                    </Avatar>
-                    {personHref ? (
-                      <Link href={personHref} className="min-w-0 truncate font-medium hover:text-primary hover:underline">{name}</Link>
-                    ) : (
-                      <span className="min-w-0 truncate text-muted-foreground">{name}</span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-3 py-3">
-                  {positionHref ? (
-                    <Link href={positionHref} className="font-medium hover:text-primary hover:underline">{position.name}</Link>
-                  ) : position.name}
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">
-                  {appointment?.started_at ? formatGovernanceDate(appointment.started_at) : "—"}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+        return (
+          <div
+            key={appointment?.id || `${position.id}-vacant-${index}`}
+            className="flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-3"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Avatar className="h-9 w-9 shrink-0">
+                <AvatarImage src={person?.image_url || undefined} alt="" />
+                <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                {personHref ? (
+                  <Link href={personHref} className="block truncate text-sm font-medium hover:text-primary hover:underline">{name}</Link>
+                ) : (
+                  <span className="block truncate text-sm font-medium text-muted-foreground">{name}</span>
+                )}
+                {appointment?.started_at && (
+                  <span className="block text-xs text-muted-foreground">Since {formatGovernanceDate(appointment.started_at)}</span>
+                )}
+              </div>
+            </div>
+            <div className="min-w-0 shrink-0 text-right">
+              {positionHref ? (
+                <Link href={positionHref} className="line-clamp-2 text-sm font-medium hover:text-primary hover:underline">{position.name}</Link>
+              ) : (
+                <span className="line-clamp-2 text-sm font-medium">{position.name}</span>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -131,8 +125,7 @@ export default function GovernanceEntityDetails({
 
       {primaryOfficeholders.length > 0 && (
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold">Principal officeholders</h3>
-          <OfficeholderTable organization={entity} positions={primaryOfficeholders} />
+          <OfficeholderGrid organization={entity} positions={primaryOfficeholders} />
         </section>
       )}
 
@@ -149,7 +142,7 @@ export default function GovernanceEntityDetails({
           <div className="space-y-3">
             {hasPhoneAndEmail ? (
               <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <ContactLink href={`tel:${entity.phone}`} icon={Phone}>{entity.phone}</ContactLink>
                   <ContactLink href={`mailto:${entity.email}`} icon={Mail}>{entity.email}</ContactLink>
                 </div>
