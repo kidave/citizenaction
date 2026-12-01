@@ -323,8 +323,7 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
             records={treeRecords}
             selectedId={governance.id}
             initialExpandedIds={initialExpandedIds}
-            onSelect={selectEntity}
-            canEdit={canEdit}
+                canEdit={canEdit}
             onViewOrganization={(entity) => openOrganizationPage(entity)}
             onViewTree={(entity) => openTreePage(entity)}
             onEdit={editEntity}
