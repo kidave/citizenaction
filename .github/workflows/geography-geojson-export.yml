@@ -11,6 +11,8 @@ on:
       - "supabase/migrations/20261201123000_update_geography_geojson_export_rpc.sql"
       - "supabase/migrations/20261201130000_backfill_geography_codes_and_importer.sql"
       - "supabase/migrations/20261201150000_canonical_geography_geojson_properties.sql"
+      - "supabase/migrations/20261201155000_remove_duplicate_lgd_code_metadata.sql"
+      - "supabase/migrations/20261201160000_sync_osm_districts_rpc.sql"
       - ".github/workflows/geography-geojson-export.yml"
   workflow_dispatch:
   schedule:
