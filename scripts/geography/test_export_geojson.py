@@ -15,9 +15,7 @@ def make_feature(source="openstreetmap", source_type="relation", source_id="123"
         "source_type": source_type,
         "source_id": source_id,
         "status": "active",
-        "metadata": {},
-        "other_names": [],
-        "code": None,
+        "code": "123",
     })
     properties = {key: value for key, value in properties.items() if value is not None}
     return {
