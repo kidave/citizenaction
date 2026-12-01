@@ -6,8 +6,9 @@ so it does not build the entire dataset in one SQL response.
 
 ## GitHub Actions
 
-The `Geography GeoJSON export` workflow runs weekly and can also be started
-manually from **Actions → Geography GeoJSON export → Run workflow**.
+The `Geography GeoJSON export` workflow runs on pushes to `main`, twice a
+year (January 1 and July 1), and can also be started manually from
+**Actions → Geography GeoJSON export → Run workflow**.
 
 It uses the repository's existing GitHub Actions secrets:
 
@@ -16,14 +17,24 @@ It uses the repository's existing GitHub Actions secrets:
 
 The completed `citizenaction-geographies.geojson` is uploaded as a workflow
 artifact for 30 days. Download the artifact from the completed workflow run
-and upload the GeoJSON to MapTiler Cloud as a vector tileset.
+and update the existing MapTiler Cloud tileset referenced by
+`TILESET_ID` in `src/components/geography/GeographyTilesMap.jsx` (currently
+`01a22557-2c61-7e35-b1bb-faae9162ae25`). Do not create a duplicate tileset;
+if the target tileset changes, update `TILESET_ID` in the same code change.
 
 ## Database migration
 
-Apply
-`supabase/migrations/20261110110000_add_geography_geojson_export_rpc.sql`
+Apply the latest canonical export RPC migration,
+`supabase/migrations/20261201150000_canonical_geography_geojson_properties.sql`,
 before running the workflow. It creates a read-only, keyset-paginated RPC
-restricted to the `service_role`.
+restricted to the `service_role`. MapTiler properties use canonical database
+column names: `id`, `name`, `official_name`, `slug`, `type`, `category`,
+`parent_id`, `admin_level`, `source`, `source_type`, `source_id`, `code`,
+`source_url`, and `status`. The PostGIS `geom` column is represented by
+GeoJSON's top-level `geometry`. Nested/array columns (`metadata`, `center`,
+`other_names`) and internal audit fields remain in Supabase rather than being
+sent as non-scalar MVT properties; `country_code` is also omitted. No legacy
+property aliases are exported.
 
 ## Local execution
 
@@ -59,5 +70,3 @@ The code backfill migration assigns state LGD codes from the supplied 36-state/U
 DataMeet `state_code` is retained as provider provenance and is not treated as a reliable current LGD parent key: historical records can use former state codes/names after state reorganisation. The importer resolves the current state parent spatially against OSM state geometries and preserves the established parent for an existing record if the geometry does not yield exactly one state match.
 
 Code uniqueness is scoped by country, geography type and parent. Political codes also include the original DataMeet `state_code` in the uniqueness scope to preserve distinct historical constituencies under merged current administrative parents.
-
-The OSM district fetch workflow remains read-only. It discovers and exports relations; it does not write them to Supabase. Any future OSM import must keep the OSM relation ID in `source_id` and populate `code` only from an authoritative LGD code, never from the relation ID.
