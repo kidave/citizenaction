@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Loader2, Link2, UserRound, Plus, X } from "lucide-react";
+import { Loader2, Link2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 
@@ -18,7 +18,6 @@ import { moveGovernanceFile } from "@/lib/supabase/storage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/lib/supabase/client";
 import { useImportGovernancePersonImage } from "@/hooks/governance/useImportGovernancePersonImage";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
@@ -32,72 +31,9 @@ function emptyForm() {
     dateOfDeath: "",
     hometownStateId: "",
     hometownGeographyId: "",
-    serviceIds: [""],
-    educationIds: [""],
   };
 }
 
-function ReferenceListField({ label, values, options, onChange, disabled, emptyText }) {
-  const selected = values.filter(Boolean);
-  const availableOptions = (options || []).filter(
-    (option) => !selected.includes(option.value),
-  );
-
-  return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label>{label}</Label>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1 px-2"
-          onClick={() => onChange([...values, ""])}
-          disabled={disabled || availableOptions.length === 0}
-        >
-          <Plus className="h-3.5 w-3.5" /> Add
-        </Button>
-      </div>
-      {values.map((value, index) => {
-        const rowOptions = [
-          ...availableOptions,
-          ...(value ? (options || []).filter((option) => option.value === value) : []),
-        ];
-        return (
-          <div key={index} className="flex min-w-0 items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <SearchableSelect
-                value={value}
-                onValueChange={(nextValue) => onChange(values.map((item, itemIndex) => itemIndex === index ? nextValue : item))}
-                options={rowOptions}
-                placeholder={`Select ${label.toLowerCase()}`}
-                searchPlaceholder={`Search ${label.toLowerCase()}...`}
-                emptyText={emptyText}
-                disabled={disabled || rowOptions.length === 0}
-              />
-            </div>
-            {values.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0"
-                aria-label={`Remove ${label.toLowerCase()} selection`}
-                onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))}
-                disabled={disabled}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        );
-      })}
-      {options.length === 0 && (
-        <p className="text-xs text-muted-foreground">{emptyText}</p>
-      )}
-    </section>
-  );
-}
 
 export default function GovernancePersonSheet({
   open,
@@ -108,11 +44,6 @@ export default function GovernancePersonSheet({
   const [form, setForm] = useState(emptyForm);
   const [states, setStates] = useState([]);
   const [districts, setDistricts] = useState([]);
-  const [services, setServices] = useState([]);
-  const [educationOptions, setEducationOptions] = useState([]);
-  const [educationDistricts, setEducationDistricts] = useState([]);
-  const [educationStateId, setEducationStateId] = useState("");
-  const [educationDistrictId, setEducationDistrictId] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [importingImage, setImportingImage] = useState(false);
@@ -132,23 +63,17 @@ export default function GovernancePersonSheet({
 
     const load = async () => {
       setLoadingRecord(true);
-      const [personResult, statesResult, servicesResult, educationPageOne, educationPageTwo, educationDistrictsResult, serviceLinksResult, educationLinksResult] = await Promise.all([
+      const [personResult, statesResult] = await Promise.all([
         isEditing
           ? supabase.from("person")
               .select("id,name,website,image_url,metadata,birth_date,date_of_death,hometown_geography_id")
               .eq("id", record.id).single()
           : Promise.resolve({ data: null, error: null }),
         supabase.from("geographies").select("id,name").eq("type", "state").eq("country_code", "IN").order("name"),
-        supabase.from("service").select("id,name,abbreviation").eq("status", "active").order("name"),
-        supabase.from("education").select("id,name,institution_type,geography_id").eq("is_active", true).order("name").range(0, 999),
-        supabase.from("education").select("id,name,institution_type,geography_id").eq("is_active", true).order("name").range(1000, 1999),
-        supabase.from("geographies").select("id,name,parent_id").eq("type", "district").order("name"),
-        isEditing ? supabase.from("person_service").select("service_id").eq("person_id", record.id) : Promise.resolve({ data: [], error: null }),
-        isEditing ? supabase.from("person_education").select("education_id").eq("person_id", record.id) : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (cancelled) return;
-      const results = [personResult, statesResult, servicesResult, educationPageOne, educationPageTwo, educationDistrictsResult, serviceLinksResult, educationLinksResult];
+      const results = [personResult, statesResult];
       const failed = results.find((result) => result.error);
       if (failed) {
         toast.error(failed.error.message || "Unable to load person details");
@@ -158,9 +83,6 @@ export default function GovernancePersonSheet({
 
       const person = personResult.data;
       setStates(statesResult.data || []);
-      setServices(servicesResult.data || []);
-      setEducationOptions([...(educationPageOne.data || []), ...(educationPageTwo.data || [])]);
-      setEducationDistricts(educationDistrictsResult.data || []);
 
       let hometownStateId = "";
       let districtsData = [];
@@ -187,8 +109,6 @@ export default function GovernancePersonSheet({
         }
       }
       setDistricts(districtsData);
-      setEducationStateId("");
-      setEducationDistrictId("");
       setForm(person ? {
         ...emptyForm(),
         name: person.name || "",
@@ -197,10 +117,6 @@ export default function GovernancePersonSheet({
         dateOfDeath: person.date_of_death || "",
         hometownStateId,
         hometownGeographyId: person.hometown_geography_id || "",
-        serviceIds: (serviceLinksResult.data || []).map((item) => item.service_id).length
-          ? (serviceLinksResult.data || []).map((item) => item.service_id) : [""],
-        educationIds: (educationLinksResult.data || []).map((item) => item.education_id).length
-          ? (educationLinksResult.data || []).map((item) => item.education_id) : [""],
       } : emptyForm());
       setLoadingRecord(false);
     };
@@ -253,29 +169,6 @@ export default function GovernancePersonSheet({
     }
   };
 
-  const savePersonDetails = async (personId) => {
-    const { error } = await supabase.from("person").update({
-      birth_date: form.birthDate || null,
-      date_of_death: form.dateOfDeath || null,
-      hometown_geography_id: form.hometownGeographyId || null,
-    }).eq("id", personId);
-    if (error) throw error;
-
-    for (const [table, foreignKey, ids] of [
-      ["person_service", "service_id", [...new Set(form.serviceIds.filter(Boolean))]],
-      ["person_education", "education_id", [...new Set(form.educationIds.filter(Boolean))]],
-    ]) {
-      const { error: deleteError } = await supabase.from(table).delete().eq("person_id", personId);
-      if (deleteError) throw deleteError;
-      if (ids.length) {
-        const { error: insertError } = await supabase.from(table).insert(
-          ids.map((id) => ({ person_id: personId, [foreignKey]: id })),
-        );
-        if (insertError) throw insertError;
-      }
-    }
-  };
-
   const save = async () => {
     if (!form.name.trim()) return toast.error("Person name is required");
     if (form.birthDate && form.dateOfDeath && form.dateOfDeath < form.birthDate) {
@@ -299,7 +192,6 @@ export default function GovernancePersonSheet({
           p_person_id: record.id,
           p_metadata: null,
         });
-        await savePersonDetails(record.id);
         toast.success("Person updated");
         await onSaved?.(updated);
         onOpenChange?.(false);
@@ -346,7 +238,6 @@ export default function GovernancePersonSheet({
         imageError = error;
       }
 
-      await savePersonDetails(created.id);
       await onSaved?.(finalRecord);
       toast.success("Person created");
       if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
@@ -362,16 +253,7 @@ export default function GovernancePersonSheet({
   const busy = loading || loadingRecord || importingImage;
   const stateOptions = states.map((item) => ({ value: item.id, label: item.name }));
   const districtOptions = districts.map((item) => ({ value: item.id, label: item.name }));
-  const serviceOptions = services.map((item) => ({
-    value: item.id,
-    label: item.abbreviation ? `${item.name} (${item.abbreviation})` : item.name,
-  }));
-  const educationSelectOptions = educationOptions.map((item) => ({
-    value: item.id,
-    label: item.institution_type ? `${item.name} · ${item.institution_type}` : item.name,
-    searchValue: item.name,
-    geographyId: item.geography_id,
-  }));
+
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -391,13 +273,7 @@ export default function GovernancePersonSheet({
               <div className="h-9 animate-pulse rounded-md bg-muted" />
             </div>
           ) : (
-            <Tabs defaultValue="details" className="space-y-4">
-              <TabsList className="grid h-auto w-full grid-cols-3">
-                <TabsTrigger value="details">Details</TabsTrigger>
-                <TabsTrigger value="service">Service</TabsTrigger>
-                <TabsTrigger value="education">Education</TabsTrigger>
-              </TabsList>
-              <TabsContent value="details" className="mt-0 space-y-5 py-2">
+            <div className="space-y-5 py-2">
               <ImageUpload
                 bucket="governance"
                 path={imagePath}
@@ -503,79 +379,7 @@ export default function GovernancePersonSheet({
                 </div>
               </section>
 
-              </TabsContent>
-
-              <TabsContent value="service" className="mt-0 space-y-4 py-2">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-medium">Service affiliations</h3>
-                  <p className="text-xs text-muted-foreground">Add the civil or public service affiliations associated with this person.</p>
-                </div>
-                <ReferenceListField
-                  label="Service"
-                  values={form.serviceIds}
-                  options={serviceOptions}
-                  onChange={(value) => setField("serviceIds", value)}
-                  disabled={busy}
-                  emptyText="No services are currently available in the service catalogue."
-                />
-              </TabsContent>
-
-              <TabsContent value="education" className="mt-0 space-y-4 py-2">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-medium">Education</h3>
-                  <p className="text-xs text-muted-foreground">Filter institutions by location, then search by institution name.</p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>State / UT</Label>
-                    <SearchableSelect
-                      value={educationStateId}
-                      onValueChange={(value) => {
-                        setEducationStateId(value);
-                        setEducationDistrictId("");
-                      }}
-                      options={stateOptions}
-                      placeholder="All states / UTs"
-                      searchPlaceholder="Search states and UTs..."
-                      emptyText="No states found."
-                      disabled={busy}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>District</Label>
-                    <SearchableSelect
-                      value={educationDistrictId}
-                      onValueChange={setEducationDistrictId}
-                      options={educationDistricts
-                        .filter((item) => !educationStateId || item.parent_id === educationStateId)
-                        .map((item) => ({ value: item.id, label: item.name }))}
-                      placeholder={educationStateId ? "All districts" : "Select state first"}
-                      searchPlaceholder="Search districts..."
-                      emptyText="No districts found."
-                      disabled={busy || !educationStateId}
-                    />
-                  </div>
-                </div>
-                <ReferenceListField
-                  label="Institution"
-                  values={form.educationIds}
-                  options={educationSelectOptions.filter((item) => {
-                    if (!educationStateId && !educationDistrictId) return true;
-                    const districtIds = educationDistricts
-                      .filter((district) => educationDistrictId
-                        ? district.id === educationDistrictId
-                        : district.parent_id === educationStateId)
-                      .map((district) => district.id);
-                    const selectedIds = new Set(form.educationIds.filter(Boolean));
-                    return (item.geographyId && districtIds.includes(item.geographyId)) || selectedIds.has(item.value);
-                  })}
-                  onChange={(value) => setField("educationIds", value)}
-                  disabled={busy}
-                  emptyText="No education institutions match this location. Clear the filters to search the full catalogue."
-                />
-                <p className="text-xs text-muted-foreground">Institutions without a mapped district are included only when no location filter is applied.</p>
-              </TabsContent>
-            </Tabs>
+              
             </div>
           )}
         </div>
