@@ -16,31 +16,7 @@ import {
   getGovernanceHref,
 } from "@/utils/governance";
 
-function RelationItem({ entity }) {
-  if (!entity) return null;
-  const href = getGovernanceHref(entity);
-  const content = (
-    <>
-      <Avatar className="h-8 w-8 shrink-0 rounded-full">
-        <AvatarImage src={entity.image_url || undefined} alt="" />
-        <AvatarFallback className="text-[10px]">
-          {getGovernanceInitials(entity.name)}
-        </AvatarFallback>
-      </Avatar>
-      <span className="min-w-0 truncate text-sm font-medium">{entity.name}</span>
-    </>
-  );
-
-  return href ? (
-    <Link href={href} className="flex min-w-0 items-center gap-2 rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-      {content}
-    </Link>
-  ) : (
-    <div className="flex min-w-0 items-center gap-2 text-left">{content}</div>
-  );
-}
-
-function Leader({ leader, domain }) {
+function Leader({ leader }) {
   if (!leader) return null;
 
   const name = leader.is_vacant
@@ -56,7 +32,7 @@ function Leader({ leader, domain }) {
     image_url: leader.person_avatar_url,
   } : null);
   const href = !leader.is_vacant && person
-    ? getGovernanceHref({ ...person, type: "person", tab: "people", domain })
+    ? getGovernanceHref({ ...person, type: "person", tab: "people" })
     : null;
   const content = (
     <>
@@ -92,7 +68,6 @@ function InfoLabel({ children }) {
 
 export default function GovernanceEntityDetails({
   entity,
-  parent,
   leader,
   geography = null,
   isLoading = false,
@@ -133,19 +108,11 @@ export default function GovernanceEntityDetails({
           <div className="min-w-0">
             
             <div className="mt-1">
-              <Leader leader={leader} domain={entity.domain} />
+              <Leader leader={leader} />
             </div>
           </div>
         )}
 
-        {parent && (
-          <div className="min-w-0">
-            <InfoLabel>Parent organization</InfoLabel>
-            <div className="mt-1">
-              <RelationItem entity={parent} />
-            </div>
-          </div>
-        )}
       </div>
 
       {entity.description && (
@@ -161,7 +128,21 @@ export default function GovernanceEntityDetails({
 
       {entity.phone && (<div><h3 className="text-sm font-semibold">Phone</h3><a className="mt-1 block truncate text-sm text-primary hover:underline" href={"tel:" + entity.phone}>{entity.phone}</a></div>)}
 
-      {entity.address && (<div><h3 className="text-sm font-semibold">Office address</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{entity.address}</p></div>)}
+      {entity.address && (
+        <div>
+          <h3 className="text-sm font-semibold">Office address</h3>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entity.address)}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open office address for ${entity.name || "organization"} in Maps`}
+            className="mt-1 inline-flex max-w-full items-start gap-2 rounded-sm text-sm text-muted-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <MapPin className="mt-1 h-4 w-4 shrink-0" />
+            <span className="whitespace-pre-wrap">{entity.address}</span>
+          </a>
+        </div>
+      )}
 
       {entity.website && (
         <div>
