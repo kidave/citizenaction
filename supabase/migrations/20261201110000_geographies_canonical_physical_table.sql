@@ -97,7 +97,7 @@ BEGIN
     v_definition := replace(v_definition, 'gg.geography_type', 'gg.type');
     v_definition := replace(v_definition, 'child.geography_type', 'child.type');
     v_definition := replace(v_definition, 'parent.geography_type', 'parent.type');
-    v_definition := replace(v_definition, 'geo.geography_type', 'geo.type');
+    v_definition := replace(v_definition, 'geo.geography_type', 'geo.type as geography_type');
     v_definition := replace(v_definition, 'g.geography_type', 'g.type');
     v_definition := replace(v_definition, 'child.boundary_category', 'child.category');
     v_definition := replace(v_definition, 'g.boundary_category', 'g.category');
@@ -112,7 +112,7 @@ BEGIN
     v_definition := replace(v_definition, 'parent.osm_id', '(case when parent.source = ''openstreetmap'' and parent.source_id ~ ''^[0-9]+$'' then parent.source_id::bigint else null end)');
     v_definition := replace(v_definition, 'g.osm_id', '(case when g.source = ''openstreetmap'' and g.source_id ~ ''^[0-9]+$'' then g.source_id::bigint else null end)');
 
-    v_definition := replace(v_definition, 'select id, geography_type, country_code', 'select id, type as geography_type, country_code');
+    v_definition := replace(v_definition, 'select id, geography_type, country_code' || chr(10) || '  from public.geographies' || chr(10) || '  where p_geography_id', 'select selected.id, selected.type as geography_type, selected.country_code' || chr(10) || '  from public.geographies selected' || chr(10) || '  where p_geography_id');
     v_definition := replace(v_definition, 'and geography_type=', 'and type=');
     v_definition := replace(v_definition, 'and boundary_category=', 'and category=');
 
