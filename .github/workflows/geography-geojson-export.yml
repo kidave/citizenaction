@@ -8,6 +8,8 @@ on:
     paths:
       - "scripts/geography/**"
       - "supabase/migrations/20261110110000_add_geography_geojson_export_rpc.sql"
+      - "supabase/migrations/20261201123000_update_geography_geojson_export_rpc.sql"
+      - "supabase/migrations/20261201130000_backfill_geography_codes_and_importer.sql"
       - ".github/workflows/geography-geojson-export.yml"
       - ".github/workflows/repair-missing-district-geometries.yml"
   workflow_dispatch:
