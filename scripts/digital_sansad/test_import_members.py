@@ -301,6 +301,26 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertIsNone(geography_id)
         self.assertTrue(ambiguous)
 
+    def test_geography_resolution_uses_member_state_to_prevent_cross_state_match(self):
+        states = [
+            {"id": "state-a", "name": "Maharashtra", "other_names": []},
+            {"id": "state-b", "name": "Bihar", "other_names": []},
+        ]
+        geographies = [
+            {"id": "geo-a", "name": "Aurangabad", "parent_id": "state-a", "other_names": [], "status": "active"},
+            {"id": "geo-b", "name": "Aurangabad", "parent_id": "state-b", "other_names": [], "status": "active"},
+        ]
+        self.assertEqual(resolve_geography("Aurangabad", geographies, "Maharashtra", states)[0], "geo-a")
+        self.assertEqual(resolve_geography("Aurangabad", geographies, "Bihar", states)[0], "geo-b")
+        self.assertEqual(resolve_geography("Aurangabad", geographies, "Kerala", states), (None, False, None))
+
+    def test_geography_resolution_does_not_link_wrong_state_when_only_other_state_match_exists(self):
+        states = [{"id": "state-b", "name": "Bihar", "other_names": []}]
+        geographies = [
+            {"id": "geo-b", "name": "Aurangabad", "parent_id": "state-b", "other_names": [], "status": "active"},
+        ]
+        self.assertEqual(resolve_geography("Aurangabad", geographies, "Maharashtra", states), (None, False, None))
+
     def test_lok_sabha_house_uses_canonical_legislative_house_type(self):
         governance = [
             {"id": "parliament", "name": "Parliament of India", "type": "parliament"},
