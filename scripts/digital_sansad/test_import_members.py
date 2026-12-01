@@ -17,6 +17,7 @@ from scripts.digital_sansad.import_members import (
     should_upload_source_photo,
     resolve_geography,
     resolve_historical_constituency,
+    resolve_approved_constituency_mapping,
     to_person,
     normalize_gender,
     normalize_marital_status,
@@ -299,6 +300,52 @@ class DigitalSansadImporterTests(unittest.TestCase):
         geography_id, ambiguous, _ = resolve_geography("Example", rows)
         self.assertIsNone(geography_id)
         self.assertTrue(ambiguous)
+
+    def test_approved_constituency_mapping_takes_precedence_over_name_matching(self):
+        mappings = [{
+            "id": "m1", "source_name": "Aurangabad", "source_state": "Maharashtra",
+            "geography_id": "geo-approved", "resolution_type": "other_name",
+            "review_status": "approved",
+        }]
+        geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
+            "Aurangabad", "Maharashtra", mappings, []
+        )
+        self.assertEqual(geography_id, "geo-approved")
+        self.assertIsNone(historical_id)
+        self.assertFalse(ambiguous)
+        self.assertTrue(reviewed)
+
+    def test_approved_mapping_state_context_prevents_wrong_state_fallback(self):
+        mappings = [{
+            "id": "m1", "source_name": "Aurangabad", "source_state": "Maharashtra",
+            "geography_id": "geo-maharashtra", "resolution_type": "exact",
+            "review_status": "approved",
+        }]
+        geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
+            "Aurangabad", "Bihar", mappings, []
+        )
+        self.assertIsNone(geography_id)
+        self.assertIsNone(historical_id)
+        self.assertFalse(ambiguous)
+        self.assertTrue(reviewed)
+
+    def test_approved_former_mapping_resolves_to_historical_record(self):
+        mappings = [{
+            "id": "m2", "source_name": "Bombay North", "source_state": "Maharashtra",
+            "geography_id": None, "resolution_type": "former",
+            "review_status": "approved",
+        }]
+        historical = [{
+            "id": "hist-1", "source_mapping_id": "m2",
+            "name": "Bombay North", "state_name": "Maharashtra",
+        }]
+        geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
+            "Bombay North", "Maharashtra", mappings, historical
+        )
+        self.assertIsNone(geography_id)
+        self.assertEqual(historical_id, "hist-1")
+        self.assertFalse(ambiguous)
+        self.assertTrue(reviewed)
 
     def test_historical_constituency_resolution_requires_unique_name_or_state(self):
         rows = [
