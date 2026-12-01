@@ -84,12 +84,12 @@ def district_queries(state):
     primary = f"""[out:json][timeout:90];
 area(id:{area_id})->.stateArea;
 rel["type"="boundary"]["boundary"="administrative"]["admin_level"="5"](area.stateArea);
-out tags center;"""
+out meta tags center;"""
     fallback = f"""[out:json][timeout:90];
 rel({state["source_id"]})->.stateRelation;
 .stateRelation map_to_area -> .stateArea;
 rel["type"="boundary"]["boundary"="administrative"]["admin_level"="5"](area.stateArea);
-out tags center;"""
+out meta tags center;"""
     return [("relation_area", primary), ("map_to_area", fallback)]
 
 
@@ -105,7 +105,6 @@ def normalize(element, state):
         key: value for key, value in {
             "boundary": tags.get("boundary"),
             "ref": tags.get("ref"),
-            "lgd_code": raw_lgd_code,
             "wikidata": tags.get("wikidata"),
             "osm_version": element.get("version"),
             "osm_timestamp": element.get("timestamp"),
