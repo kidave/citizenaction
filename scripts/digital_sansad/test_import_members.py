@@ -307,8 +307,10 @@ class DigitalSansadImporterTests(unittest.TestCase):
             "geography_id": "geo-approved", "resolution_type": "other_name",
             "review_status": "approved",
         }]
+        geographies = [{"id": "geo-approved", "parent_id": "state-maha"}]
+        states = [{"id": "state-maha", "name": "Maharashtra", "other_names": []}]
         geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
-            "Aurangabad", "Maharashtra", mappings, []
+            "Aurangabad", "Maharashtra", mappings, [], geographies, states
         )
         self.assertEqual(geography_id, "geo-approved")
         self.assertIsNone(historical_id)
@@ -322,12 +324,47 @@ class DigitalSansadImporterTests(unittest.TestCase):
             "review_status": "approved",
         }]
         geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
-            "Aurangabad", "Bihar", mappings, []
+            "Aurangabad", "Bihar", mappings, [], [], []
         )
         self.assertIsNone(geography_id)
         self.assertIsNone(historical_id)
         self.assertFalse(ambiguous)
         self.assertTrue(reviewed)
+
+    def test_unscoped_alias_must_match_target_geography_state(self):
+        mappings = [{
+            "id": "m3", "source_name": "Chanda", "source_state": None,
+            "geography_id": "geo-maharashtra", "resolution_type": "other_name",
+            "review_status": "approved",
+        }]
+        geographies = [{"id": "geo-maharashtra", "parent_id": "state-maha"}]
+        states = [{"id": "state-maha", "name": "Maharashtra", "other_names": []}]
+
+        wrong_state = resolve_approved_constituency_mapping(
+            "Chanda", "Madhya Pradesh", mappings, [], geographies, states
+        )
+        self.assertIsNone(wrong_state[0])
+        self.assertTrue(wrong_state[3])
+
+        correct_state = resolve_approved_constituency_mapping(
+            "Chanda", "Maharashtra", mappings, [], geographies, states
+        )
+        self.assertEqual(correct_state[0], "geo-maharashtra")
+        self.assertTrue(correct_state[3])
+
+    def test_state_aliases_are_normalized_for_approved_mapping(self):
+        mappings = [{
+            "id": "m4", "source_name": "Calicut", "source_state": None,
+            "geography_id": "geo-kerala", "resolution_type": "other_name",
+            "review_status": "approved",
+        }]
+        geographies = [{"id": "geo-kerala", "parent_id": "state-kerala"}]
+        states = [{"id": "state-kerala", "name": "Kerala", "other_names": []}]
+        result = resolve_approved_constituency_mapping(
+            "Calicut", "Keralam", mappings, [], geographies, states
+        )
+        self.assertEqual(result[0], "geo-kerala")
+        self.assertTrue(result[3])
 
     def test_approved_former_mapping_resolves_to_historical_record(self):
         mappings = [{
@@ -340,7 +377,7 @@ class DigitalSansadImporterTests(unittest.TestCase):
             "name": "Bombay North", "state_name": "Maharashtra",
         }]
         geography_id, historical_id, ambiguous, reviewed = resolve_approved_constituency_mapping(
-            "Bombay North", "Maharashtra", mappings, historical
+            "Bombay North", "Maharashtra", mappings, historical, [], []
         )
         self.assertIsNone(geography_id)
         self.assertEqual(historical_id, "hist-1")
