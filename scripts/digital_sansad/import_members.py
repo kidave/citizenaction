@@ -1242,7 +1242,7 @@ def main() -> int:
 
     parliament_rows, lok_sabha_orgs = find_lok_sabha_governance(existing_governance)
     mp_positions = [p for p in existing_positions if normalize_name(str(p.get("name") or "")) == "member of parliament" and len(lok_sabha_orgs) == 1 and (p.get("governance_id") or p.get("appointing_organization_id")) == lok_sabha_orgs[0].get("id")]
-    position_ambiguous = len(parliament_rows) != 1 or len(lok_sabha_orgs) != 1 or len(mp_positions) > 1
+    position_ambiguous = len(parliament_rows) != 1 or len(lok_sabha_orgs) != 1 or len(mp_positions) != 1
     mp_position = mp_positions[0] if len(mp_positions) == 1 else None
     term_rows_by_name = {
         (str(t.get("governance_id") or ""), normalize_name(str(t.get("name") or ""))): t
