@@ -100,7 +100,7 @@ export default function GovernanceEntityModal({
             />
             <div className="mt-2">
               <GovernanceEntityDetails
-                entity={entity}
+                entity={{ ...entity, ...details?.contact }}
                 leader={details?.leader}
                 geography={details?.geography}
                 attachments={details?.attachments || []}
