@@ -114,10 +114,8 @@ jobs:
                       field for field in ("source_type", "source_id")
                       if properties.get(field) is None
                   )
-              if not isinstance(properties.get("metadata"), dict):
-                  missing_values.append("metadata (must be object)")
-              if not isinstance(properties.get("other_names"), list):
-                  missing_values.append("other_names (must be array)")
+              # JSONB/array columns (metadata, center, other_names) are intentionally
+              # retained in Supabase and omitted from scalar MapTiler tile properties.
               if feature.get("geometry") is None:
                   missing_values.append("geometry")
               if absent_keys or deprecated or unknown or non_scalar or missing_values:
