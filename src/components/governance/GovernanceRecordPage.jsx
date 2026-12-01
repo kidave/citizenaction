@@ -44,7 +44,12 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
   const slug = segments[segments.length - 1] || null;
   const view = router.query.view === "tree" ? "tree" : "organization";
   const year = Number(router.query.year) || new Date().getFullYear();
-  const asOf = `${year}-12-31T23:59:59.999Z`;
+  const asOf = useMemo(() => {
+    const now = new Date();
+    return year === now.getFullYear()
+      ? now.toISOString()
+      : `${year}-12-31T23:59:59.999Z`;
+  }, [year]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [modalEntity, setModalEntity] = useState(null);
