@@ -31,7 +31,7 @@ Read-only audit of the production project on 2026-12-01:
 - Geography rows with `source_id`: 2,657; none are missing `source_type`.
 - `person_service_affiliation`, `person_education` and `person_profession` currently contain no rows.
 - `person.education`, `person.profession`, `person.qualification` and `person.biography` currently contain no populated values.
-- `governance.code` already exists; `geography.code` did not exist before phase 1.
+- `governance.code` already exists; `geography_unit.code` did not exist before phase 1 and is initially empty; the LGD code import is a separate data-mapping step.
 
 This is an audit snapshot, not a guarantee that production data will remain unchanged before deployment. Re-run all checks immediately before the contract migration.
 

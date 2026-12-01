@@ -68,6 +68,10 @@ begin
       'i'
     );
 
+    if position('RETURNS public.geographies' in v_definition) = 0 then
+      raise exception 'Could not rebind % to the compatibility view row type', r.proname;
+    end if;
+
     execute format('drop function public.%I(%s)', r.proname, r.identity_args);
     execute v_definition;
 
