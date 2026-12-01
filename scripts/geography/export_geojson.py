@@ -19,8 +19,17 @@ BATCH_SIZE = min(max(int(os.environ.get("BATCH_SIZE", "250")), 1), 500)
 RPC_URL = f"{SUPABASE_URL}/rest/v1/rpc/export_geographies_geojson"
 
 REQUIRED_PROPERTY_KEYS = ("id", "name", "type", "source", "status")
+ALLOWED_PROPERTY_KEYS = (
+    "id", "name", "official_name", "slug", "type", "category", "parent_id",
+    "admin_level", "source", "source_type", "source_id", "code", "source_url",
+    "status",
+)
 LEGACY_PROPERTY_KEYS = (
     "geography_type", "boundary_category", "osm_type", "osm_id", "lgd_code",
+)
+FORBIDDEN_PROPERTY_KEYS = (
+    "country_code", "metadata", "center", "other_names",
+    "created_at", "updated_at", "created_by", "updated_by",
 )
 
 
@@ -80,10 +89,17 @@ def validate_feature(feature: Any) -> str:
 
     missing_keys = [key for key in REQUIRED_PROPERTY_KEYS if key not in properties]
     legacy_keys = [key for key in LEGACY_PROPERTY_KEYS if key in properties]
+    forbidden_keys = [key for key in FORBIDDEN_PROPERTY_KEYS if key in properties]
+    unknown_keys = [key for key in properties if key not in ALLOWED_PROPERTY_KEYS]
     if missing_keys:
         raise RuntimeError(f"Feature {feature_id} is missing canonical properties: {missing_keys}")
     if legacy_keys:
         raise RuntimeError(f"Feature {feature_id} contains deprecated property aliases: {legacy_keys}")
+    if forbidden_keys or unknown_keys:
+        raise RuntimeError(
+            f"Feature {feature_id} contains unsupported MapTiler properties: "
+            f"{sorted(set(forbidden_keys + unknown_keys))}"
+        )
 
     for field in ("id", "name", "type", "source", "status"):
         if properties.get(field) is None:
