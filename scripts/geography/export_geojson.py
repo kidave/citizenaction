@@ -18,6 +18,15 @@ OUTPUT_PATH = Path(os.environ.get("OUTPUT_PATH", "citizenaction-geographies.geoj
 BATCH_SIZE = min(max(int(os.environ.get("BATCH_SIZE", "250")), 1), 500)
 RPC_URL = f"{SUPABASE_URL}/rest/v1/rpc/export_geographies_geojson"
 
+CANONICAL_PROPERTY_KEYS = (
+    "id", "name", "official_name", "slug", "type", "category", "parent_id",
+    "admin_level", "source", "source_type", "source_id", "code", "source_url",
+    "metadata", "center", "other_names", "status", "created_at", "updated_at",
+)
+LEGACY_PROPERTY_KEYS = (
+    "geography_type", "boundary_category", "osm_type", "osm_id", "lgd_code",
+)
+
 
 def require_environment() -> None:
     missing = [
@@ -72,6 +81,27 @@ def validate_feature(feature: Any) -> str:
         raise RuntimeError(f"Feature {feature_id} has invalid geometry.")
     if not isinstance(properties, dict) or properties.get("id") != feature_id:
         raise RuntimeError(f"Feature {feature_id} has inconsistent properties.")
+
+    missing_keys = [key for key in CANONICAL_PROPERTY_KEYS if key not in properties]
+    legacy_keys = [key for key in LEGACY_PROPERTY_KEYS if key in properties]
+    if missing_keys:
+        raise RuntimeError(f"Feature {feature_id} is missing canonical properties: {missing_keys}")
+    if legacy_keys:
+        raise RuntimeError(f"Feature {feature_id} contains deprecated property aliases: {legacy_keys}")
+
+    for field in ("id", "name", "type", "source", "status"):
+        if properties.get(field) is None:
+            raise RuntimeError(f"Feature {feature_id} has a null required property: {field}")
+
+    if properties.get("source") in {"openstreetmap", "datameet"}:
+        for field in ("source_type", "source_id"):
+            if not properties.get(field):
+                raise RuntimeError(f"Feature {feature_id} is missing {field} for source {properties['source']}")
+
+    if not isinstance(properties.get("metadata"), dict):
+        raise RuntimeError(f"Feature {feature_id} has a non-object metadata property.")
+    if not isinstance(properties.get("other_names"), list):
+        raise RuntimeError(f"Feature {feature_id} has a non-array other_names property.")
 
     return feature_id
 
