@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only India OSM district discovery and boundary export via Overpass."""
+"""Incremental India OSM district discovery and changed-boundary export via Overpass."""
 import argparse
 import json
 import os
