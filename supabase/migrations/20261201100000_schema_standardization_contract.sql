@@ -653,8 +653,8 @@ drop trigger if exists governance_sync_legacy_source_system on public.governance
 -- The triggers were already removed above; these statements are intentionally
 -- idempotent so a retry after a partially reviewed script remains safe.
 drop function if exists public.sync_legacy_source_system();
-alter table public.person drop column source_system;
-alter table public.governance drop column source_system;
+-- source_system columns are dropped once below, after the compatibility triggers
+-- and function have been removed.
 
 -- Rename legacy geography constraints and indexes after the physical cutover.
 alter table public.geography_unit rename constraint geographies_geography_type_check to geography_unit_type_check;
