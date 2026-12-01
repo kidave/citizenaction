@@ -6,8 +6,9 @@ so it does not build the entire dataset in one SQL response.
 
 ## GitHub Actions
 
-The `Geography GeoJSON export` workflow runs weekly and can also be started
-manually from **Actions → Geography GeoJSON export → Run workflow**.
+The `Geography GeoJSON export` workflow runs on pushes to `main`, twice a
+year (January 1 and July 1), and can also be started manually from
+**Actions → Geography GeoJSON export → Run workflow**.
 
 It uses the repository's existing GitHub Actions secrets:
 
