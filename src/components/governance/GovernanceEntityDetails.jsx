@@ -30,32 +30,22 @@ function OfficeholderGrid({ organization, positions }) {
           : null;
 
         return (
-          <div
-            key={appointment?.id || `${position.id}-vacant-${index}`}
-            className="flex min-w-0 items-center gap-3"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <Avatar className="h-9 w-9 shrink-0">
-                <AvatarImage src={person?.image_url || undefined} alt="" />
-                <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                {personHref ? (
-                  <Link href={personHref} className="block truncate text-sm font-medium hover:text-primary hover:underline">{name}</Link>
-                ) : (
-                  <span className="block truncate text-sm font-medium text-muted-foreground">{name}</span>
-                )}
-                {appointment?.started_at && (
-                  <span className="block text-xs text-muted-foreground">Since {formatGovernanceDate(appointment.started_at)}</span>
-                )}
-              </div>
-            </div>
-            <div className="min-w-0 flex-1">
-              {positionHref ? (
-                <Link href={positionHref} className="block truncate text-sm text-muted-foreground hover:text-primary hover:underline">{position.name}</Link>
+          <div key={appointment?.id || `${position.id}-vacant-${index}`} className="flex min-w-0 items-center gap-3">
+            <Avatar className="h-9 w-9 shrink-0">
+              <AvatarImage src={person?.image_url || undefined} alt="" />
+              <AvatarFallback className="text-[10px]">{getGovernanceInitials(name)}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              {personHref ? (
+                <Link href={personHref} className="block truncate text-sm font-medium hover:text-primary hover:underline">{name}</Link>
               ) : (
-                <span className="block truncate text-sm text-muted-foreground">{position.name}</span>
+                <span className="block truncate text-sm font-medium text-muted-foreground">{name}</span>
               )}
+              <div className="truncate text-sm text-muted-foreground">
+                {positionHref ? (
+                  <Link href={positionHref} className="hover:text-primary hover:underline">{position.name}</Link>
+                ) : position.name}
+              </div>
             </div>
           </div>
         );
@@ -152,7 +142,7 @@ export default function GovernanceEntityDetails({
                 <span>{entity.address}</span>
               </a>
             )}
-          </div></div>
+          </div>
         </section>
       )}
     </div>
