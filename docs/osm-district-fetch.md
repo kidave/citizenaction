@@ -1,9 +1,13 @@
 # OSM district and boundary fetch
 
-This read-only workflow discovers India's OSM state/UT relations (admin_level=4),
-then discovers district relations (admin_level=5) within each state using public
-Overpass API instances. It exports relation-member boundary linework for review.
-It does not write to Supabase or modify `public.geographies`.
+This workflow discovers India's OSM state/UT relations (admin_level=4), then
+discovers district relations (admin_level=5) within each state using public
+Overpass API instances. It compares each district relation's OSM version with
+the existing `public.geographies` source identity index and fetches full
+boundary linework only for new or changed relations.
+
+The workflow is dry-run by default. The explicit `sync` input applies the
+prepared delta to `public.geographies` through a restricted Supabase RPC.
 
 ## Run
 
@@ -12,7 +16,9 @@ It does not write to Supabase or modify `public.geographies`.
 3. Set `state` to `all` or an exact OSM state/UT name, such as `Maharashtra`.
 4. Keep the default geometry batch size (10) unless an Overpass instance is
    returning timeouts; smaller batches reduce per-request load.
-5. Download the workflow artifact after completion, including when a run fails.
+5. Leave `sync` disabled to inspect the delta only. Enable it only after
+   reviewing the fetch report and boundary artifact.
+6. Download the workflow artifact after completion, including when a run fails.
 
 The workflow must first exist on the repository's default branch to appear in
 GitHub Actions as a manually dispatchable workflow. Until then, run it from this
@@ -42,12 +48,12 @@ coverage.
 
 ## Boundary geometry
 
-After district discovery, unique relation IDs are fetched in bounded batches
-using Overpass relation geometry output (`rel(id); out body geom;`). The
-exporter preserves the member-way coordinates as GeoJSON `MultiLineString`,
-matching the existing app fallback's line-based boundary representation. It
-does not attempt to invent polygon rings or claim that the output is Polygon
-geometry.
+After district discovery, only new relations or relations with a changed OSM
+version are fetched in bounded batches using Overpass relation geometry output
+(`rel(id); out body geom;`). The artifact preserves member-way coordinates as
+GeoJSON `MultiLineString`; the sync client reconstructs and validates a
+`MultiPolygon` before writing. OSM version and timestamp are retained in
+`metadata` so subsequent runs can skip unchanged relations.
 
 Missing relation geometry and failed batches are reported. A workflow is not
 green if a state is incomplete, the two discovery strategies disagree, or
@@ -66,8 +72,17 @@ raw responses before considering the dataset ready for import.
 - `raw/<state>-<strategy>.json`: raw per-state Overpass responses for both
   district discovery strategies.
 
-## Import policy
+## Sync policy
 
-This workflow is strictly read-only. It has no Supabase credentials and does
-not call database RPCs or write to `public.geographies`. Review the relation
-IDs and boundary output first; reconcile LGD codes as a separate later step.
+- OSM identity is `source='openstreetmap'`, `source_type='relation'`, and
+  `source_id=<OSM relation ID>`.
+- District parent is resolved by the state's OSM relation `source_id`, not
+  by a fuzzy state-name match.
+- New districts are inserted; existing rows are updated only when the OSM
+  relation version or canonical attributes/geometry have changed.
+- Existing non-null `code` values are preserved. A conflicting incoming LGD
+  code fails the batch rather than silently overwriting the stored code.
+- Districts missing from an Overpass response are never deleted or marked
+  defunct automatically.
+- The `sync` input is off by default. The dry-run validates geometry without
+  writes; enabling sync uses the service-role-only RPC.
