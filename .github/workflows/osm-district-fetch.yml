@@ -1,4 +1,4 @@
-name: Fetch OSM Districts and Boundaries
+name: Fetch and Sync OSM Districts and Boundaries
 
 on:
   workflow_dispatch:
@@ -23,6 +23,11 @@ on:
         required: false
         default: "10"
         type: string
+      sync:
+        description: "Apply new or changed district boundaries to public.geographies"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -44,9 +49,16 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/geography/requirements.txt
 
-      - name: Validate fetcher syntax
-        run: python -m py_compile scripts/fetch-osm-districts.py
+      - name: Install geometry dependencies
+        run: python -m pip install -r scripts/geography/requirements.txt
+
+      - name: Validate OSM fetcher and sync client syntax
+        run: |
+          python -m py_compile scripts/fetch-osm-districts.py
+          python -m py_compile scripts/geography/sync_osm_districts.py
 
       - name: Fetch district relations and boundary geometry
         env:
@@ -61,6 +73,23 @@ jobs:
             --delay-seconds "$DELAY_SECONDS" \
             --geometry-batch-size "$GEOMETRY_BATCH_SIZE" \
             --output-dir artifacts/osm-districts
+
+      - name: Validate and optionally sync new/changed district boundaries
+        if: success()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APPLY_SYNC: ${{ inputs.sync }}
+        run: |
+          set -euo pipefail
+          args=(
+            --artifact artifacts/osm-districts/india-osm-district-boundaries.geojson
+            --report artifacts/osm-districts/osm-district-sync-report.json
+          )
+          if [ "$APPLY_SYNC" = "true" ]; then
+            args+=(--apply)
+          fi
+          python scripts/geography/sync_osm_districts.py "${args[@]}"
 
       - name: Upload raw responses and review datasets
         if: always()
