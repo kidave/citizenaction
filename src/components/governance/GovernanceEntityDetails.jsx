@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { MapPin } from "lucide-react";
 
 import {
@@ -12,29 +13,8 @@ import {
 import {
   getGovernanceInitials,
   formatGovernanceDate,
+  getGovernanceHref,
 } from "@/utils/governance";
-
-function RelationItem({ entity, onSelect }) {
-  if (!entity) return null;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect?.(entity)}
-      className="flex min-w-0 items-center gap-2 text-left hover:opacity-80"
-    >
-      <Avatar className="h-8 w-8 shrink-0 rounded-full">
-        <AvatarImage src={entity.image_url || undefined} alt="" />
-        <AvatarFallback className="text-[10px]">
-          {getGovernanceInitials(entity.name)}
-        </AvatarFallback>
-      </Avatar>
-      <span className="min-w-0 truncate text-sm font-medium" title={entity.name}>
-        {entity.name}
-      </span>
-    </button>
-  );
-}
 
 function Leader({ leader }) {
   if (!leader) return null;
@@ -45,44 +25,44 @@ function Leader({ leader }) {
   if (!name) return null;
 
   const role = leader?.role?.name || leader?.position_name || "Role";
-  const avatar = leader?.person?.image_url || leader?.person_avatar_url || null;
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Avatar className="h-8 w-8 shrink-0 rounded-full">
-        <AvatarImage src={avatar || undefined} alt="" />
+  const person = leader?.person || (leader?.person_id ? {
+    id: leader.person_id,
+    name,
+    slug: leader.person_slug,
+    image_url: leader.person_avatar_url,
+  } : null);
+  const href = !leader.is_vacant && person
+    ? getGovernanceHref({ ...person, type: "person", tab: "people" })
+    : null;
+  const content = (
+    <>
+      <Avatar className="h-9 w-9 shrink-0 rounded-full">
+        <AvatarImage src={person?.image_url || leader?.person_avatar_url || undefined} alt="" />
         <AvatarFallback className="text-[10px]">
           {getGovernanceInitials(name)}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 leading-tight">
-        <p className="text-[11px] font-medium text-muted-foreground" title={role}>
-          {role}
-        </p>
-        <p className="truncate text-sm font-medium" title={name}>
-          {name}
-        </p>
+        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="truncate text-xs text-muted-foreground">{role}</p>
       </div>
-    </div>
+    </>
   );
-}
 
-function InfoLabel({ children }) {
-  return (
-    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-      {children}
-    </p>
+  return href ? (
+    <Link href={href} className="flex min-w-0 items-center gap-2 rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+      {content}
+    </Link>
+  ) : (
+    <div className="flex min-w-0 items-center gap-2">{content}</div>
   );
 }
 
 export default function GovernanceEntityDetails({
   entity,
-  parent,
   leader,
   geography = null,
   isLoading = false,
-  canEdit = false,
-  onSelect,
 }) {
   if (!entity) return null;
 
@@ -117,21 +97,10 @@ export default function GovernanceEntityDetails({
 
         {leader && (
           <div className="min-w-0">
-            <InfoLabel>Role</InfoLabel>
-            <div className="mt-1">
-              <Leader leader={leader} />
-            </div>
+            <Leader leader={leader} />
           </div>
         )}
 
-        {parent && (
-          <div className="min-w-0 sm:text-right">
-            <InfoLabel>Reports to</InfoLabel>
-            <div className="mt-1 flex justify-start sm:justify-end">
-              <RelationItem entity={parent} onSelect={onSelect} />
-            </div>
-          </div>
-        )}
       </div>
 
       {entity.description && (
@@ -147,7 +116,21 @@ export default function GovernanceEntityDetails({
 
       {entity.phone && (<div><h3 className="text-sm font-semibold">Phone</h3><a className="mt-1 block truncate text-sm text-primary hover:underline" href={"tel:" + entity.phone}>{entity.phone}</a></div>)}
 
-      {entity.address && (<div><h3 className="text-sm font-semibold">Office address</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{entity.address}</p></div>)}
+      {entity.address && (
+        <div>
+          <h3 className="text-sm font-semibold">Office address</h3>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entity.address)}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open office address for ${entity.name || "organization"} in Maps`}
+            className="mt-1 inline-flex max-w-full items-start gap-2 rounded-sm text-sm text-muted-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <MapPin className="mt-1 h-4 w-4 shrink-0" />
+            <span className="whitespace-pre-wrap">{entity.address}</span>
+          </a>
+        </div>
+      )}
 
       {entity.website && (
         <div>

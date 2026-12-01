@@ -99,7 +99,7 @@ function ReportingNode({ node, childrenByParent, depth = 0 }) {
   const positionHref = node.position_slug && node.organization_slug
     ? `/governance/${node.organization_slug}/${node.position_slug}`
     : null;
-  const personHref = node.person_slug ? `/governance/person/${node.person_slug}` : null;
+  const personHref = node.person_slug ? `/person/${node.person_slug}` : null;
 
   return (
     <div className="relative">
@@ -476,7 +476,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                   <TableBody>
                     {filteredPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
-                      const personHref = item.person_slug ? `${domainBase}/person/${item.person_slug}` : null;
+                      const personHref = item.person_slug ? `/person/${item.person_slug}` : null;
                       const vacant = item.is_vacant || !item.person_id;
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>

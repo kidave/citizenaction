@@ -323,8 +323,7 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
             records={treeRecords}
             selectedId={governance.id}
             initialExpandedIds={initialExpandedIds}
-            onSelect={selectEntity}
-            canEdit={canEdit}
+                canEdit={canEdit}
             onViewOrganization={(entity) => openOrganizationPage(entity)}
             onViewTree={(entity) => openTreePage(entity)}
             onEdit={editEntity}
@@ -348,7 +347,6 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
         open={modalOpen}
         onOpenChange={(value) => { setModalOpen(value); if (!value) setModalEntity(null); }}
         entity={currentEntity}
-        parent={currentEntity?.parent_id ? byId.get(currentEntity.parent_id) || null : null}
         childEntities={currentEntity ? family.filter((entity) => entity.parent_id === currentEntity.id) : []}
         canEdit={canEdit}
         onSelect={selectEntity}

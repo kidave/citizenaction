@@ -51,10 +51,10 @@ export function getGovernanceHref(entity) {
   if (!entity) return null;
   const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
     .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
-  const basePath = domain ? `/${domain}` : "/governance";
   if (entity.tab === "people" || entity.type === "person") {
-    return entity.slug ? `${basePath}/person/${entity.slug}` : null;
+    return entity.slug ? `/person/${entity.slug}` : null;
   }
+  const basePath = domain ? `/${domain}` : "/governance";
   if (entity.tab === "positions" || entity.type === "position") {
     if (entity.parent_slug && entity.slug) return `${basePath}/${entity.parent_slug}/${entity.slug}`;
     return null;
@@ -73,11 +73,10 @@ export function getGovernanceRoute(entity, view = null) {
   if (!href) return null;
   const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
     .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
-  const basePath = domain ? `/${domain}` : "/governance";
-
   if (entity.tab === "people" || entity.type === "person") {
-    return { pathname: `${basePath}/person/[personSlug]`, query: { personSlug: entity.slug } };
+    return { pathname: "/person/[personSlug]", query: { personSlug: entity.slug } };
   }
+  const basePath = domain ? `/${domain}` : "/governance";
   if (entity.tab === "positions" || entity.type === "position") {
     return {
       pathname: `${basePath}/[organizationSlug]/[positionSlug]`,
