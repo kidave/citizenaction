@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetFooter, SheetHeader } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { supabase } from "@/lib/supabase/client";
@@ -23,6 +24,8 @@ function emptyForm() {
     officialEmail: "",
     organizationId: "",
     reportsToPositionId: "",
+    isPrimary: false,
+    displayOrder: "0",
   };
 }
 
@@ -55,7 +58,7 @@ export default function GovernancePositionSheet({
       const positionResult = isEditing
         ? await supabase
             .from("position")
-            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address")
+            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary,display_order")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -118,10 +121,14 @@ export default function GovernancePositionSheet({
               officialEmail: position.official_email || position.metadata?.official_email || "",
               organizationId: position.appointing_organization_id || "",
               reportsToPositionId: position.reports_to_position_id || "",
+              isPrimary: Boolean(position.is_primary),
+              displayOrder: String(position.display_order ?? 0),
             }
           : {
               ...emptyForm(),
               organizationId,
+              isPrimary: false,
+              displayOrder: "0",
             },
       );
       setLoadingRecord(false);
@@ -165,14 +172,17 @@ export default function GovernancePositionSheet({
       const result = isEditing ? await updatePosition(params) : await createPosition(params);
       const savedPositionId = record?.id || result?.id || result?.data?.id;
       if (savedPositionId) {
-        const { error: contactError } = await supabase
+        const displayOrder = Number.parseInt(form.displayOrder, 10);
+        const { error: positionError } = await supabase
           .from("position")
           .update({
             official_phone: form.officialPhone.trim() || null,
             official_email: form.officialEmail.trim() || null,
+            is_primary: Boolean(form.isPrimary),
+            display_order: Number.isFinite(displayOrder) ? displayOrder : 0,
           })
           .eq("id", savedPositionId);
-        if (contactError) throw contactError;
+        if (positionError) throw positionError;
       }
 
       toast.success(isEditing ? "Position updated" : "Position created");
@@ -215,6 +225,36 @@ export default function GovernancePositionSheet({
             </div>
 
 
+
+            <div className="flex items-start gap-3 rounded-lg border p-3">
+              <Checkbox
+                id="governance-position-primary"
+                checked={form.isPrimary}
+                onCheckedChange={(checked) => setField("isPrimary", checked === true)}
+                disabled={loading}
+              />
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="governance-position-primary">Principal office</Label>
+                <p className="text-xs text-muted-foreground">
+                  Show this position in the organisation's principal officeholders section.
+                </p>
+              </div>
+            </div>
+
+            {form.isPrimary && (
+              <div className="space-y-2">
+                <Label htmlFor="governance-position-display-order">Display order</Label>
+                <Input
+                  id="governance-position-display-order"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.displayOrder}
+                  onChange={(event) => setField("displayOrder", event.target.value)}
+                  disabled={loading}
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Reports to</Label>
