@@ -18,9 +18,9 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
         supabase.from("link").select("*").eq("governance_id", entityId)
           .order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
         supabase.from("governance").select("geography_id,email,phone,website,address,metadata").eq("id", entityId).maybeSingle(),
-        supabase.from("position").select("id,name,slug,is_primary,display_order")
+        supabase.from("position").select("id,name,slug,is_primary")
           .eq("appointing_organization_id", entityId).eq("is_primary", true)
-          .order("display_order", { ascending: true }).order("name", { ascending: true }),
+          .order("name", { ascending: true }),
       ]);
 
       for (const result of [attachmentResult, linkResult, organizationResult, positionsResult]) {
