@@ -231,7 +231,7 @@ export default function GovernancePositionSheet({
               <div className="min-w-0 space-y-1">
                 <Label htmlFor="governance-position-primary">Primary position</Label>
                 <p className="text-xs text-muted-foreground">
-                  Mark this as one of the organisation's main positions.
+                  Mark this as one of the organisation&apos;s main positions.
                 </p>
               </div>
             </div>
