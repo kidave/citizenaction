@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export public.geography to a single validated GeoJSON FeatureCollection."""
+"""Export public.geography_unit_unit to a single validated GeoJSON FeatureCollection."""
 
 from __future__ import annotations
 

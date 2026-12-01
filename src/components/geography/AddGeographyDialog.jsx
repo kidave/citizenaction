@@ -62,7 +62,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     enabled: selectionOnly && Boolean(value),
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("geography").select(FIELDS).eq("id", value).eq("status", "active").maybeSingle();
+      const { data, error } = await supabase.from("geography_unit").select(FIELDS).eq("id", value).eq("status", "active").maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -119,7 +119,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       const parent = browsePath[browsePath.length - 1] || null;
 
       if (!needle && category === "administrative") {
-        let query = supabase.from("geography").select(FIELDS)
+        let query = supabase.from("geography_unit").select(FIELDS)
           .order("name", { ascending: true }).range(from, to);
         if (browseMode === "state-districts" && parent) {
           query = query.eq("parent_id", parent.id).eq("type", "district");
@@ -136,7 +136,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
       if (!needle && category === "local_government") {
         if (browseMode === "root") {
-          const { data, error } = await supabase.from("geography").select(FIELDS)
+          const { data, error } = await supabase.from("geography_unit").select(FIELDS)
             .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state")
             .order("name", { ascending: true }).range(from, to);
           if (error) throw error;
@@ -144,7 +144,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         }
         if (browseMode === "metropolitan" || browseMode === "local-bodies") {
           const kind = browseMode === "metropolitan" ? "metropolitan_area" : "local_government";
-          let localQuery = supabase.from("geography").select(FIELDS)
+          let localQuery = supabase.from("geography_unit").select(FIELDS)
             .eq("category", "local_government")
             .eq("type", kind).order("name", { ascending: true }).range(from, to);
           if (parent?.id) localQuery = localQuery.eq("parent_id", parent.id);
@@ -154,17 +154,17 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         }
         if (browseMode === "zones" || browseMode === "wards") {
           if (browseMode === "zones") {
-            const { data, error } = await supabase.from("geography").select(FIELDS)
+            const { data, error } = await supabase.from("geography_unit").select(FIELDS)
               .eq("parent_id", parent?.id).eq("type", "zone")
               .order("name", { ascending: true }).range(from, to);
             if (error) throw error;
             return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
           }
-          const { data: zones, error: zonesError } = await supabase.from("geography")
+          const { data: zones, error: zonesError } = await supabase.from("geography_unit")
             .select("id").eq("parent_id", parent?.id).eq("type", "zone");
           if (zonesError) throw zonesError;
           const parentIds = [parent?.id, ...(zones || []).map((zone) => zone.id)].filter(Boolean);
-          const { data, error } = await supabase.from("geography").select(FIELDS)
+          const { data, error } = await supabase.from("geography_unit").select(FIELDS)
             .in("parent_id", parentIds).eq("type", "ward")
             .order("name", { ascending: true }).range(from, to);
           if (error) throw error;
@@ -174,7 +174,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
       if (!needle && category === "political" && ["all-parliamentary", "all-assembly"].includes(browseMode)) {
         const type = browseMode === "all-parliamentary" ? "parliamentary_constituency" : "assembly_constituency";
-        let politicalQuery = supabase.from("geography").select(FIELDS)
+        let politicalQuery = supabase.from("geography_unit").select(FIELDS)
           .eq("category", "political").eq("type", type)
           .order("name", { ascending: true }).range(from, to);
         if (politicalStateFilter !== "all") politicalQuery = politicalQuery.eq("parent_id", politicalStateFilter);
@@ -184,7 +184,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }
 
       if (!needle && category === "political" && politicalLevel === "state") {
-        const { data, error } = await supabase.from("geography").select(FIELDS)
+        const { data, error } = await supabase.from("geography_unit").select(FIELDS)
           .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state")
           .order("name", { ascending: true }).range(from, to);
         if (error) throw error;
@@ -193,7 +193,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
       if (category === "political" && !needle && politicalLevel === "parliamentary") {
         let politicalQuery = supabase
-          .from("geography")
+          .from("geography_unit")
           .select(FIELDS)
           .eq("category", "political")
           .eq("type", "parliamentary_constituency")
@@ -208,7 +208,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }
 
       if (category === "political" && !needle && ["parliamentary", "assembly"].includes(politicalLevel)) {
-        let politicalQuery = supabase.from("geography").select(FIELDS)
+        let politicalQuery = supabase.from("geography_unit").select(FIELDS)
           .eq("category", "political")
           .eq("type", politicalLevel === "parliamentary" ? "parliamentary_constituency" : "assembly_constituency")
           .order("name", { ascending: true }).range(from, to);
@@ -219,7 +219,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }
 
       let query = supabase
-        .from("geography")
+        .from("geography_unit")
         .select(FIELDS)
         .order("name", { ascending: true })
         .range(from, to);

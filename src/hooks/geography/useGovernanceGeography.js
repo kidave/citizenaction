@@ -30,7 +30,7 @@ export function useGovernanceGeography(entityId, enabled = true, entityType = "g
       if (error) throw error;
       if (!data?.geography_id) return [];
       const { data: geography, error: geographyError } = await supabase
-        .from("geography")
+        .from("geography_unit")
         .select("id,name,official_name,type,category,parent_id,country_code,source,source_type,source_id,admin_level,source_url,center,metadata,code")
         .eq("id", data.geography_id)
         .maybeSingle();

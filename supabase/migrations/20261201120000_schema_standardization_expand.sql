@@ -13,7 +13,7 @@ create unique index if not exists geography_source_identity_uidx
   on public.geographies (source, source_type, source_id)
   where source_id is not null;
 
-create or replace view public.geography
+create or replace view public.geography_unit
 with (security_invoker = true)
 as
 select
@@ -25,8 +25,8 @@ select
   other_names, status, source_type, source_id, code
 from public.geographies;
 
-grant select on public.geography to anon, authenticated, service_role;
-grant insert, update, delete on public.geography to service_role;
+grant select on public.geography_unit to anon, authenticated, service_role;
+grant insert, update, delete on public.geography_unit to service_role;
 
 alter table public.person add column if not exists source text;
 alter table public.governance add column if not exists source text;
@@ -86,7 +86,7 @@ declare
 begin
   perform public.require_governance_admin();
 
-  update public.geography
+  update public.geography_unit
   set code = v_code, updated_at = now(), updated_by = auth.uid()
   where id = p_geography_id
   returning code into v_code;
@@ -116,7 +116,7 @@ as $function$
       g.id, g.geom, g.name, g.official_name, g.other_names, g.parent_id,
       g.category, g.type, g.source, g.source_type, g.source_id, g.source_url,
       g.admin_level, g.status, g.code
-    from public.geography as g
+    from public.geography_unit as g
     where g.geom is not null
       and (p_after_id is null or g.id > p_after_id)
     order by g.id
@@ -177,7 +177,7 @@ from public.person_service_affiliation;
 
 grant select on public.person_service to anon, authenticated, service_role;
 
-comment on view public.geography is
+comment on view public.geography_unit is
   'Canonical geography API. Backed by public.geographies during the compatibility rollout.';
 comment on view public.person_service is
   'Canonical person-to-service relationship API. Backed by person_service_affiliation during the compatibility rollout.';

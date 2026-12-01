@@ -57,7 +57,7 @@ def fetch_missing_districts(session: requests.Session, base_url: str, headers: d
     while True:
         page = fetch_rows(
             session,
-            f"{base_url}/rest/v1/geography",
+            f"{base_url}/rest/v1/geography_unit",
             headers,
             {
                 "select": "id,source_id,name,parent_id,type",
@@ -86,7 +86,7 @@ def fetch_parent_names(
         batch = parent_ids[start : start + 100]
         page = fetch_rows(
             session,
-            f"{base_url}/rest/v1/geography",
+            f"{base_url}/rest/v1/geography_unit",
             headers,
             {"select": "id,name", "id": f"in.({','.join(batch)})", "limit": "100"},
         )
@@ -212,7 +212,7 @@ def patch_geometry(
     ewkt: str,
 ) -> dict[str, Any]:
     response = session.patch(
-        f"{base_url}/rest/v1/geography",
+        f"{base_url}/rest/v1/geography_unit",
         params={"id": f"eq.{row['id']}", "geom": "is.null"},
         headers={**headers, "Prefer": "return=representation"},
         json={"geom": ewkt},

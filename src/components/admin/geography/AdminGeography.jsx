@@ -32,7 +32,7 @@ export default function AdminGeography({ embedded = false }) {
   const { data: result = { rows: [], count: 0 }, isLoading, error } = useQuery({
     queryKey: queryKeys.geography.list({ category, type, search: query.trim(), page, pageSize }),
     queryFn: async () => {
-      let request = supabase.from("geography").select("id,name,official_name,other_names,status,type,category,parent_id,country_code,source_type,source_id,code,admin_level,source,source_url", { count: "exact" }).order("name", { ascending: true }).range(page * pageSize, page * pageSize + pageSize - 1);
+      let request = supabase.from("geography_unit").select("id,name,official_name,other_names,status,type,category,parent_id,country_code,source_type,source_id,code,admin_level,source,source_url", { count: "exact" }).order("name", { ascending: true }).range(page * pageSize, page * pageSize + pageSize - 1);
       if (category !== "all") request = request.eq("category", category);
       if (type !== "all") request = request.eq("type", type);
       const needle = query.trim();
@@ -50,7 +50,7 @@ export default function AdminGeography({ embedded = false }) {
   const totalCount = result.count;
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const parentIds = [...new Set(rows.map((row) => row.parent_id).filter(Boolean))];
-  const { data: parentRows = [] } = useQuery({ queryKey: ["admin-geography-parents", parentIds], enabled: parentIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geography").select("id,name").in("id", parentIds); if (error) throw error; return data || []; } });
+  const { data: parentRows = [] } = useQuery({ queryKey: ["admin-geography-parents", parentIds], enabled: parentIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geography_unit").select("id,name").in("id", parentIds); if (error) throw error; return data || []; } });
   const parentNames = new Map(parentRows.map((item) => [item.id, item.name]));
 
   const remove = async (id) => {

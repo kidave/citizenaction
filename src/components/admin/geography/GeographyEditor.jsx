@@ -34,7 +34,7 @@ export default function GeographyEditor({ open, onOpenChange, geography, onSaved
   const [form, setForm] = useState(blank);
   const [parentPickerOpen, setParentPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { data: selectedParent } = useQuery({ queryKey: ["geography-parent-label", form.parent_id], enabled: open && form.parent_id !== "none", queryFn: async () => { const { data, error } = await supabase.from("geography").select("id,name").eq("id", form.parent_id).maybeSingle(); if (error) throw error; return data; }, staleTime: 5 * 60 * 1000 });
+  const { data: selectedParent } = useQuery({ queryKey: ["geography-parent-label", form.parent_id], enabled: open && form.parent_id !== "none", queryFn: async () => { const { data, error } = await supabase.from("geography_unit").select("id,name").eq("id", form.parent_id).maybeSingle(); if (error) throw error; return data; }, staleTime: 5 * 60 * 1000 });
 
   useEffect(() => {
     setForm(geography ? { ...blank, ...geography, other_names: Array.isArray(geography.other_names) ? geography.other_names : [], status: geography.status || "active", category: geography.category || "administrative", parent_id: geography.parent_id || "none", source_id: geography.source_id ? String(geography.source_id) : "", admin_level: geography.admin_level != null ? String(geography.admin_level) : "" } : blank);
@@ -89,7 +89,7 @@ export default function GeographyEditor({ open, onOpenChange, geography, onSaved
     const sameTypeGeographies = [];
     for (let offset = 0; ; offset += 1000) {
       const { data: batch, error: namesError } = await supabase
-        .from("geography")
+        .from("geography_unit")
         .select("id,name,official_name,slug,other_names,type")
         .eq("type", form.type)
         .range(offset, offset + 999);
