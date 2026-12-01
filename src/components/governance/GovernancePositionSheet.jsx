@@ -207,32 +207,26 @@ export default function GovernancePositionSheet({
           </div>
         ) : (
           <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-name">Name</Label>
-              <Input
-                id="governance-position-name"
-                value={form.name}
-                onChange={(event) => setField("name", event.target.value)}
-                placeholder="e.g. Commissioner"
-                disabled={loading}
-                autoFocus
-              />
-            </div>
-
-
-
-            <div className="flex items-start gap-3 rounded-lg border p-3">
-              <Checkbox
-                id="governance-position-primary"
-                checked={form.isPrimary}
-                onCheckedChange={(checked) => setField("isPrimary", checked === true)}
-                disabled={loading}
-              />
-              <div className="min-w-0 space-y-1">
-                <Label htmlFor="governance-position-primary">Primary position</Label>
-                <p className="text-xs text-muted-foreground">
-                  Mark this as one of the organisation&apos;s main positions.
-                </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-name">Name</Label>
+                <Input
+                  id="governance-position-name"
+                  value={form.name}
+                  onChange={(event) => setField("name", event.target.value)}
+                  placeholder="e.g. Commissioner"
+                  disabled={loading}
+                  autoFocus
+                />
+              </div>
+              <div className="flex min-h-9 items-center gap-2 rounded-md border px-3 py-2 sm:mb-0">
+                <Checkbox
+                  id="governance-position-primary"
+                  checked={form.isPrimary}
+                  onCheckedChange={(checked) => setField("isPrimary", checked === true)}
+                  disabled={loading}
+                />
+                <Label htmlFor="governance-position-primary" className="whitespace-nowrap">Primary position</Label>
               </div>
             </div>
 
@@ -250,13 +244,15 @@ export default function GovernancePositionSheet({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-official-phone">Official office phone</Label>
-              <Input id="governance-position-official-phone" type="tel" value={form.officialPhone} onChange={(event) => setField("officialPhone", event.target.value)} placeholder="Office contact number" disabled={loading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="governance-position-official-email">Official office email</Label>
-              <Input id="governance-position-official-email" type="email" value={form.officialEmail} onChange={(event) => setField("officialEmail", event.target.value)} placeholder="office@example.gov" disabled={loading} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-official-phone">Official office phone</Label>
+                <Input id="governance-position-official-phone" type="tel" value={form.officialPhone} onChange={(event) => setField("officialPhone", event.target.value)} placeholder="Office contact number" disabled={loading} />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="governance-position-official-email">Official office email</Label>
+                <Input id="governance-position-official-email" type="email" value={form.officialEmail} onChange={(event) => setField("officialEmail", event.target.value)} placeholder="office@example.gov" disabled={loading} />
+              </div>
             </div>
 
             <div className="space-y-2">
