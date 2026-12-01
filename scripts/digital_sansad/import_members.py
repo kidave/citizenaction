@@ -855,7 +855,7 @@ def find_lok_sabha_governance(
     parliament = parliaments[0] if len(parliaments) == 1 else None
     houses = [
         row for row in governance
-        if row.get("type") in {"legislature", "legislature_house"}
+        if row.get("type") in {"legislature", "legislature_house", "legislative_house"}
         and normalize_name(str(row.get("name") or "")) == "lok sabha"
         and parliament is not None
         and str(row.get("parent_entity_id") or "") == str(parliament.get("id") or "")
