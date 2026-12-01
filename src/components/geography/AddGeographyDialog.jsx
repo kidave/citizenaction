@@ -316,6 +316,31 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     }
   };
 
+  // Map tiles only carry vector-tile properties, not the complete geography row.
+  // Resolve the canonical row and pass it through the same selection path as the list.
+  const handleMapFeatureClick = async (feature) => {
+    if (!feature?.id) return;
+
+    const { data, error } = await supabase
+      .from("geographies")
+      .select(FIELDS)
+      .eq("id", feature.id)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (error) {
+      toast.error(error.message || "Unable to load selected boundary");
+      return;
+    }
+
+    if (!data) {
+      toast.error("The selected boundary is no longer available");
+      return;
+    }
+
+    await selectGeography(data);
+  };
+
   const goBack = () => {
     if (["all-districts", "all-parliamentary", "all-assembly", "metropolitan", "local-bodies"].includes(browseMode) && browsePath.length === 0) {
       setBrowseMode("root");
@@ -708,7 +733,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
               category={mapCategory}
               geographyType={mapGeographyType}
               selectedBounds={mapFocus?.bounds || null}
-              onFeatureClick={selectGeography}
+              onFeatureClick={handleMapFeatureClick}
             />
           ) : (
             <LeafletMap
