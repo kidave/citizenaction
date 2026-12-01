@@ -115,8 +115,6 @@ def load_features(path: Path) -> list[dict[str, Any]]:
             "geometry": mapping(geometry),
             "properties": normalized_properties,
         })
-    if not prepared:
-        raise ValueError("OSM artifact contains no district boundary features.")
     return prepared
 
 
@@ -172,6 +170,9 @@ def main() -> int:
             raise FileNotFoundError(f"OSM boundary artifact not found: {artifact}")
         features = load_features(artifact)
         report["features_validated"] = len(features)
+        if not features:
+            print("No new or changed OSM district boundaries were found. No Supabase writes are required.")
+            return 0
         print(f"Validated {len(features):,} unique OSM district relations and reconstructed valid MultiPolygons.")
 
         if not args.apply:
