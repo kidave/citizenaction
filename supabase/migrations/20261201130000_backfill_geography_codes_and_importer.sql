@@ -62,6 +62,7 @@ WHERE source='datameet'
   AND code IS NULL
   AND nullif(metadata->>'constituency_number','') ~ '^[0-9]+$';
 
+DROP INDEX IF EXISTS public.geographies_code_country_type_parent_uidx;
 CREATE UNIQUE INDEX geographies_code_country_type_parent_uidx
 ON public.geographies (
  country_code,type,
