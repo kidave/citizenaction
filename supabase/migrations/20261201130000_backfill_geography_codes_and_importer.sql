@@ -126,11 +126,11 @@ CREATE UNIQUE INDEX geographies_code_country_type_parent_uidx
     country_code,
     type,
     coalesce(parent_id, '00000000-0000-0000-0000-000000000000'::uuid),
-    CASE
+    (CASE
       WHEN type IN ('assembly_constituency', 'parliamentary_constituency')
         THEN coalesce(metadata->>'state_code', '')
       ELSE ''
-    END,
+    END),
     code
   )
   WHERE code IS NOT NULL AND btrim(code) <> '';
