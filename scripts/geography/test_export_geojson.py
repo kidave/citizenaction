@@ -43,6 +43,12 @@ class GeographyExporterTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "source_type"):
             validate_feature(feature)
 
+    def test_rejects_null_maptiler_attribute_values(self):
+        feature = make_feature()
+        feature["properties"]["code"] = None
+        with self.assertRaisesRegex(RuntimeError, "non-scalar MapTiler properties"):
+            validate_feature(feature)
+
     def test_rejects_nested_database_columns_from_maptiler_properties(self):
         feature = make_feature()
         feature["properties"]["metadata"] = "{}"
