@@ -2,6 +2,7 @@
 """Read-only India OSM district discovery and boundary export via Overpass."""
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -34,6 +35,67 @@ def slug(value):
 def save_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_existing_osm_versions():
+    """Read the current OSM district identity/version index from Supabase.
+
+    Returns None only when credentials are unavailable (local full-fetch mode).
+    API errors fail closed rather than silently triggering a full re-fetch.
+    """
+    base_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not base_url or not service_key:
+        print("Supabase credentials unavailable; fetching all district boundaries.", flush=True)
+        return None
+
+    rows = []
+    offset = 0
+    page_size = 1000
+    while True:
+        params = urllib.parse.urlencode({
+            "select": "source_id,metadata",
+            "source": "eq.openstreetmap",
+            "source_type": "eq.relation",
+            "type": "eq.district",
+            "limit": str(page_size),
+            "offset": str(offset),
+        })
+        request = urllib.request.Request(
+            f"{base_url}/rest/v1/geographies?{params}",
+            headers={
+                "apikey": service_key,
+                "Authorization": f"Bearer {service_key}",
+                "Accept": "application/json",
+                "Range-Unit": "items",
+                "Range": f"{offset}-{offset + page_size - 1}",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            batch = json.loads(response.read().decode("utf-8"))
+        if not isinstance(batch, list):
+            raise RuntimeError("Supabase OSM identity query returned a non-array response.")
+        rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += len(batch)
+
+    versions = {}
+    for row in rows:
+        source_id = str(row.get("source_id") or "")
+        if not source_id:
+            raise RuntimeError("An existing OSM district row has no source_id.")
+        if source_id in versions:
+            raise RuntimeError(f"Duplicate OSM district source identity in Supabase: {source_id}")
+        metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+        version = metadata.get("osm_version")
+        try:
+            versions[source_id] = int(version) if version is not None else None
+        except (TypeError, ValueError):
+            versions[source_id] = None
+    print(f"Loaded {len(versions):,} existing OSM district identities from Supabase.", flush=True)
+    return versions
 
 
 def overpass(query, attempts, delay, require_nonempty=False):
@@ -331,11 +393,55 @@ def main():
               {"type": "FeatureCollection", "name": "India OSM district centres",
                "features": centre_features})
 
-    if all_districts:
-        print(f"Fetching geometry for {len(all_districts)} unique district relations...", flush=True)
-        report["geometry"] = fetch_boundaries(all_districts, out, args.attempts,
+    # Fetch boundary geometry only for relations not seen before or whose OSM
+    # relation version changed. The first run bootstraps version metadata once.
+    try:
+        existing_versions = load_existing_osm_versions()
+    except Exception as error:
+        report["existing_osm_version_index_error"] = str(error)
+        save_json(out / "fetch-report.json", report)
+        print(f"Unable to load existing OSM version index: {error}", file=sys.stderr)
+        return 1
+
+    geometry_records = []
+    skipped_unchanged = 0
+    for record in all_districts:
+        source_id = record["source_id"]
+        current_version = record.get("metadata", {}).get("osm_version")
+        stored_version = existing_versions.get(source_id) if existing_versions is not None else None
+        if existing_versions is None or source_id not in existing_versions or stored_version is None or current_version is None:
+            geometry_records.append(record)
+            continue
+        try:
+            current_version = int(current_version)
+        except (TypeError, ValueError):
+            geometry_records.append(record)
+            continue
+        if current_version < stored_version:
+            report.setdefault("stale_overpass_relations", []).append({
+                "source_id": source_id, "stored_version": stored_version,
+                "observed_version": current_version,
+            })
+            continue
+        if current_version > stored_version:
+            geometry_records.append(record)
+        else:
+            skipped_unchanged += 1
+
+    report["geometry_version_comparison"] = {
+        "available": existing_versions is not None,
+        "existing_relations": len(existing_versions) if existing_versions is not None else None,
+        "relations_skipped_unchanged": skipped_unchanged,
+        "relations_selected_for_geometry": len(geometry_records),
+    }
+    if geometry_records:
+        print(f"Fetching geometry for {len(geometry_records)} new or changed district relations...", flush=True)
+        report["geometry"] = fetch_boundaries(geometry_records, out, args.attempts,
                                                args.delay_seconds, args.geometry_batch_size)
     else:
+        save_json(out / "india-osm-district-boundaries.geojson",
+                  {"type": "FeatureCollection", "name": "India OSM changed district boundaries",
+                   "features": []})
         report["geometry"] = {"requested_relations": 0, "fetched_relations": 0,
                               "missing_geometry": [], "failed_batches": [], "batch_count": 0}
     save_json(out / "fetch-report.json", report)
@@ -344,6 +450,7 @@ def main():
           f"{report['geometry']['fetched_relations']} boundaries.", flush=True)
     # Any incomplete state, discrepancy, or geometry failure must remain visible as a non-green run.
     return 1 if (report["failed_states"] or report["query_discrepancies"] or
+                 report.get("stale_overpass_relations") or
                  report["geometry"]["missing_geometry"] or report["geometry"]["failed_batches"]) else 0
 
 
