@@ -86,6 +86,15 @@ ALTER INDEX public.idx_geography_boundary_status_type RENAME TO idx_geographies_
 
 ALTER POLICY geography_boundary_public_read ON public.geographies RENAME TO geographies_public_read;
 
+-- Keep the previous application REST relation available during the app rollout.
+-- It is an automatically updatable security-invoker view over the canonical table.
+CREATE VIEW public.geography_boundary
+WITH (security_invoker = true)
+AS SELECT * FROM public.geographies;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.geography_boundary TO anon, authenticated, service_role;
+COMMENT ON VIEW public.geography_boundary IS
+  'Temporary compatibility view for the pre-consolidation application. Remove after the production app has moved to public.geographies.';
+
 DO $rebind_geography_functions$
 DECLARE r record; v_definition text; v_owner text; a record; v_grantee text;
 BEGIN
@@ -164,8 +173,14 @@ BEGIN
   WHERE n.nspname='public' AND c.relname='geographies';
   IF v_relkind IS DISTINCT FROM 'r' THEN RAISE EXCEPTION 'public.geographies is not the physical table after cutover'; END IF;
 
-  IF to_regclass('public.geography_boundary') IS NOT NULL OR to_regclass('public.geography_unit') IS NOT NULL THEN
-    RAISE EXCEPTION 'Legacy geography relations remain after cutover';
+  IF to_regclass('public.geography_unit') IS NOT NULL THEN
+    RAISE EXCEPTION 'The obsolete geography_unit compatibility view remains after cutover';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='geography_boundary' AND c.relkind='v'
+  ) THEN
+    RAISE EXCEPTION 'The temporary geography_boundary compatibility view was not created';
   END IF;
 
   SELECT count(*) INTO v_stale_functions
