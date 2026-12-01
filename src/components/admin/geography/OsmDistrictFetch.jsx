@@ -106,7 +106,7 @@ export default function OsmDistrictFetch() {
   const loadStates = useCallback(async () => {
     if (states.length) return states;
     const { data, error } = await supabase
-      .from("geography_unit")
+      .from("geography_boundary")
       .select("id,name,source_id,admin_level")
       .eq("type", "state").eq("source", "openstreetmap").eq("source_type", "relation")
       .eq("country_code", "IN")

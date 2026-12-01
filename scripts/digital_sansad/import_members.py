@@ -926,7 +926,7 @@ def main() -> int:
     if supabase_url and supabase_key:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
-            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geography_unit", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
+            existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geography_boundary", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
             existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
             existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")

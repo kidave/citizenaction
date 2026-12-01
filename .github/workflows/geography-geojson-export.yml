@@ -109,7 +109,7 @@ jobs:
           {
             echo "## Geography GeoJSON export"
             echo ""
-            echo "- Source: public.geography_unit"
+            echo "- Source: public.geography_boundary"
             echo "- Scope: all geographies with non-null geometry (active and former)"
             echo "- Format: GeoJSON FeatureCollection"
             echo "- Geometry: EPSG:4326"

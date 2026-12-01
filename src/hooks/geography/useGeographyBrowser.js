@@ -10,7 +10,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
     enabled,
     queryFn: async () => {
       let query = supabase
-        .from("geography_unit")
+        .from("geography_boundary")
         .select("id,name,official_name,type,parent_id,country_code,source_type,source_id,admin_level,source,source_url,center,metadata")
         .order("name", { ascending: true })
         .limit(search.trim() ? 50 : 200);
@@ -35,7 +35,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
       // children so the UI can offer navigation only where it is meaningful.
       const ids = rows.map((item) => item.id);
       const { data: children, error: childError } = await supabase
-        .from("geography_unit")
+        .from("geography_boundary")
         .select("parent_id")
         .in("parent_id", ids)
         .limit(1000);
