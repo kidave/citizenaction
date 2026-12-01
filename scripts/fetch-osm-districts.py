@@ -162,7 +162,7 @@ def normalize(element, state):
     name = tags.get("name") or tags.get("name:en") or tags.get("official_name")
     center = element.get("center") or {}
     lat, lon = center.get("lat"), center.get("lon")
-    raw_lgd_code = tags.get("ref:LGD:district")
+    raw_lgd_code = str(tags.get("ref:LGD:district") or "").strip() or None
     metadata = {
         key: value for key, value in {
             "boundary": tags.get("boundary"),
@@ -179,7 +179,7 @@ def normalize(element, state):
         "name": name,
         "official_name": tags.get("official_name"),
         "admin_level": 5,
-        "code": str(raw_lgd_code) if raw_lgd_code is not None and str(raw_lgd_code).isdigit() else None,
+        "code": raw_lgd_code if raw_lgd_code is not None and raw_lgd_code.isdigit() else None,
         "metadata": metadata,
         "state_name": state["name"],
         "state_source_id": str(state["source_id"]),
