@@ -348,7 +348,6 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
         open={modalOpen}
         onOpenChange={(value) => { setModalOpen(value); if (!value) setModalEntity(null); }}
         entity={currentEntity}
-        parent={currentEntity?.parent_id ? byId.get(currentEntity.parent_id) || null : null}
         childEntities={currentEntity ? family.filter((entity) => entity.parent_id === currentEntity.id) : []}
         canEdit={canEdit}
         onSelect={selectEntity}
