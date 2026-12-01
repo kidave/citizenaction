@@ -13,7 +13,7 @@
 | Person/service relationship | `person_service` | Person-to-service affiliation |
 | Person education/profession | `person_education`, `person_profession` | Normalized relationships; reference tables remain canonical |
 
-The target geography architecture has one physical table named `public.geographies`. It uses the canonical columns `type`, `category`, `source`, `source_type`, `source_id` and `code`. The legacy `geography_boundary` and `geography_unit` relations and the old `geography_type`, `boundary_category`, `osm_type` and `osm_id` compatibility fields are removed. RPC payload fields retained for API compatibility are derived from canonical source identity rather than stored as duplicate columns.
+The target geography architecture has one physical table named `public.geographies`. It uses the canonical columns `type`, `category`, `source`, `source_type`, `source_id` and `code`. The old `geography_unit` view and legacy `geographies` view are removed. During the application rollout, `geography_boundary` remains temporarily as a security-invoker compatibility view over the new table so the currently deployed frontend and repair scripts continue working. That view is removed after the new frontend is deployed. The old `geography_type`, `boundary_category`, `osm_type` and `osm_id` compatibility fields are not stored. RPC payload fields retained for API compatibility are derived from canonical source identity rather than stored as duplicate columns.
 
 `source_type` is deliberately provider-neutral. For OpenStreetMap it can contain `relation`, while other providers may use values such as `datameet` or `datameet_pc_2019`. Do not rewrite provider names or treat every source object as an OSM object.
 
