@@ -144,6 +144,15 @@ export default function GovernancePersonSheet({
 
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
+  const saveProfileFields = async (personId) => {
+    const { error } = await supabase.from("person").update({
+      birth_date: form.birthDate || null,
+      date_of_death: form.dateOfDeath || null,
+      hometown_geography_id: form.hometownGeographyId || null,
+    }).eq("id", personId);
+    if (error) throw error;
+  };
+
   const importImage = async () => {
     const sourceUrl = form.imageSourceUrl.trim();
     if (!sourceUrl) return toast.error("Image URL is required");
@@ -192,6 +201,7 @@ export default function GovernancePersonSheet({
           p_person_id: record.id,
           p_metadata: null,
         });
+        await saveProfileFields(record.id);
         toast.success("Person updated");
         await onSaved?.(updated);
         onOpenChange?.(false);
@@ -238,6 +248,7 @@ export default function GovernancePersonSheet({
         imageError = error;
       }
 
+      await saveProfileFields(created.id);
       await onSaved?.(finalRecord);
       toast.success("Person created");
       if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
