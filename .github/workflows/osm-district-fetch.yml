@@ -66,6 +66,8 @@ jobs:
           ATTEMPTS: ${{ inputs.attempts || '2' }}
           DELAY_SECONDS: ${{ inputs.delay_seconds || '3' }}
           GEOMETRY_BATCH_SIZE: ${{ inputs.geometry_batch_size || '10' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           python scripts/fetch-osm-districts.py \
             --state "$STATE" \
