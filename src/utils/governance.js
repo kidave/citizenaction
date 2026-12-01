@@ -7,7 +7,7 @@ export const GOVERNANCE_DOMAINS = [
 
 export const GOVERNANCE_TYPES_BY_DOMAIN = {
   politics: ["political_party"],
-  legislature: ["parliament", "legislature", "legislative_house", "committee", "office"],
+  legislature: ["parliament", "legislative_house", "committee", "office"],
   executive: [
     "government", "ministry", "department", "council", "agency", "authority",
     "board", "commission", "bureau", "regulator", "local_government",
