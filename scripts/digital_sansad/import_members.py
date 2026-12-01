@@ -1034,6 +1034,7 @@ def main() -> int:
 
     existing_people: list[dict[str, Any]] = []
     existing_geographies: list[dict[str, Any]] = []
+    existing_states: list[dict[str, Any]] = []
     existing_historical_constituencies: list[dict[str, Any]] = []
     existing_mappings: list[dict[str, Any]] = []
     existing_governance: list[dict[str, Any]] = []
@@ -1044,7 +1045,7 @@ def main() -> int:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
             existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category,parent_id,source,source_type,source_id,code,metadata", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
-        existing_states = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,other_names", {"type": "eq.state"})
+            existing_states = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,other_names", {"type": "eq.state"})
             existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,source_mapping_id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,canonical_name,geography_id,resolution_type,review_status")
             existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")
