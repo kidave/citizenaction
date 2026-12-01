@@ -448,8 +448,11 @@ export default function GovernanceOrganizationSheet({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Valid from</Label>
+                <Label>Valid from <span className="text-destructive">*</span></Label>
                 <Input type="date" value={form.validFrom} onChange={(event) => setField("validFrom", event.target.value)} disabled={busy} />
+                <p className="text-xs text-muted-foreground">
+                  Required. Enter the date this organisation officially became effective.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label>Valid to</Label>
