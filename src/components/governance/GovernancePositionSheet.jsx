@@ -229,9 +229,9 @@ export default function GovernancePositionSheet({
                 disabled={loading}
               />
               <div className="min-w-0 space-y-1">
-                <Label htmlFor="governance-position-primary">Principal office</Label>
+                <Label htmlFor="governance-position-primary">Primary position</Label>
                 <p className="text-xs text-muted-foreground">
-                  Show this position in the organisation's principal officeholders section.
+                  Mark this as one of the organisation's main positions.
                 </p>
               </div>
             </div>
