@@ -30,7 +30,7 @@ export default function GeographyPicker({ open, onOpenChange, value = null, onVa
     enabled: open,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      let query = supabase.from("geography_boundary")
+      let query = supabase.from("geographies")
         .select("id,name,official_name,type,category,parent_id")
         .eq("category", category)
         .eq("status", "active")
