@@ -15,7 +15,6 @@ export default function GovernanceEntityModal({
   open,
   onOpenChange,
   entity,
-  parent,
   childEntities = [],
   canEdit = false,
   onSelect,
@@ -103,14 +102,11 @@ export default function GovernanceEntityModal({
             <div className="mt-2">
               <GovernanceEntityDetails
                 entity={entity}
-                parent={parent}
                 leader={details?.leader}
                 geography={details?.geography}
                 attachments={details?.attachments || []}
                 links={details?.links || []}
                 isLoading={isLoading}
-                canEdit={canEdit}
-                onSelect={onSelect}
               />
             </div>
           </div>
