@@ -212,7 +212,7 @@ export default function GovernanceResourceDialogs({
       ? "position"
       : "governance";
   const geographyDescription = entityType === "appointment"
-    ? `Choose the boundary associated with ${entity.name || "this person's"} appointment.`
+    ? `Choose the boundary associated with this appointment.`
     : `Choose the boundary associated with ${entity.name || `this ${geographyTitle}`}.`;
 
   return (
