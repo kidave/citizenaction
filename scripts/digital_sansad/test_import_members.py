@@ -18,6 +18,7 @@ from scripts.digital_sansad.import_members import (
     resolve_geography,
     resolve_historical_constituency,
     resolve_approved_constituency_mapping,
+    find_lok_sabha_governance,
     to_person,
     normalize_gender,
     normalize_marital_status,
@@ -300,6 +301,16 @@ class DigitalSansadImporterTests(unittest.TestCase):
         geography_id, ambiguous, _ = resolve_geography("Example", rows)
         self.assertIsNone(geography_id)
         self.assertTrue(ambiguous)
+
+    def test_lok_sabha_house_uses_canonical_legislative_house_type(self):
+        governance = [
+            {"id": "parliament", "name": "Parliament of India", "type": "parliament"},
+            {"id": "lok-sabha", "name": "Lok Sabha", "type": "legislative_house", "parent_entity_id": "parliament"},
+            {"id": "rajya-sabha", "name": "Rajya Sabha", "type": "legislative_house", "parent_entity_id": "parliament"},
+        ]
+        parliaments, houses = find_lok_sabha_governance(governance)
+        self.assertEqual([row["id"] for row in parliaments], ["parliament"])
+        self.assertEqual([row["id"] for row in houses], ["lok-sabha"])
 
     def test_approved_constituency_mapping_takes_precedence_over_name_matching(self):
         mappings = [{
