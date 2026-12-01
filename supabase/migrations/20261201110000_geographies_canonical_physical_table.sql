@@ -1,0 +1,174 @@
+-- Consolidate the geography API on one physical table: public.geographies.
+-- Preserve every row and primary key. Foreign keys follow the table rename automatically.
+-- Legacy view consumers are rebound to canonical columns before the views are removed.
+
+DO $preflight$
+DECLARE v_relkind "char";
+BEGIN
+  SELECT c.relkind INTO v_relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relname='geography_boundary';
+  IF v_relkind IS DISTINCT FROM 'r' THEN RAISE EXCEPTION 'Expected public.geography_boundary to be the physical table'; END IF;
+
+  SELECT c.relkind INTO v_relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relname='geographies';
+  IF v_relkind IS DISTINCT FROM 'v' THEN RAISE EXCEPTION 'Expected public.geographies to be the legacy compatibility view'; END IF;
+
+  SELECT c.relkind INTO v_relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relname='geography_unit';
+  IF v_relkind IS DISTINCT FROM 'v' THEN RAISE EXCEPTION 'Expected public.geography_unit to be the compatibility view'; END IF;
+END;
+$preflight$;
+
+CREATE TEMP TABLE _geographies_migration_baseline ON COMMIT DROP AS
+SELECT
+  count(*)::bigint AS row_count,
+  count(*) FILTER (WHERE geom IS NOT NULL)::bigint AS geometry_count,
+  count(*) FILTER (WHERE source_id IS NOT NULL)::bigint AS source_identity_count,
+  (SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='public.geography_boundary'::regclass)::bigint AS inbound_fk_count
+FROM public.geography_boundary;
+
+CREATE TEMP TABLE _geographies_function_definitions ON COMMIT DROP AS
+SELECT
+  p.oid,
+  p.proname,
+  ('public.' || p.oid::regprocedure::text) AS signature,
+  pg_get_functiondef(p.oid) AS definition,
+  p.prorettype = 'public.geographies'::regtype AS returns_legacy_view,
+  p.proacl AS acl,
+  p.proowner AS owner_oid,
+  p.pronargs
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.prokind='f'
+  AND (
+    p.prosrc LIKE '%public.geographies%'
+    OR p.prosrc LIKE '%public.geography_boundary%'
+    OR p.prosrc LIKE '%public.geography_unit%'
+    OR p.prorettype = 'public.geographies'::regtype
+  );
+
+DO $drop_view_return_functions$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT * FROM _geographies_function_definitions
+    WHERE returns_legacy_view
+    ORDER BY pronargs, signature
+  LOOP
+    EXECUTE format('DROP FUNCTION %s', r.signature);
+  END LOOP;
+END;
+$drop_view_return_functions$;
+
+DROP VIEW public.geography_unit;
+DROP VIEW public.geographies;
+
+ALTER TABLE public.geography_boundary RENAME TO geographies;
+
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_pkey TO geographies_pkey;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_category_check TO geographies_category_check;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_parent_id_fkey TO geographies_parent_id_fkey;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_source_identity_check TO geographies_source_identity_check;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_status_check TO geographies_status_check;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_type_check TO geographies_type_check;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_created_by_fkey TO geographies_created_by_fkey;
+ALTER TABLE public.geographies RENAME CONSTRAINT geography_boundary_updated_by_fkey TO geographies_updated_by_fkey;
+
+ALTER INDEX public.geography_boundary_category_idx RENAME TO geographies_category_idx;
+ALTER INDEX public.geography_boundary_code_country_type_uidx RENAME TO geographies_code_country_type_uidx;
+ALTER INDEX public.geography_boundary_geom_gist_idx RENAME TO geographies_geom_gist_idx;
+ALTER INDEX public.geography_boundary_name_idx RENAME TO geographies_name_idx;
+ALTER INDEX public.geography_boundary_parent_id_idx RENAME TO geographies_parent_id_idx;
+ALTER INDEX public.geography_boundary_source_identity_idx RENAME TO geographies_source_identity_idx;
+ALTER INDEX public.geography_boundary_source_identity_uidx RENAME TO geographies_source_identity_uidx;
+ALTER INDEX public.geography_boundary_type_parent_idx RENAME TO geographies_type_parent_idx;
+ALTER INDEX public.idx_geography_boundary_status_type RENAME TO idx_geographies_status_type;
+
+ALTER POLICY geography_boundary_public_read ON public.geographies RENAME TO geographies_public_read;
+
+DO $rebind_geography_functions$
+DECLARE r record; v_definition text; v_owner text; a record; v_grantee text;
+BEGIN
+  FOR r IN SELECT * FROM _geographies_function_definitions ORDER BY signature LOOP
+    v_definition := replace(r.definition, 'public.geography_boundary', 'public.geographies');
+    v_definition := replace(v_definition, 'public.geography_unit', 'public.geographies');
+
+    v_definition := regexp_replace(v_definition, '((g|geo|gg|child|parent)\.)geography_type\b', '\1type', 'gi');
+    v_definition := regexp_replace(v_definition, '((g|geo|gg|child|parent)\.)boundary_category\b', '\1category', 'gi');
+    v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_type\b', '(case when \2.source = ''openstreetmap'' then \2.source_type else null end)', 'gi');
+    v_definition := regexp_replace(v_definition, '((g|gg|child|parent)\.)osm_id\b', '(case when \2.source = ''openstreetmap'' and \2.source_id ~ ''^[0-9]+$'' then \2.source_id::bigint else null end)', 'gi');
+
+    v_definition := replace(v_definition, 'select id, geography_type, country_code', 'select id, type as geography_type, country_code');
+    v_definition := replace(v_definition, 'and geography_type=', 'and type=');
+    v_definition := replace(v_definition, 'and boundary_category=', 'and category=');
+
+    EXECUTE v_definition;
+
+    IF r.returns_legacy_view THEN
+      v_owner := pg_get_userbyid(r.owner_oid);
+      EXECUTE format('ALTER FUNCTION %s OWNER TO %I', r.signature, v_owner);
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', r.signature);
+      IF r.acl IS NOT NULL THEN
+        FOR a IN
+          SELECT x.grantee, x.privilege_type, x.is_grantable, roles.rolname
+          FROM aclexplode(r.acl) x LEFT JOIN pg_roles roles ON roles.oid=x.grantee
+          WHERE x.grantee <> r.owner_oid AND x.privilege_type='EXECUTE'
+        LOOP
+          v_grantee := CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE quote_ident(a.rolname) END;
+          EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %s%s',
+            r.signature, v_grantee,
+            CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+        END LOOP;
+      END IF;
+    END IF;
+  END LOOP;
+END;
+$rebind_geography_functions$;
+
+COMMENT ON TABLE public.geographies IS
+  'Canonical geography records using type/category and provider-neutral source/source_type/source_id identity.';
+
+DO $postflight$
+DECLARE v_before record; v_after record; v_relkind "char"; v_stale_functions integer;
+BEGIN
+  SELECT * INTO v_before FROM _geographies_migration_baseline;
+  SELECT
+    count(*)::bigint AS row_count,
+    count(*) FILTER (WHERE geom IS NOT NULL)::bigint AS geometry_count,
+    count(*) FILTER (WHERE source_id IS NOT NULL)::bigint AS source_identity_count,
+    (SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='public.geographies'::regclass)::bigint AS inbound_fk_count
+  INTO v_after FROM public.geographies;
+
+  IF v_after.row_count <> v_before.row_count
+     OR v_after.geometry_count <> v_before.geometry_count
+     OR v_after.source_identity_count <> v_before.source_identity_count
+     OR v_after.inbound_fk_count <> v_before.inbound_fk_count THEN
+    RAISE EXCEPTION 'Geography postflight mismatch: before %, after %', v_before, v_after;
+  END IF;
+
+  SELECT c.relkind INTO v_relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relname='geographies';
+  IF v_relkind IS DISTINCT FROM 'r' THEN RAISE EXCEPTION 'public.geographies is not the physical table after cutover'; END IF;
+
+  IF to_regclass('public.geography_boundary') IS NOT NULL OR to_regclass('public.geography_unit') IS NOT NULL THEN
+    RAISE EXCEPTION 'Legacy geography relations remain after cutover';
+  END IF;
+
+  SELECT count(*) INTO v_stale_functions
+  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+  WHERE n.nspname='public' AND p.prokind='f'
+    AND (
+      p.prosrc LIKE '%public.geography_boundary%' OR p.prosrc LIKE '%public.geography_unit%'
+      OR p.prosrc LIKE '%g.geography_type%' OR p.prosrc LIKE '%geo.geography_type%'
+      OR p.prosrc LIKE '%gg.geography_type%' OR p.prosrc LIKE '%child.geography_type%'
+      OR p.prosrc LIKE '%parent.geography_type%' OR p.prosrc LIKE '%g.boundary_category%'
+      OR p.prosrc LIKE '%child.boundary_category%' OR p.prosrc LIKE '%g.osm_type%'
+      OR p.prosrc LIKE '%g.osm_id%' OR p.prosrc LIKE '%gg.osm_type%' OR p.prosrc LIKE '%gg.osm_id%'
+    );
+  IF v_stale_functions > 0 THEN
+    RAISE EXCEPTION '% geography functions still reference legacy relation/column names', v_stale_functions;
+  END IF;
+END;
+$postflight$;
+
+NOTIFY pgrst, 'reload schema';

@@ -19,7 +19,7 @@ export function useGovernanceEntityDetails(entityId, enabled = true) {
       if (geographyResult.error) throw geographyResult.error;
       let geography = null;
       if (geographyResult.data?.geography_id) {
-        const { data, error } = await supabase.from("geography_boundary")
+        const { data, error } = await supabase.from("geographies")
           .select("id,name,official_name,type,category,parent_id,country_code,source,source_type,source_id,admin_level,source_url,center,metadata,code")
           .eq("id", geographyResult.data.geography_id).maybeSingle();
         if (error) throw error;
