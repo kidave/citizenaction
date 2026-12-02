@@ -103,8 +103,8 @@ export default function PersonDirectory({
 
   return (
     <div className="space-y-4">
-      {externalSearch === undefined && <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="relative min-w-0">
+      {externalSearch === undefined && <div className="flex min-w-0 items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="h-9 pl-9"
@@ -115,9 +115,9 @@ export default function PersonDirectory({
           />
         </div>
         {canManage && (
-          <Button type="button" className="h-9 shrink-0" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add person
+          <Button type="button" className="h-9 shrink-0 px-3" onClick={openCreate} aria-label="Add person" title="Add person">
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Add person</span>
           </Button>
         )}
       </div>}
