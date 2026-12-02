@@ -1,0 +1,178 @@
+import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { MoreVertical, Plus, Search, GraduationCap, BriefcaseBusiness, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
+import Topbar from "@/components/layout/Topbar";
+import ImageUpload from "@/components/ui/ImageUpload";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { supabase } from "@/lib/supabase/client";
+import { useMyProfile } from "@/hooks/user/useMyProfile";
+
+const PAGE_SIZE = 25;
+const SORT_FIELDS = {
+  education: ["name", "source_id", "district", "established_year"],
+  service: ["name", "abbreviation", "service_type", "recruitment_authority", "status"],
+};
+const CONFIG = {
+  education: { title: "Education", table: "education", bucket: "education", icon: GraduationCap, description: "AISHE institutions and higher education providers.", fields: ["name", "source_id", "institution_type", "website", "established_year", "geography_id", "is_active"], defaults: { name: "", source_id: "", institution_type: "", website: "", established_year: "", geography_id: "", is_active: true } },
+  service: { title: "Service", table: "service", bucket: "service", icon: BriefcaseBusiness, description: "Civil and public service cadres and formal service affiliations.", fields: ["name", "abbreviation", "service_type", "parent_service_id", "recruitment_authority", "recruitment_examination", "description", "status"], defaults: { name: "", abbreviation: "", service_type: "All India Service", parent_service_id: "", recruitment_authority: "", recruitment_examination: "", description: "", status: "active" } },
+};
+function Field({ label, children }) { return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>; }
+
+export default function ReferenceDirectory({ kind }) {
+  const cfg = CONFIG[kind], Icon = cfg.icon, qc = useQueryClient(), { data: profile } = useMyProfile();
+  const admin = profile?.role === "admin" || profile?.role === "super_admin";
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const [sort, setSort] = useState({ field: "name", direction: "asc" });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterStateId, setFilterStateId] = useState("all");
+  const [filterDistrictId, setFilterDistrictId] = useState("all");
+  const [filterInstitutionType, setFilterInstitutionType] = useState("all");
+  const [open, setOpen] = useState(false);
+  const [record, setRecord] = useState(null);
+  const [deleteRecord, setDeleteRecord] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [form, setForm] = useState(cfg.defaults);
+  const [saving, setSaving] = useState(false);
+  const [stateId, setStateId] = useState("");
+
+  const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).order("name"); if (error) throw error; return data || []; } });
+  const states = geoOptions.filter((x) => x.type === "state"), districts = geoOptions.filter((x) => x.type === "district");
+
+  const { data = { rows: [], count: 0 }, isLoading, error } = useQuery({
+    queryKey: ["reference-directory", kind, search, page, sort, filterStateId, filterDistrictId, filterInstitutionType],
+    queryFn: async () => {
+      let q = supabase.from(cfg.table).select(kind === "education" ? "*, geographies(name)" : "*", { count: "exact" });
+      q = kind === "education" ? q.eq("is_active", true) : q.neq("status", "discontinued");
+      const term = search.trim().replace(/[%_,]/g, " ");
+      if (term) q = q.or((kind === "education" ? "name,source_id,institution_type" : "name,abbreviation,service_type").split(",").map((field) => field + ".ilike.%" + term + "%").join(","));
+      if (kind === "education" && filterInstitutionType !== "all") q = q.eq("institution_type", filterInstitutionType);
+      if (kind === "education" && filterDistrictId !== "all") q = q.eq("geography_id", filterDistrictId);
+      else if (kind === "education" && filterStateId !== "all") {
+        const stateDistrictIds = districts.filter((item) => item.parent_id === filterStateId).map((item) => item.id);
+        if (!stateDistrictIds.length) return { rows: [], count: 0 };
+        q = q.in("geography_id", stateDistrictIds);
+      }
+      const sortField = SORT_FIELDS[kind].includes(sort.field) ? sort.field : "name";
+      if (kind === "education" && sortField === "district") q = q.order("name", { foreignTable: "geographies", ascending: sort.direction === "asc", nullsFirst: false });
+      else q = q.order(sortField, { ascending: sort.direction === "asc", nullsFirst: false });
+      q = q.order("id", { ascending: true });
+      q = q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+      const { data, count, error } = await q;
+      if (error) throw error;
+      return { rows: data || [], count: count || 0 };
+    },
+    staleTime: 30000,
+  });
+  const geoIds = [...new Set(data.rows.map((x) => x.geography_id).filter(Boolean))];
+  const { data: geos = [] } = useQuery({ queryKey: ["reference-geos", geoIds], enabled: kind === "education" && geoIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name").in("id", geoIds); if (error) throw error; return data || []; } });
+  const geoNames = new Map(geos.map((x) => [x.id, x.name]));
+  const { data: parents = [] } = useQuery({ queryKey: ["service-parent-options"], enabled: kind === "service", queryFn: async () => { const { data, error } = await supabase.from("service").select("id,name").eq("status", "active").order("name"); if (error) throw error; return data || []; } });
+
+  useEffect(() => setPage(0), [search, sort.field, sort.direction, filterStateId, filterDistrictId, filterInstitutionType]);
+
+  function changeSort(field) {
+    if (!SORT_FIELDS[kind].includes(field)) return;
+    setSort((current) => ({ field, direction: current.field === field && current.direction === "asc" ? "desc" : "asc" }));
+  }
+  function SortHeader({ field, children }) {
+    const active = sort.field === field;
+    const SortIcon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+    return <Button type="button" variant="ghost" size="sm" className="-ml-3 h-8 gap-1.5 px-3 font-semibold text-foreground hover:bg-muted" onClick={() => changeSort(field)} aria-label={"Sort by " + children}>
+      {children}<SortIcon className={"h-3.5 w-3.5 " + (active ? "opacity-100" : "opacity-40")} />
+    </Button>;
+  }
+  function edit(row) {
+    setRecord(row || null);
+    const selectedDistrict = districts.find((x) => x.id === row?.geography_id);
+    setStateId(selectedDistrict?.parent_id || "");
+    setForm(row ? { ...cfg.defaults, ...row, established_year: row.established_year ?? "", geography_id: row.geography_id || "", parent_service_id: row.parent_service_id || "" } : { ...cfg.defaults });
+    setOpen(true);
+  }
+  async function save() {
+    if (!form.name.trim()) return toast.error("Name is required.");
+    const payload = Object.fromEntries(cfg.fields.map((field) => {
+      let value = form[field];
+      if (value === "") value = null;
+      if (field === "established_year" && value !== null) value = Number(value);
+      return [field, value];
+    }));
+    try {
+      setSaving(true);
+      const result = record
+        ? await supabase.from(cfg.table).update({ ...payload, updated_at: new Date().toISOString() }).eq("id", record.id).select("*").single()
+        : await supabase.from(cfg.table).insert(payload).select("*").single();
+      if (result.error) throw result.error;
+      setRecord(result.data);
+      setForm({ ...cfg.defaults, ...result.data });
+      toast.success("Record saved.");
+      await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+    } catch (e) {
+      toast.error(e.message || "Unable to save record.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function imageChanged(url) {
+    const { error } = await supabase.from(cfg.table).update({ image_url: url, updated_at: new Date().toISOString() }).eq("id", record.id);
+    if (error) throw error;
+    setRecord((x) => ({ ...x, image_url: url }));
+    setForm((x) => ({ ...x, image_url: url }));
+    await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+  }
+  async function removeRecord() {
+    if (!deleteRecord) return;
+    try {
+      setDeleting(true);
+      const { error } = await supabase.from(cfg.table).delete().eq("id", deleteRecord.id);
+      if (error) throw error;
+      toast.success("Record deleted.");
+      setDeleteRecord(null);
+      await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+      await qc.invalidateQueries({ queryKey: ["service-parent-options"] });
+    } catch (e) {
+      toast.error(e.message || "Unable to delete record. It may still be referenced elsewhere.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return <div className="flex min-h-dvh w-full flex-col">
+    <Topbar items={[{ label: "Home", href: "/" }, { label: cfg.title, href: "/" + kind }]} title={cfg.title} backHref="/" containerClassName="max-w-none" />
+    <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 lg:px-8"><div className="mx-auto w-full max-w-6xl">
+      <div className="mb-4 min-w-0 space-y-2"><div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center">
+        <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-10 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={kind === "education" ? "Search institution, code or type" : "Search service, abbreviation or type"} /></div>
+        {kind === "education" && <Button type="button" variant="outline" className="h-10 shrink-0 gap-2 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal className="h-4 w-4" />Filters{(filterStateId !== "all" || filterDistrictId !== "all" || filterInstitutionType !== "all") && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{Number(filterStateId !== "all") + Number(filterDistrictId !== "all") + Number(filterInstitutionType !== "all")}</span>}</Button>}{admin && <Button className="h-10 shrink-0" onClick={() => edit(null)}><Plus className="mr-2 h-4 w-4" />Add {kind === "education" ? "institution" : "service"}</Button>}</div></div>
+      <div className="overflow-hidden rounded-lg border bg-card">{isLoading ? <div className="p-10 text-center">Loading…</div> : error ? <div className="p-10 text-center text-destructive">Unable to load: {error.message}</div> : !data.rows.length ? <div className="p-10 text-center"><Icon className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />No records found</div> : <div className="overflow-x-auto"><Table className="table-fixed"><colgroup>{kind === "education" ? <><col className="w-[45%]" /><col className="w-[10%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[10%]" /></> : <><col className="w-[28%]" /><col className="w-[14%]" /><col className="w-[18%]" /><col className="w-[24%]" /><col className="w-[10%]" /></>}{admin && <col className={kind === "education" ? "w-[5%]" : "w-12"} />}</colgroup>
+        <TableHeader className="[&_tr]:border-b"><TableRow className="bg-muted/70 hover:bg-muted/70">
+          <TableHead className={kind === "education" ? "w-[45%]" : "w-[38%]"}><SortHeader field="name">Name</SortHeader></TableHead>
+          {kind === "education" ? <><TableHead className="w-[10%]"><SortHeader field="source_id">Code</SortHeader></TableHead><TableHead className="w-[15%]">Type</TableHead><TableHead className="w-[15%]"><SortHeader field="district">District</SortHeader></TableHead><TableHead className="w-[10%]"><SortHeader field="established_year">Year</SortHeader></TableHead></> : <><TableHead><SortHeader field="abbreviation">Abbreviation</SortHeader></TableHead><TableHead><SortHeader field="service_type">Service type</SortHeader></TableHead><TableHead><SortHeader field="recruitment_authority">Recruitment authority</SortHeader></TableHead><TableHead><SortHeader field="status">Status</SortHeader></TableHead></>}
+          {admin && <TableHead className={kind === "education" ? "w-[5%]" : "w-12"} />}
+        </TableRow></TableHeader>
+        <TableBody>{data.rows.map((row) => <TableRow key={row.id}>
+          <TableCell className={kind === "education" ? "w-[45%] overflow-hidden" : "w-[38%] overflow-hidden"}><div className="flex min-w-0 items-center gap-3"><Avatar className="h-10 w-10 shrink-0 rounded-md"><AvatarImage src={row.image_url || undefined} /><AvatarFallback className="rounded-md"><Icon className="h-4 w-4" /></AvatarFallback></Avatar><div className="min-w-0"><div className="truncate font-medium" title={row.name}>{row.name}</div>{row.website && <a href={row.website.startsWith("http") ? row.website : "https://" + row.website} target="_blank" rel="noreferrer" className="block truncate text-xs text-muted-foreground hover:underline">{row.website}</a>}</div></div></TableCell>
+          {kind === "education" ? <><TableCell>{row.source_id || "—"}</TableCell><TableCell>{row.institution_type || "—"}</TableCell><TableCell>{row.geographies?.name || geoNames.get(row.geography_id) || "—"}</TableCell><TableCell>{row.established_year || "—"}</TableCell></> : <><TableCell>{row.abbreviation || "—"}</TableCell><TableCell>{row.service_type || "—"}</TableCell><TableCell>{row.recruitment_authority || "—"}</TableCell><TableCell><Badge variant={row.status === "active" ? "secondary" : "outline"}>{row.status}</Badge></TableCell></>}
+          {admin && <TableCell><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={"Actions for " + row.name}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => edit(row)}><Pencil className="h-4 w-4" />Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteRecord(row)}><Trash2 className="h-4 w-4" />Delete</DropdownMenuItem></DropdownMenuContent></DropdownMenu></TableCell>}
+        </TableRow>)}</TableBody>
+      </Table></div>}</div>
+      <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground"><span>{data.count ? (page * PAGE_SIZE + 1) + "–" + Math.min((page + 1) * PAGE_SIZE, data.count) + " of " + data.count : "0 results"}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={!page || isLoading} onClick={() => setPage((x) => x - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={(page + 1) * PAGE_SIZE >= data.count || isLoading} onClick={() => setPage((x) => x + 1)}>Next</Button></div></div>
+    </div></main>
+    <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="flex h-full w-[min(24rem,92vw)] flex-col gap-0 p-0 sm:max-w-sm"><SheetHeader className="border-b px-5 py-4 text-left"><SheetTitle>Education filters</SheetTitle><SheetDescription>Filter institutions by type, state and district.</SheetDescription></SheetHeader><div className="flex-1 space-y-5 overflow-y-auto p-5"><Field label="Institution type"><Select value={filterInstitutionType} onValueChange={setFilterInstitutionType}><SelectTrigger><SelectValue placeholder="All institution types" /></SelectTrigger><SelectContent><SelectItem value="all">All institution types</SelectItem><SelectItem value="University">University</SelectItem><SelectItem value="College">College</SelectItem><SelectItem value="School">School</SelectItem></SelectContent></Select></Field><Field label="State / UT"><Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); }}><SelectTrigger><SelectValue placeholder="All states and UTs" /></SelectTrigger><SelectContent><SelectItem value="all">All states and UTs</SelectItem>{states.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></Field><Field label="District"><Select value={filterDistrictId} onValueChange={setFilterDistrictId}><SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger><SelectContent><SelectItem value="all">All districts</SelectItem>{districts.filter((item) => filterStateId === "all" || item.parent_id === filterStateId).map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></Field></div><SheetFooter className="border-t p-4 sm:flex-row"><Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { setFilterInstitutionType("all"); setFilterStateId("all"); setFilterDistrictId("all"); }}>Clear filters</Button><Button type="button" className="w-full sm:w-auto" onClick={() => setFiltersOpen(false)}>Done</Button></SheetFooter></SheetContent></Sheet>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{record ? "Edit" : "Add"} {kind === "education" ? "institution" : "service"}</DialogTitle></DialogHeader><div className="space-y-4 py-2">{record?.id && <ImageUpload bucket={cfg.bucket} path={record.id + "/logo"} value={form.image_url || null} onChange={imageChanged} label="Logo" helperText="PNG, JPG or WebP · up to 5 MB" disabled={saving} />}<Field label="Name"><Input value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></Field>
+      {kind === "education" ? <><div className="grid gap-3 sm:grid-cols-2"><Field label="Code"><Input value={form.source_id || ""} onChange={(e) => setForm((x) => ({ ...x, source_id: e.target.value }))} /></Field><Field label="Institution type"><Input value={form.institution_type || ""} onChange={(e) => setForm((x) => ({ ...x, institution_type: e.target.value }))} /></Field></div><Field label="Website"><Input value={form.website || ""} onChange={(e) => setForm((x) => ({ ...x, website: e.target.value }))} /></Field><Field label="Established year"><Input type="number" value={form.established_year || ""} onChange={(e) => setForm((x) => ({ ...x, established_year: e.target.value }))} /></Field><Field label="State / UT"><Select value={stateId || "all"} onValueChange={(v) => { setStateId(v === "all" ? "" : v); setForm((x) => ({ ...x, geography_id: "" })); }}><SelectTrigger><SelectValue placeholder="Select state / UT" /></SelectTrigger><SelectContent><SelectItem value="all">Not specified</SelectItem>{states.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></Field><Field label="District"><Select value={form.geography_id || "none"} onValueChange={(v) => setForm((x) => ({ ...x, geography_id: v === "none" ? "" : v }))}><SelectTrigger><SelectValue placeholder="Select district" /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem>{districts.filter((x) => !stateId || x.parent_id === stateId).map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></Field><Field label="Status"><Select value={form.is_active ? "active" : "inactive"} onValueChange={(v) => setForm((x) => ({ ...x, is_active: v === "active" }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Active</SelectItem><SelectItem value="inactive">Inactive</SelectItem></SelectContent></Select></Field></> : <><div className="grid gap-3 sm:grid-cols-2"><Field label="Abbreviation"><Input value={form.abbreviation || ""} onChange={(e) => setForm((x) => ({ ...x, abbreviation: e.target.value }))} /></Field><Field label="Service type"><Input value={form.service_type || ""} onChange={(e) => setForm((x) => ({ ...x, service_type: e.target.value }))} /></Field></div><Field label="Parent service"><Select value={form.parent_service_id || "none"} onValueChange={(v) => setForm((x) => ({ ...x, parent_service_id: v === "none" ? "" : v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No parent service</SelectItem>{parents.filter((p) => p.id !== record?.id).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></Field><Field label="Recruitment authority"><Input value={form.recruitment_authority || ""} onChange={(e) => setForm((x) => ({ ...x, recruitment_authority: e.target.value }))} /></Field><Field label="Recruitment examination"><Input value={form.recruitment_examination || ""} onChange={(e) => setForm((x) => ({ ...x, recruitment_examination: e.target.value }))} /></Field><Field label="Description"><Textarea rows={3} value={form.description || ""} onChange={(e) => setForm((x) => ({ ...x, description: e.target.value }))} /></Field><Field label="Status"><Select value={form.status || "active"} onValueChange={(v) => setForm((x) => ({ ...x, status: v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Active</SelectItem><SelectItem value="inactive">Inactive</SelectItem><SelectItem value="discontinued">Discontinued</SelectItem></SelectContent></Select></Field></>}
+    </div><DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Close</Button><Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button></DialogFooter></DialogContent></Dialog>
+    <AlertDialog open={!!deleteRecord} onOpenChange={(value) => { if (!value && !deleting) setDeleteRecord(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {kind === "education" ? "institution" : "service"}?</AlertDialogTitle><AlertDialogDescription>This will permanently delete “{deleteRecord?.name}”. If this record is referenced by another record, the database may prevent deletion.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel><AlertDialogAction onClick={removeRecord} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleting ? "Deleting…" : "Delete"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+  </div>;
+}

@@ -17,6 +17,8 @@ import {
   Users,
   Map,
   CircleHelp,
+  GraduationCap,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { LoginModal } from "@/components/auth/LoginModal";
@@ -150,6 +152,8 @@ export function Navigation({ onCreatePost }) {
             <span>Geography</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        <SidebarMenuItem><SidebarMenuButton tooltip="Education" isActive={router.pathname.startsWith("/education")} onClick={() => router.push("/education")}><GraduationCap /><span>Education</span></SidebarMenuButton></SidebarMenuItem>
+        <SidebarMenuItem><SidebarMenuButton tooltip="Service" isActive={router.pathname.startsWith("/service")} onClick={() => router.push("/service")}><BriefcaseBusiness /><span>Service</span></SidebarMenuButton></SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton tooltip="Land-Based Classification Standards" onClick={() => router.push("/standards/lbcs")}>
             <MapPinned />
