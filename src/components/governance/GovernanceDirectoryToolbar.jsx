@@ -22,9 +22,11 @@ export default function GovernanceDirectoryToolbar({tab,tabs,search,onSearchChan
  const DomainIcon={politics:Vote,legislature:Landmark,executive:Building2,judiciary:Scale}[domain]||Network;
  const clear=()=>{onOrganizationTypeChange("all");onCategoryIdChange("all");onOrganizationIdChange("all");onCurrentOnlyChange(false);};
  return <div className="mb-4 min-w-0 space-y-2">
-  <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center">
-   <div className="min-w-0 shrink-0">{tabs}</div>
-   <div className="flex min-w-0 flex-1 items-center gap-2">
+  <div className="flex min-w-0 flex-col gap-2">
+   <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
+    <div className="w-max min-w-full">{tabs}</div>
+   </div>
+   <div className="flex min-w-0 w-full items-center gap-2">
     <div className="relative min-w-0 flex-1">
      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/>
      <Input value={search} onChange={e=>onSearchChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-10 pl-9"/>
@@ -49,7 +51,7 @@ export default function GovernanceDirectoryToolbar({tab,tabs,search,onSearchChan
      {tab!=="organizations"&&<div className="space-y-2"><Label>Organization</Label><Select value={organizationId} onValueChange={onOrganizationIdChange}><SelectTrigger><SelectValue placeholder="All organizations"/></SelectTrigger><SelectContent><SelectItem value="all">All organizations</SelectItem>{organizations.map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>}
      {tab==="people"&&<label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"><Checkbox checked={currentOnly} onCheckedChange={onCurrentOnlyChange} className="mt-0.5"/><span className="space-y-1"><span className="block text-sm font-medium">Currently associated</span><span className="block text-xs text-muted-foreground">Only show people with an active appointment.</span></span></label>}
     </div>
-    <SheetFooter className="border-t p-4 sm:flex-row"><Button type="button" variant="outline" className="w-full sm:w-auto" onClick={clear}>Clear filters</Button><Button type="button" className="w-full sm:w-auto" onClick={()=>setFiltersOpen(false)}>Done</Button></SheetFooter>
+    <SheetFooter className="flex-row justify-between border-t p-4"><Button type="button" variant="outline" className="w-auto" onClick={clear}>Clear filters</Button><Button type="button" className="w-auto" onClick={()=>setFiltersOpen(false)}>Done</Button></SheetFooter>
    </SheetContent>
   </Sheet>
  </div>;
