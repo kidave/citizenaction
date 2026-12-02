@@ -46,8 +46,8 @@ export default function PeopleDirectoryPage() {
       <GovernancePageHeader items={[{ label: "Governance" }, { label: "People" }]} />
       <main className="min-w-0 flex-1 overflow-x-hidden px-4 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-6xl space-y-4">
-          <Tabs value={domain} onValueChange={handleDomainChange}>
-            <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          <Tabs value={domain} onValueChange={handleDomainChange} className="min-w-0 max-w-full overflow-x-auto">
+            <TabsList className="h-auto w-max min-w-max flex-nowrap justify-start">
               <TabsTrigger value="all">All</TabsTrigger>
               {GOVERNANCE_DOMAINS.map((item) => (
                 <TabsTrigger key={item.value} value={item.value}>{item.label}</TabsTrigger>
