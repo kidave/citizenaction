@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreVertical, Plus, Search, GraduationCap, BriefcaseBusiness, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal, X } from "lucide-react";
+import { MoreVertical, Plus, Search, GraduationCap, BriefcaseBusiness, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
 import Topbar from "@/components/layout/Topbar";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -48,6 +47,9 @@ export default function ReferenceDirectory({ kind }) {
   const [saving, setSaving] = useState(false);
   const [stateId, setStateId] = useState("");
 
+  const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).order("name"); if (error) throw error; return data || []; } });
+  const states = geoOptions.filter((x) => x.type === "state"), districts = geoOptions.filter((x) => x.type === "district");
+
   const { data = { rows: [], count: 0 }, isLoading, error } = useQuery({
     queryKey: ["reference-directory", kind, search, page, sort, filterStateId, filterDistrictId],
     queryFn: async () => {
@@ -73,8 +75,6 @@ export default function ReferenceDirectory({ kind }) {
     staleTime: 30000,
   });
   const geoIds = [...new Set(data.rows.map((x) => x.geography_id).filter(Boolean))];
-  const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).order("name"); if (error) throw error; return data || []; } });
-  const states = geoOptions.filter((x) => x.type === "state"), districts = geoOptions.filter((x) => x.type === "district");
   const { data: geos = [] } = useQuery({ queryKey: ["reference-geos", geoIds], enabled: kind === "education" && geoIds.length > 0, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name").in("id", geoIds); if (error) throw error; return data || []; } });
   const geoNames = new Map(geos.map((x) => [x.id, x.name]));
   const { data: parents = [] } = useQuery({ queryKey: ["service-parent-options"], enabled: kind === "service", queryFn: async () => { const { data, error } = await supabase.from("service").select("id,name").eq("status", "active").order("name"); if (error) throw error; return data || []; } });
