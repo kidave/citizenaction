@@ -72,6 +72,7 @@ export default function DocumentPage() {
                 <TooltipContent>Preview document</TooltipContent>
               </Tooltip>
             </TooltipProvider>
+            <Button type="button" variant="ghost" size="sm" onClick={handleClose}>Exit document mode</Button>
             <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
           </>
         }
