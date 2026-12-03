@@ -3,6 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { usePostEditor } from "@/hooks/editor/usePostEditor";
+import { useRouter } from "next/router";
 import { useResolvedPostContext } from "@/hooks/editor/useResolvedPostContext";
 import DocumentEditorLayout from "./DocumentEditorLayout";
 import EditorHeader from "./EditorHeader";
@@ -13,7 +14,7 @@ import EditorDateTime from "./EditorDateTime";
 import EditorAddress from "./EditorAddress";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { MoreVertical, Eye } from "lucide-react";
+import { MoreVertical, Eye, ArrowLeft } from "lucide-react";
 
 const RichTextEditor = dynamic(() => import("./content/RichTextEditor"), { ssr: false });
 
@@ -30,6 +31,7 @@ function HeaderIcon({ label, onClick, children }) {
 
 export default function DocumentEditor({ profile, spaces = [], post = null, previewOpen, onPreviewOpenChange, onClose, onCreated }) {
   const editor = usePostEditor(post, null, { draftScope: "document" });
+  const router = useRouter();
   const resolvedContext = useResolvedPostContext(editor);
   const [reviewOpen, setReviewOpen] = useState(false);
 
@@ -61,7 +63,7 @@ export default function DocumentEditor({ profile, spaces = [], post = null, prev
                     <HeaderIcon label="Preview document" onClick={() => onPreviewOpenChange?.(true)}><Eye className="h-4 w-4" /></HeaderIcon>
                   </TooltipProvider>
                   <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
-                  <HeaderIcon label="More options" onClick={onClose}><MoreVertical className="h-4 w-4" /></HeaderIcon>
+                  <HeaderIcon label="Exit document" onClick={() => router.push("/")}><ArrowLeft className="h-4 w-4" /></HeaderIcon>
                 </>
               }
             />

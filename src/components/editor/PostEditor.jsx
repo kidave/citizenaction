@@ -14,7 +14,7 @@ import EditorContextSuggestions from "./EditorContextSuggestions";
 import EditorReviewSheet from "./EditorReviewSheet";
 import { useResolvedPostContext } from "@/hooks/editor/useResolvedPostContext";
 import { Button } from "@/components/ui/button";
-import { X, Eye } from "lucide-react";
+import { X, Eye, FileText } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import DocumentPreview from "./DocumentPreview";
 
@@ -58,11 +58,20 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
               <div className="flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur">
                 <HeaderAction label="Close editor" onClick={onClose}><X className="h-5 w-5" /></HeaderAction>
                 <div className="min-w-0 flex-1" />
-                <Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>Preview</Button>
+                <HeaderAction label="Preview content" onClick={() => setPreviewOpen(true)}><Eye className="h-4 w-4" /></HeaderAction>
                 <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
               </div>
             </TooltipProvider>
-            <EditorHeader profile={profile} editor={editor} spaces={spaces} showSelectors />
+            <div className="relative">
+              <EditorHeader profile={profile} editor={editor} spaces={spaces} showSelectors />
+              {showDocumentPrompt ? (
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 sm:right-6">
+                  <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2" onClick={() => { setDocumentChoiceDismissed(true); window.location.assign("/document"); }}>
+                    <FileText className="h-4 w-4" /><span>Document</span>
+                  </Button>
+                </div>
+              ) : null}
+            </div>
             <EditorContextSuggestions editor={editor} resolvedContext={{ ...resolvedContext, district: null }} />
           </>
         }
@@ -72,11 +81,6 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
             <div className="shrink-0">
               <EditorAttachments attachments={editor.attachments} setAttachments={editor.setAttachments} links={editor.links} />
             </div>
-            {showDocumentPrompt ? (
-              <div className="shrink-0 border-t bg-muted/20 px-4 py-2 text-center">
-                <Button type="button" variant="ghost" size="sm" onClick={() => { setDocumentChoiceDismissed(true); window.location.assign("/document"); }}>Switch to document mode</Button>
-              </div>
-            ) : null}
           </div>
         }
         footer={
@@ -88,8 +92,8 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
             showDocumentAction={false}
             showAttachments
             showLinks
-            showDateTime={false}
-            showAddress={false}
+            showDateTime
+            showAddress
           />
         }
       />
