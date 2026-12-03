@@ -8,7 +8,6 @@ import { usePostEditor } from "@/hooks/editor/usePostEditor";
 import EditorModalSkeleton from "@/components/skeletons/EditorModalSkeleton";
 import PostEditorLayout from "./PostEditorLayout";
 import EditorHeader from "./EditorHeader";
-import EditorFooter from "./EditorFooter";
 import EditorAttachments from "./EditorAttachments";
 import EditorContextSuggestions from "./EditorContextSuggestions";
 import EditorReviewSheet from "./EditorReviewSheet";
@@ -97,19 +96,7 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
             </div>
           </div>
         }
-        footer={
-          <EditorFooter
-            editor={editor}
-            item={item}
-            onClose={onClose}
-            toolbar
-            showDocumentAction={false}
-            showAttachments
-            showLinks
-            showDateTime
-            showAddress
-          />
-        }
+        footer={null}
       />
       <EditorReviewSheet open={reviewOpen} onOpenChange={setReviewOpen} editor={{ ...editor, context: resolvedContext }} onPreview={() => setPreviewOpen(true)} onSubmit={() => editor.submit(handleSuccess)} />
       <DocumentPreview open={previewOpen} onOpenChange={setPreviewOpen} title={editor.title} contentJson={editor.contentJson} profile={profile} spaces={editor.spaces} governance={editor.governance} />
