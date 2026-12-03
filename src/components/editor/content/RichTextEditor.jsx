@@ -217,7 +217,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
 
       <div className="shrink-0 border-t bg-background/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur">
         <TooltipProvider delayDuration={250}>
-          <div className="mx-auto flex w-full max-w-4xl items-center gap-1 overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-full min-w-0 items-center justify-between gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <ToolButton label="Insert block" onClick={() => { document.activeElement?.blur?.(); setInsertOpen(true); }}><Plus className="h-5 w-5" /></ToolButton>
             <ImagePicker onUpload={async (files) => {
               const instance = editorRef.current;
