@@ -3,7 +3,6 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { usePostEditor } from "@/hooks/editor/usePostEditor";
-import { useRouter } from "next/router";
 import { useResolvedPostContext } from "@/hooks/editor/useResolvedPostContext";
 import DocumentEditorLayout from "./DocumentEditorLayout";
 import EditorHeader from "./EditorHeader";
