@@ -22,6 +22,7 @@ export default function DocumentPage() {
   const [post, setPost] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [postLoading, setPostLoading] = useState(true);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
     if (!routerReady) return;
@@ -53,9 +54,29 @@ export default function DocumentPage() {
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
-      <Topbar items={[{ label: "Document" }]} title="Document" showHome={false} backHref="/" actions={<Button type="button" variant="ghost" size="sm" className="gap-2" onClick={() => setPreviewOpen(true)}><Eye className="h-4 w-4" /><span>Preview</span></Button>} />
+      <Topbar
+        items={[]}
+        title=""
+        showHome={false}
+        backHref="/"
+        actions={
+          <>
+            <TooltipProvider delayDuration={250}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => setPreviewOpen(true)} aria-label="Preview document">
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Preview document</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
+          </>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-hidden px-4 sm:px-8">
-        <DocumentEditor profile={profile} spaces={spaces} post={post} previewOpen={previewOpen} onPreviewOpenChange={setPreviewOpen} onClose={handleClose} onCreated={handleCreated} />
+        <DocumentEditor profile={profile} spaces={spaces} post={post} previewOpen={previewOpen} onPreviewOpenChange={setPreviewOpen} reviewOpen={reviewOpen} onReviewOpenChange={setReviewOpen} onClose={handleClose} onCreated={handleCreated} />
       </div>
     </div>
   );

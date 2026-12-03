@@ -29,11 +29,13 @@ function HeaderIcon({ label, onClick, children }) {
   );
 }
 
-export default function DocumentEditor({ profile, spaces = [], post = null, previewOpen, onPreviewOpenChange, onClose, onCreated }) {
+export default function DocumentEditor({ profile, spaces = [], post = null, previewOpen, onPreviewOpenChange, reviewOpen: reviewOpenProp, onReviewOpenChange, onClose, onCreated }) {
   const editor = usePostEditor(post, null, { draftScope: "document" });
   const router = useRouter();
   const resolvedContext = useResolvedPostContext(editor);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewOpenLocal, setReviewOpenLocal] = useState(false);
+  const reviewOpen = typeof reviewOpenProp === "boolean" ? reviewOpenProp : reviewOpenLocal;
+  const setReviewOpen = (value) => { onReviewOpenChange?.(value); setReviewOpenLocal(value); };
 
   function handleSubmit() {
     editor.submit((savedPost) => {
@@ -62,7 +64,6 @@ export default function DocumentEditor({ profile, spaces = [], post = null, prev
                   <TooltipProvider delayDuration={250}>
                     <HeaderIcon label="Preview document" onClick={() => onPreviewOpenChange?.(true)}><Eye className="h-4 w-4" /></HeaderIcon>
                   </TooltipProvider>
-                  <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
                   <HeaderIcon label="Exit document" onClick={() => router.push("/")}><ArrowLeft className="h-4 w-4" /></HeaderIcon>
                 </>
               }
