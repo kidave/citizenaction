@@ -51,8 +51,7 @@ export default function EditorFooter({
     <TooltipProvider delayDuration={250}>
       <div className={`mx-auto w-full ${maxWidthClass} shrink-0 bg-background/95 px-3 py-2.5 backdrop-blur sm:px-6`}>
         {toolbar ? (
-          <div className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 px-3 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.04)] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:shadow-none">
-            <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 px-3 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.04)] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:shadow-none"><div className="mx-auto flex w-full max-w-6xl min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden>
             {showDocumentAction && onDocumentMode ? (
               <ActionTip label="Switch to document mode">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" onClick={onDocumentMode} aria-label="Switch to document mode">
@@ -76,8 +75,7 @@ export default function EditorFooter({
                 ) : null}
               </div>
             ) : null}
-            </div>
-          </div>
+            </div></div>
         ) : (
           <div className="flex min-w-0 items-center justify-end gap-2">
             {showDraftStatus && editor.draftStatus === "saved" ? (
