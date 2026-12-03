@@ -1,6 +1,6 @@
 import Head from "next/head";
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import "@/styles/main.css";
 import { Analytics } from "@vercel/analytics/next";
@@ -19,6 +19,7 @@ const GoogleOneTap = dynamic(() => import("@/components/auth/GoogleOneTap"), {
 
 function MyApp({ Component, pageProps }) {
   const getLayout = Component.getLayout || ((page) => page);
+  const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -26,27 +27,21 @@ function MyApp({ Component, pageProps }) {
     }
   }, []);
 
-  // Keep browser zoom available on the website, but prevent accidental
-  // page-level pinch zoom when launched as an installed PWA. Interactive
-  // components (for example, maps) should continue to handle their own gestures.
+  // Keep browser zoom available in browser tabs. Render the viewport value
+  // from React state so Next Head preserves it across client-side navigation.
   useEffect(() => {
-    const viewport = document.querySelector('meta[name="viewport"]');
-    if (!viewport) return;
-
-    const originalContent = viewport.getAttribute("content") || "";
     const standaloneMedia = window.matchMedia("(display-mode: standalone)");
-    const isStandalone =
-      standaloneMedia.matches || window.navigator.standalone === true;
+    const updateStandalone = () => {
+      setIsStandalone(
+        standaloneMedia.matches || window.navigator.standalone === true,
+      );
+    };
 
-    if (!isStandalone) return;
-
-    viewport.setAttribute(
-      "content",
-      `${originalContent}, maximum-scale=1, user-scalable=no`,
-    );
+    updateStandalone();
+    standaloneMedia.addEventListener?.("change", updateStandalone);
 
     return () => {
-      viewport.setAttribute("content", originalContent);
+      standaloneMedia.removeEventListener?.("change", updateStandalone);
     };
   }, []);
 
@@ -69,7 +64,11 @@ function MyApp({ Component, pageProps }) {
         />
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover"
+          content={
+            isStandalone
+              ? "width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+              : "width=device-width, initial-scale=1, viewport-fit=cover"
+          }
         />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#ffffff" />
