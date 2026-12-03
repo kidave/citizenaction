@@ -54,7 +54,8 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
       const isMobile = window.matchMedia("(max-width: 767px)").matches;
       const active = document.activeElement;
       const editing = Boolean(active?.isContentEditable || active?.tagName === "INPUT" || active?.tagName === "TEXTAREA");
-      const keyboardHeight = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const layoutHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      const keyboardHeight = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
       const open = isMobile && editing && keyboardHeight > 100;
       setKeyboardDock({ open, bottom: open ? keyboardHeight : 0 });
     };
