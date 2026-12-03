@@ -53,6 +53,7 @@ export default function DocumentEditor({ profile, spaces = [], post = null, prev
               titlePlaceholder="Document title..."
               titleAriaLabel="Document title"
               documentStyle
+              compactHeader
               metadataActions={<><EditorDateTime editor={editor} /><EditorAddress editor={editor} /></>}
               actions={
                 <>

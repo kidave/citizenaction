@@ -17,6 +17,7 @@ export default function EditorHeader({
   documentStyle = false,
   actions = null,
   metadataActions = null,
+  compactHeader = false,
 }) {
   return (
     <div
@@ -24,13 +25,13 @@ export default function EditorHeader({
         documentStyle ? "max-w-4xl px-0 sm:px-0" : "max-w-6xl px-4 sm:px-6"
       }`}
     >
-      <Image
+      {!compactHeader ? <Image
         src={profile?.avatar_url || "/user1.png"}
         width={40}
         height={40}
         className="h-10 w-10 shrink-0 rounded-full"
         alt=""
-      />
+      /> : null}
 
       {showTitle && (
         <Input
