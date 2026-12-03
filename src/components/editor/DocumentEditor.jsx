@@ -14,7 +14,9 @@ import EditorDateTime from "./EditorDateTime";
 import EditorAddress from "./EditorAddress";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { MoreVertical, Eye, ArrowLeft } from "lucide-react";
+import { Eye } from "lucide-react";
+import VisibilitySelector from "@/components/space/VisibilitySelector";
+import GovernanceSelector from "@/components/governance/GovernanceSelector";
 
 const RichTextEditor = dynamic(() => import("./content/RichTextEditor"), { ssr: false });
 
