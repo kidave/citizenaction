@@ -33,6 +33,7 @@ export default function EditorReviewSheet({ open, onOpenChange, editor, onSubmit
   const location = editor?.address || (editor?.lat != null && editor?.lng != null
     ? `${Number(editor.lat).toFixed(5)}, ${Number(editor.lng).toFixed(5)}`
     : null);
+  const selectedGovernance = governance.map((item) => item?.name || item?.short_name || getGovernanceLabel(item)).filter(Boolean);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -53,7 +54,7 @@ export default function EditorReviewSheet({ open, onOpenChange, editor, onSubmit
           <Separator />
           <section className="space-y-1"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Space</h3><Value>{spaces.length ? spaces.map((space) => space?.name).filter(Boolean).join(", ") : "Public"}</Value></section>
           <Separator />
-          <section className="space-y-1"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governance</h3><Value>{governance.length ? governance.map(getGovernanceLabel).filter(Boolean).join(", ") : null}</Value></section>
+          <section className="space-y-1"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Governance</h3><Value>{selectedGovernance.length ? selectedGovernance.join(", ") : null}</Value></section>
         </div>
         <SheetFooter className="mt-4 shrink-0 flex-row justify-between border-t px-5 pt-4">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}><ArrowLeft className="mr-2 h-4 w-4" />Back to editor</Button>
