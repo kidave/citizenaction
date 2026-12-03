@@ -42,6 +42,11 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
   const hasStartedContent = Boolean(editor.title.trim() || editor.content.trim() || editor.attachments.length || editor.links.length);
   const showDocumentPrompt = !item && !hasStartedContent && !documentChoiceDismissed;
 
+  const handleDocumentMode = () => {
+    setDocumentChoiceDismissed(true);
+    window.location.assign("/document");
+  };
+
   const handleSuccess = (post) => {
     if (onCreated) { onCreated(post); return; }
     onClose?.();
@@ -66,7 +71,7 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
               <EditorHeader profile={profile} editor={editor} spaces={spaces} showSelectors />
               {showDocumentPrompt ? (
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 sm:right-6">
-                  <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2" onClick={() => { setDocumentChoiceDismissed(true); window.location.assign("/document"); }}>
+                  <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2" onClick={handleDocumentMode}>
                     <FileText className="h-4 w-4" /><span>Document</span>
                   </Button>
                 </div>
