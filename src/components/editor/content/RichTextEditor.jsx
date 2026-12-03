@@ -219,7 +219,46 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
         <TooltipProvider delayDuration={250}>
           <div className="mx-auto flex w-full max-w-4xl items-center gap-1 overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <ToolButton label="Insert block" onClick={() => { document.activeElement?.blur?.(); setInsertOpen(true); }}><Plus className="h-5 w-5" /></ToolButton>
-            <ImagePicker onUpload={(files) => callbacksRef.current.addAttachments?.(files)} />
+            <ImagePicker onUpload={async (files) => {
+              const instance = editorRef.current;
+              if (!instance) return;
+              for (const attachment of files || []) {
+                if (!attachment?.file || !attachment.file.type?.startsWith("image/")) {
+                  callbacksRef.current.addAttachments?.([attachment]);
+                  continue;
+                }
+                try {
+                  const dataUrl = await fileToDataUrl(attachment.file);
+                  const activeIndex = instance.blocks.getCurrentBlockIndex();
+                  const insertIndex = activeIndex >= 0 ? activeIndex + 1 : instance.blocks.getBlocksCount();
+                  await instance.blocks.insert("image", {
+                    file: { url: dataUrl },
+                    caption: "",
+                    withBorder: false,
+                    withBackground: false,
+                    stretched: false,
+                  }, {}, insertIndex, true);
+                  callbacksRef.current.addAttachments?.([{
+                    ...attachment,
+                    attachmentId: attachment.id,
+                    attachment_id: attachment.id,
+                    file_name: attachment.name,
+                    mime_type: attachment.type,
+                    file_size: attachment.size,
+                    public_url: attachment.url,
+                    preview_url: attachment.url,
+                    width: null,
+                    height: null,
+                    duration: null,
+                    source: "editorjs",
+                    editorjs: true,
+                  }]);
+                  restoreCursor();
+                } catch (error) {
+                  toast.error(error?.message || "Could not insert image.");
+                }
+              }
+            }} />
             <ToolButton label="Insert table" onClick={() => insertBlock("table", { withHeadings: true, content: [["", "", ""], ["", "", ""]] })}><Table2 className="h-5 w-5" /></ToolButton>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Insert list"><List className="h-5 w-5" /></Button></DropdownMenuTrigger>
