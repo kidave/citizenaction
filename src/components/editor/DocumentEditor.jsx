@@ -32,7 +32,6 @@ function HeaderIcon({ label, onClick, children }) {
 
 export default function DocumentEditor({ profile, spaces = [], post = null, previewOpen, onPreviewOpenChange, reviewOpen: reviewOpenProp, onReviewOpenChange, onClose, onCreated }) {
   const editor = usePostEditor(post, null, { draftScope: "document" });
-  const router = useRouter();
   const resolvedContext = useResolvedPostContext(editor);
   const [reviewOpenLocal, setReviewOpenLocal] = useState(false);
   const reviewOpen = typeof reviewOpenProp === "boolean" ? reviewOpenProp : reviewOpenLocal;
@@ -65,7 +64,6 @@ export default function DocumentEditor({ profile, spaces = [], post = null, prev
                   <TooltipProvider delayDuration={250}>
                     <HeaderIcon label="Preview document" onClick={() => onPreviewOpenChange?.(true)}><Eye className="h-4 w-4" /></HeaderIcon>
                   </TooltipProvider>
-                  <HeaderIcon label="Exit document" onClick={() => router.push("/")}><ArrowLeft className="h-4 w-4" /></HeaderIcon>
                 </>
               }
             />
