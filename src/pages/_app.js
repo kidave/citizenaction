@@ -26,6 +26,30 @@ function MyApp({ Component, pageProps }) {
     }
   }, []);
 
+  // Keep browser zoom available on the website, but prevent accidental
+  // page-level pinch zoom when launched as an installed PWA. Interactive
+  // components (for example, maps) should continue to handle their own gestures.
+  useEffect(() => {
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (!viewport) return;
+
+    const originalContent = viewport.getAttribute("content") || "";
+    const standaloneMedia = window.matchMedia("(display-mode: standalone)");
+    const isStandalone =
+      standaloneMedia.matches || window.navigator.standalone === true;
+
+    if (!isStandalone) return;
+
+    viewport.setAttribute(
+      "content",
+      `${originalContent}, maximum-scale=1, user-scalable=no`,
+    );
+
+    return () => {
+      viewport.setAttribute("content", originalContent);
+    };
+  }, []);
+
   useEffect(() => {
     const splash = document.getElementById("app-splash");
     if (!splash) return;
