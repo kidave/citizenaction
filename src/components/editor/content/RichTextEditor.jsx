@@ -250,6 +250,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
         <TooltipProvider delayDuration={250}>
           <div className="flex w-full min-w-0 items-center justify-between gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <ToolButton label="Insert block" onClick={() => { document.activeElement?.blur?.(); setInsertOpen(true); }}><Plus className="h-5 w-5" /></ToolButton>
+            <ToolButton label="Insert link" onClick={() => { setUrlDraft(""); setLinkOpen(true); }}><Link2 className="h-5 w-5" /></ToolButton>
             <ImagePicker onUpload={async (files) => {
               const instance = editorRef.current;
               if (!instance) return;
@@ -299,6 +300,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
                 <DropdownMenuItem onSelect={() => insertList("checklist")}>Checklist</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <ToolButton label="Insert quote" onClick={() => insertBlock("quote", { text: "", caption: "" })}><Quote className="h-5 w-5" /></ToolButton>
             <ToolButton label="Undo" onClick={undo}><Undo2 className="h-5 w-5" /></ToolButton>
             <Separator orientation="vertical" className="mx-1 h-6 shrink-0" />
             <ToolButton label="Dismiss keyboard" onClick={dismissKeyboard}><ArrowDownToLine className="h-5 w-5" /></ToolButton>
