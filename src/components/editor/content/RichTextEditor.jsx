@@ -39,11 +39,12 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
   const editorRef = useRef(null);
   const valuesRef = useRef({ content, contentJson });
   const callbacksRef = useRef({ setContent, setContentJson, setContentFormat, onFocus, addAttachments });
+  const undoHistoryRef = useRef([]);
+  const applyingUndoRef = useRef(false);
   const [insertOpen, setInsertOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [urlResolving, setUrlResolving] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => { valuesRef.current = { content, contentJson }; }, [content, contentJson]);
   useEffect(() => { callbacksRef.current = { setContent, setContentJson, setContentFormat, onFocus, addAttachments }; }, [setContent, setContentJson, setContentFormat, onFocus, addAttachments]);
@@ -53,7 +54,6 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
     if (!holder) return;
     let cancelled = false;
     const handleFocus = () => {
-      setKeyboardOpen(true);
       callbacksRef.current.onFocus?.();
       window.requestAnimationFrame(() => {
         holder.querySelector(".ce-block--focused [contenteditable=true], [contenteditable=true]:focus")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
@@ -62,7 +62,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
     const handleViewport = () => {
       if (!window.visualViewport) return;
       if (window.innerHeight - window.visualViewport.height < 100 && !document.activeElement?.isContentEditable) {
-        setKeyboardOpen(false);
+        // Keep the editor toolbar anchored to its viewport container as the keyboard closes.
       }
     };
     holder.addEventListener("focusin", handleFocus);
@@ -73,6 +73,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
       if (cancelled) return;
       const initial = valuesRef.current;
       const blocks = getInitialBlocks({ content: initial.content, contentJson: initial.contentJson });
+      undoHistoryRef.current = [blocks];
       const instance = new EditorJS({
         holder,
         minHeight: 0,
@@ -107,8 +108,15 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
           delimiter: Delimiter,
         },
         async onChange(api) {
+          if (applyingUndoRef.current) return;
           const saved = await api.saver.save();
           const nextBlocks = saved?.blocks || [];
+          const history = undoHistoryRef.current;
+          const previous = history[history.length - 1];
+          if (JSON.stringify(previous) !== JSON.stringify(nextBlocks)) {
+            history.push(nextBlocks);
+            if (history.length > 80) history.shift();
+          }
           callbacksRef.current.setContent?.(editorBlocksToFeedText(nextBlocks));
           callbacksRef.current.setContentFormat?.("editorjs");
           callbacksRef.current.setContentJson?.({ time: saved.time, blocks: nextBlocks, version: saved.version });
@@ -144,7 +152,6 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
     const insertIndex = activeIndex >= 0 ? activeIndex + 1 : instance.blocks.getBlocksCount();
     await instance.blocks.insert(type, data, {}, insertIndex, true);
     instance.caret?.setToLastBlock?.("end");
-    setKeyboardOpen(true);
     restoreCursor();
   }
 
@@ -163,10 +170,12 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
     try {
       const activeIndex = instance.blocks.getCurrentBlockIndex();
       const insertIndex = activeIndex >= 0 ? activeIndex + 1 : instance.blocks.getBlocksCount();
-      await instance.blocks.insert("embed", { service: "youtube", source: url, embed: url, width: 580, height: 320, caption: "" }, {}, insertIndex, true);
+      // Generic URLs are added as linked paragraph blocks; the Editor.js embed tool in this
+      // installation is configured only for providers such as YouTube and Vimeo.
+      const safeUrl = url.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      await instance.blocks.insert("paragraph", { text: `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>` }, {}, insertIndex, true);
       setUrlDraft("");
       setLinkOpen(false);
-      setKeyboardOpen(true);
       restoreCursor();
     } catch (error) {
       toast.error(error?.message || "Could not insert URL.");
@@ -177,19 +186,26 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
 
   async function undo() {
     const instance = editorRef.current;
-    if (!instance) return;
+    const history = undoHistoryRef.current;
+    if (!instance || history.length <= 1) return;
+    history.pop();
+    const previousBlocks = history[history.length - 1] || [];
+    applyingUndoRef.current = true;
     try {
-      if (typeof instance.undo === "function") await instance.undo();
-      else if (typeof instance.blocks.undo === "function") await instance.blocks.undo();
-      else document.execCommand("undo");
-    } catch {
-      document.execCommand("undo");
+      await instance.blocks.render({ blocks: previousBlocks });
+      const saved = await instance.save();
+      callbacksRef.current.setContent?.(editorBlocksToFeedText(saved.blocks || []));
+      callbacksRef.current.setContentFormat?.("editorjs");
+      callbacksRef.current.setContentJson?.({ time: saved.time, blocks: saved.blocks || [], version: saved.version });
+    } catch (error) {
+      toast.error(error?.message || "Could not undo this change.");
+    } finally {
+      applyingUndoRef.current = false;
     }
   }
 
   function dismissKeyboard() {
     document.activeElement?.blur?.();
-    setKeyboardOpen(false);
   }
 
   return (
@@ -234,7 +250,7 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
 
       <Drawer open={linkOpen} onOpenChange={setLinkOpen}>
         <DrawerContent className="max-h-[85dvh] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <DrawerHeader className="px-0 text-left"><DrawerTitle>Add URL</DrawerTitle><DrawerDescription>Insert a URL as an embedded block.</DrawerDescription></DrawerHeader>
+          <DrawerHeader className="px-0 text-left"><DrawerTitle>Add URL</DrawerTitle><DrawerDescription>Insert a URL as a linked document paragraph.</DrawerDescription></DrawerHeader>
           <div className="flex gap-2">
             <Input value={urlDraft} onChange={(event) => setUrlDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); insertUrl(); } }} placeholder="https://..." className="min-w-0 flex-1" />
             <Button type="button" onClick={insertUrl} disabled={!urlDraft.trim() || urlResolving}>{urlResolving ? "Adding…" : "Add"}</Button>
