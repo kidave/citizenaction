@@ -45,6 +45,32 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
   const [linkOpen, setLinkOpen] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [urlResolving, setUrlResolving] = useState(false);
+  const [keyboardDock, setKeyboardDock] = useState({ open: false, bottom: 0 });
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const updateDock = () => {
+      const isMobile = window.matchMedia("(max-width: 767px)").matches;
+      const active = document.activeElement;
+      const editing = Boolean(active?.isContentEditable || active?.tagName === "INPUT" || active?.tagName === "TEXTAREA");
+      const keyboardHeight = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const open = isMobile && editing && keyboardHeight > 100;
+      setKeyboardDock({ open, bottom: open ? keyboardHeight : 0 });
+    };
+    updateDock();
+    viewport.addEventListener("resize", updateDock);
+    viewport.addEventListener("scroll", updateDock);
+    window.addEventListener("resize", updateDock);
+    document.addEventListener("focusin", updateDock);
+    document.addEventListener("focusout", () => window.setTimeout(updateDock, 80));
+    return () => {
+      viewport.removeEventListener("resize", updateDock);
+      viewport.removeEventListener("scroll", updateDock);
+      window.removeEventListener("resize", updateDock);
+      document.removeEventListener("focusin", updateDock);
+    };
+  }, []);
 
   useEffect(() => { valuesRef.current = { content, contentJson }; }, [content, contentJson]);
   useEffect(() => { callbacksRef.current = { setContent, setContentJson, setContentFormat, onFocus, addAttachments }; }, [setContent, setContentJson, setContentFormat, onFocus, addAttachments]);
@@ -212,10 +238,15 @@ export default function RichTextEditor({ content, setContent, contentJson, setCo
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div
         ref={holderRef}
-        className="editorjs-container min-h-0 h-full flex-1 overflow-y-auto px-2 pb-8 sm:px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_.codex-editor]:!min-h-full [&_.codex-editor__redactor]:!min-h-0 [&_.codex-editor__redactor]:!pb-8 [&_.ce-block__content]:!max-w-3xl [&_.ce-toolbar__content]:!max-w-3xl [&_.ce-paragraph]:font-serif [&_.ce-paragraph]:text-lg [&_.ce-paragraph]:leading-7 [&_.ce-header]:font-serif [&_.ce-header]:font-semibold [&_.ce-header]:tracking-tight [&_.ce-header]:text-xl [&_.ce-header]:leading-snug [&_.ce-block]:mb-4 [&_.image-tool]:!h-auto [&_.image-tool__image]:!h-auto [&_.image-tool__caption]:!relative [&_.image-tool__caption]:!z-10 [&_.image-tool__caption]:!box-border [&_.image-tool__caption]:!h-auto [&_.image-tool__caption]:!min-h-10 [&_.image-tool__caption]:!w-full [&_.image-tool__caption]:!max-w-full [&_.image-tool__caption]:!whitespace-normal [&_.image-tool__caption]:!break-words [&_.image-tool__caption]:!overflow-visible [&_.image-tool__caption]:font-serif [&_.image-tool__caption]:text-xs [&_.image-tool__caption]:leading-relaxed [&_.cdx-list]:font-serif [&_.cdx-list]:text-lg [&_.cdx-list]:leading-7 [&_.cdx-list__item]:!min-h-0 [&_.cdx-list__item]:!py-0 [&_.cdx-list__item-content]:font-serif [&_.cdx-list__item-content]:text-lg [&_.cdx-list__item-content]:leading-7 [&_.tc-table]:font-serif [&_.tc-table]:text-lg [&_.tc-cell]:font-serif [&_.tc-cell]:text-lg [&_.tc-cell]:leading-7 [&_.cdx-warning]:font-serif [&_.cdx-warning]:text-lg [&_.cdx-warning]:leading-7"
+        className={`editorjs-container min-h-0 h-full flex-1 overflow-y-auto px-2 ${keyboardDock.open ? "pb-20" : "pb-8"} sm:px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_.codex-editor]:!min-h-full [&_.codex-editor__redactor]:!min-h-0 [&_.codex-editor__redactor]:!pb-8 [&_.ce-block__content]:!max-w-3xl [&_.ce-toolbar__content]:!max-w-3xl [&_.ce-paragraph]:font-serif [&_.ce-paragraph]:text-lg [&_.ce-paragraph]:leading-7 [&_.ce-header]:font-serif [&_.ce-header]:font-semibold [&_.ce-header]:tracking-tight [&_.ce-header]:text-xl [&_.ce-header]:leading-snug [&_.ce-block]:mb-4 [&_.image-tool]:!h-auto [&_.image-tool__image]:!h-auto [&_.image-tool__caption]:!relative [&_.image-tool__caption]:!z-10 [&_.image-tool__caption]:!box-border [&_.image-tool__caption]:!h-auto [&_.image-tool__caption]:!min-h-10 [&_.image-tool__caption]:!w-full [&_.image-tool__caption]:!max-w-full [&_.image-tool__caption]:!whitespace-normal [&_.image-tool__caption]:!break-words [&_.image-tool__caption]:!overflow-visible [&_.image-tool__caption]:font-serif [&_.image-tool__caption]:text-xs [&_.image-tool__caption]:leading-relaxed [&_.cdx-list]:font-serif [&_.cdx-list]:text-lg [&_.cdx-list]:leading-7 [&_.cdx-list__item]:!min-h-0 [&_.cdx-list__item]:!py-0 [&_.cdx-list__item-content]:font-serif [&_.cdx-list__item-content]:text-lg [&_.cdx-list__item-content]:leading-7 [&_.tc-table]:font-serif [&_.tc-table]:text-lg [&_.tc-cell]:font-serif [&_.tc-cell]:text-lg [&_.tc-cell]:leading-7 [&_.cdx-warning]:font-serif [&_.cdx-warning]:text-lg [&_.cdx-warning]:leading-7`}
       />
 
-      <div className="shrink-0 border-t bg-background/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <div
+        className={keyboardDock.open
+          ? "fixed inset-x-0 z-[60] border-t bg-background/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.12)] backdrop-blur sm:static sm:shrink-0 sm:border-0 sm:bg-transparent sm:shadow-none"
+          : "shrink-0 border-t bg-background/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur"}
+        style={keyboardDock.open ? { bottom: keyboardDock.bottom } : undefined}
+      >
         <TooltipProvider delayDuration={250}>
           <div className="flex w-full min-w-0 items-center justify-between gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <ToolButton label="Insert block" onClick={() => { document.activeElement?.blur?.(); setInsertOpen(true); }}><Plus className="h-5 w-5" /></ToolButton>
