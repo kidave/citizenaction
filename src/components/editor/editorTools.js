@@ -7,6 +7,8 @@ export async function loadEditorTools() {
     listModule,
     imageModule,
     tableModule,
+    quoteModule,
+    delimiterModule,
   ] = await Promise.all([
     import("@editorjs/editorjs"),
     import("@editorjs/header"),
@@ -15,6 +17,8 @@ export async function loadEditorTools() {
     import("@editorjs/list"),
     import("@editorjs/image"),
     import("@editorjs/table"),
+    import("@editorjs/quote"),
+    import("@editorjs/delimiter"),
   ]);
 
   return {
@@ -25,5 +29,7 @@ export async function loadEditorTools() {
     List: listModule.default,
     ImageTool: imageModule.default,
     Table: tableModule.default,
+    Quote: quoteModule.default,
+    Delimiter: delimiterModule.default,
   };
 }
