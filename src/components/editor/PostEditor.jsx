@@ -14,7 +14,11 @@ import EditorContextSuggestions from "./EditorContextSuggestions";
 import EditorReviewSheet from "./EditorReviewSheet";
 import { useResolvedPostContext } from "@/hooks/editor/useResolvedPostContext";
 import { Button } from "@/components/ui/button";
-import { X, Eye, FileText } from "lucide-react";
+import { X, Eye, FileText, ArrowLeft } from "lucide-react";
+import VisibilitySelector from "@/components/space/VisibilitySelector";
+import GovernanceSelector from "@/components/governance/GovernanceSelector";
+import EditorDateTime from "./EditorDateTime";
+import EditorAddress from "./EditorAddress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import DocumentPreview from "./DocumentPreview";
 
@@ -61,14 +65,19 @@ export default function PostEditor({ item = null, initialSpace = null, onClose, 
           <>
             <TooltipProvider delayDuration={250}>
               <div className="flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur">
-                <HeaderAction label="Close editor" onClick={onClose}><X className="h-5 w-5" /></HeaderAction>
-                <div className="min-w-0 flex-1" />
+                <HeaderAction label="Back" onClick={onClose}><ArrowLeft className="h-4 w-4" /></HeaderAction>
+                <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <VisibilitySelector editor={editor} spaces={spaces} />
+                  <GovernanceSelector editor={editor} />
+                  <EditorAddress editor={editor} />
+                  <EditorDateTime editor={editor} />
+                </div>
                 <HeaderAction label="Preview content" onClick={() => setPreviewOpen(true)}><Eye className="h-4 w-4" /></HeaderAction>
                 <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>Next</Button>
               </div>
             </TooltipProvider>
             <div className="relative">
-              <EditorHeader profile={profile} editor={editor} spaces={spaces} showSelectors />
+              <EditorHeader profile={profile} editor={editor} spaces={spaces} showSelectors={false} />
               {showDocumentPrompt ? (
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 sm:right-6">
                   <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2" onClick={handleDocumentMode}>
