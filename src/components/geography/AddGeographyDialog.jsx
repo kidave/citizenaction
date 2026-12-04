@@ -267,7 +267,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         query = query.or("category.eq.administrative,category.is.null");
       } else {
         query = query.eq("category", category === "metropolitan_area" ? "local_government" : category);
-        if (category === "metropolitan_area") query = query.eq("type", "metropolitan_area");
+        if (category === "metropolitan_area") {
+          query = query.eq("type", "metropolitan_area");
+        } else if (category === "local_government") {
+          // Keep metropolitan areas out of Local Body results, including search.
+          query = query.eq("type", "local_government");
+        }
       }
 
       if (isFlatMode) {
