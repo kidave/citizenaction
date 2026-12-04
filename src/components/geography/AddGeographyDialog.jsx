@@ -682,6 +682,11 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             </Tabs>
 
             <div className="flex min-w-0 items-center gap-2">
+              {category === "local_government" && ["zones", "wards"].includes(browseMode) && (
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to local bodies" onClick={goBack}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              )}
               {category !== "metropolitan_area" && (
                 <Select
                   value={politicalStateFilter}
