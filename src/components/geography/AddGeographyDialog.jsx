@@ -310,10 +310,17 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
 
   const selectGeography = async (item) => {
-    if (["local_government", "metropolitan_area"].includes(category) && item.type === "state") {
-      setBrowsePath([item]); setBrowseMode(category === "metropolitan_area" ? "metropolitan" : "local-bodies");
-      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
-      geometryRequestRef.current += 1; return;
+    if (category === "local_government" && item.type === "local_government") {
+      const { data: zones = [] } = await supabase.from("geographies").select("id")
+        .eq("parent_id", item.id).eq("type", "zone").eq("status", "active");
+      const { data: directWards = [] } = await supabase.from("geographies").select("id")
+        .eq("parent_id", item.id).eq("type", "ward").eq("status", "active").limit(1);
+      setBrowsePath([item]);
+      setBrowseMode(zones.length ? "zones" : directWards.length ? "wards" : "local-bodies");
+    } else if (category === "local_government" && item.type === "zone") {
+      const body = browsePath.find((entry) => entry.type === "local_government");
+      setBrowsePath([...(body ? [body] : []), item]);
+      setBrowseMode("wards");
     }
     const requestId = ++geometryRequestRef.current;
     setSelected(item);
