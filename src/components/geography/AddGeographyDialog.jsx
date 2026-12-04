@@ -65,7 +65,7 @@ async function fetchStatesWithCategoryChildren(category) {
     childrenQuery = childrenQuery.eq("type", "district")
       .or("category.eq.administrative,category.is.null");
   } else if (category === "local_government") {
-    childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "local_government");
+    childrenQuery = childrenQuery.eq("category", "local_government").neq("type", "metropolitan_area");
   } else if (category === "metropolitan_area") {
     childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "metropolitan_area");
   } else if (category === "political") {
@@ -194,7 +194,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         }
         if (browseMode === "root" || browseMode === "local-bodies") {
           let localQuery = supabase.from("geographies").select(FIELDS)
-            .eq("category", "local_government").eq("type", "local_government").eq("status", "active")
+            .eq("category", "local_government").neq("type", "metropolitan_area").eq("status", "active")
             .order("name", { ascending: true }).range(from, to);
           if (politicalStateFilter !== "all") localQuery = localQuery.eq("parent_id", politicalStateFilter);
           const { data, error } = await localQuery;
@@ -267,7 +267,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         query = query.or("category.eq.administrative,category.is.null");
       } else {
         query = query.eq("category", category === "metropolitan_area" ? "local_government" : category);
-        if (category === "metropolitan_area") query = query.eq("type", "metropolitan_area");
+        if (category === "metropolitan_area") {
+          query = query.eq("type", "metropolitan_area");
+        } else if (category === "local_government") {
+          // Keep metropolitan areas out while allowing every other local-government type.
+          query = query.neq("type", "metropolitan_area");
+        }
       }
 
       if (isFlatMode) {
@@ -308,6 +313,17 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
   const selectGeography = async (item) => {
     setMobileView("map");
+
+    // Selecting a local body should immediately open its zones. Zone is the
+    // default level; users can switch to wards after entering the local body.
+    if (category === "local_government" && item.type === "local_government") {
+      const state = stateOptions.find((option) => option.id === item.parent_id);
+      setPoliticalStateFilter(item.parent_id || "all");
+      setBrowsePath(state ? [state, item] : [item]);
+      setBrowseMode("zones");
+      setSearch("");
+    }
+
     const requestId = ++geometryRequestRef.current;
     setSelected(item);
     setGeometry(null);
@@ -644,7 +660,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         </Tabs>
         {category === "administrative" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">States / UTs</span><Switch checked={administrativeLevel === "districts"} onCheckedChange={(checked) => { setAdministrativeLevel(checked ? "districts" : "states"); setSelected(null); setGeometry(null); setSearch(""); }} aria-label="Toggle between states and districts" /><span className="text-sm">Districts</span></div>}
         {category === "political" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Parliament</span><Switch checked={politicalLevel === "assembly"} onCheckedChange={(checked) => { setPoliticalLevel(checked ? "assembly" : "parliamentary"); setBrowseMode(checked ? "all-assembly" : "all-parliamentary"); resetActiveSelection(); setSearch(""); }} aria-label="Toggle between parliamentary and assembly constituencies" /><span className="text-sm">Assembly</span></div>}
-        {category === "local_government" && activeLocalBody && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Zone</span><Switch checked={browseMode === "wards"} onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")} aria-label="Toggle between zones and wards" /><span className="text-sm">Ward</span></div>}
+        {category === "local_government" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Zone</span><Switch checked={browseMode === "wards"} disabled={!activeLocalBody} onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")} aria-label="Toggle between zones and wards" /><span className="text-sm">Ward</span></div>}
         <Button type="button" onClick={() => setMobileFiltersOpen(false)}>Apply filters</Button>
       </DialogContent>
     </Dialog>
@@ -658,11 +674,11 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         <div className="order-1 flex min-w-0 items-center gap-2 border-b bg-background p-2 md:hidden">
           {category === "local_government" && ["zones", "wards"].includes(browseMode) && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to local bodies" onClick={goBack}><ChevronLeft className="h-4 w-4" /></Button>}
           {category !== "metropolitan_area" && <Select value={politicalStateFilter} onValueChange={(value) => { setPoliticalStateFilter(value); setBrowsePath([]); setBrowseMode(category === "local_government" ? "local-bodies" : "root"); setSelected(null); setGeometry(null); setSearch(""); geometryRequestRef.current += 1; }}>
-            <SelectTrigger aria-label="State or union territory" className="h-9 min-w-0 w-[38%] shrink-0"><SelectValue placeholder="All India" /></SelectTrigger>
+            <SelectTrigger aria-label="State or union territory" className={"h-9 min-w-0 w-[38%] shrink-0 " + (politicalStateFilter !== "all" ? "border-info bg-info/10 text-info ring-1 ring-info" : "")}><SelectValue placeholder="All India" /></SelectTrigger>
             <SelectContent><SelectItem value="all">All India</SelectItem>{stateOptions.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}</SelectContent>
           </Select>}
           <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => handleSearchChange(event.target.value)} placeholder="Search boundaries" aria-label="Search boundaries" className="h-9 pl-9" /></div>
-          <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" aria-label="Open boundary filters" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
+          <Button type="button" variant={category !== "administrative" || politicalStateFilter !== "all" || administrativeLevel !== "states" ? "default" : "outline"} size="icon" className="h-9 w-9 shrink-0" aria-label="Open boundary filters" aria-pressed={category !== "administrative" || politicalStateFilter !== "all" || administrativeLevel !== "states"} onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
         </div>
         <aside className={`order-2 row-start-2 min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:flex md:max-h-none md:border-b-0 md:border-r ${mobileView === "list" ? "flex" : "hidden"} md:flex`}>
           <div className="hidden space-y-2 border-b p-2.5 sm:p-3 md:block">
@@ -682,6 +698,11 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             </Tabs>
 
             <div className="flex min-w-0 items-center gap-2">
+              {category === "local_government" && ["zones", "wards"].includes(browseMode) && (
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to local bodies" onClick={goBack}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              )}
               {category !== "metropolitan_area" && (
                 <Select
                   value={politicalStateFilter}
@@ -696,8 +717,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                   }}
                 >
                   <SelectTrigger aria-label="State or union territory" className={
-                    politicalStateFilter === "all" &&
-                    (category === "political" || category === "local_government" || (category === "administrative" && administrativeLevel === "districts"))
+                    politicalStateFilter !== "all" ||
+                    (politicalStateFilter === "all" && (category === "political" || category === "local_government" || (category === "administrative" && administrativeLevel === "districts")))
                       ? "h-9 w-[42%] shrink-0 border-info bg-info/10 text-info ring-1 ring-info"
                       : "h-9 w-[42%] shrink-0"
                   }>
@@ -749,22 +770,20 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                 </div>
               </div>
             )}
-            {category === "local_government" && activeLocalBody && (
+            {category === "local_government" && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">Boundary level</span>
                 <div className="flex items-center gap-2">
                   <span className={browseMode !== "wards" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Zone</span>
                   <Switch
                     checked={browseMode === "wards"}
+                    disabled={!activeLocalBody}
                     onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")}
                     aria-label="Toggle between zones and wards"
                   />
                   <span className={browseMode === "wards" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Ward</span>
                 </div>
               </div>
-            )}
-            {category === "local_government" && ["zones", "wards"].includes(browseMode) && (
-              <Button type="button" size="sm" variant="ghost" onClick={goBack}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>
             )}
           </div>
 
@@ -799,7 +818,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">
-                              {item.official_name || item.name}
+                              {item.name}
                             </span>
 
                           </span>
