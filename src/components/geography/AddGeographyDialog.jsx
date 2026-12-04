@@ -312,24 +312,6 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
       geometryRequestRef.current += 1; return;
     }
-    if (category === "local_government" && item.type === "local_government") {
-      const [{ data: zones, error: zonesError }, { data: wards, error: wardsError }] = await Promise.all([
-        supabase.from("geographies").select("id").eq("parent_id", item.id).eq("type", "zone").eq("status", "active").limit(1),
-        supabase.from("geographies").select("id").eq("parent_id", item.id).eq("type", "ward").eq("status", "active").limit(1),
-      ]);
-      if (zonesError) throw zonesError; if (wardsError) throw wardsError;
-      const state = browsePath.find((entry) => entry.type === "state");
-      setBrowsePath([...(state ? [state] : []), item]); setBrowseMode(zones?.length ? "zones" : "wards");
-      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
-      geometryRequestRef.current += 1; return;
-    }
-    if (category === "local_government" && item.type === "zone") {
-      const state = browsePath.find((entry) => entry.type === "state");
-      const body = browsePath.find((entry) => entry.type === "local_government");
-      setBrowsePath([...(state ? [state] : []), ...(body ? [body] : []), item]); setBrowseMode("wards");
-      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
-      geometryRequestRef.current += 1; return;
-    }
     const requestId = ++geometryRequestRef.current;
     setSelected(item);
     setGeometry(null);
@@ -471,7 +453,14 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         : selected;
       setBrowsePath(context ? [context] : []);
     } else if (["zones", "wards"].includes(mode)) {
-      setBrowsePath(selectedLocalBody ? [selectedLocalBody] : currentPath.filter((item) => item.type === "local_government"));
+      const selectedZone = selected?.type === "zone" ? selected : null;
+      const selectedState = currentPath.find((item) => item.type === "state");
+      const path = [
+        ...(selectedState ? [selectedState] : []),
+        ...(selectedLocalBody ? [selectedLocalBody] : []),
+        ...(mode === "wards" && selectedZone ? [selectedZone] : []),
+      ];
+      setBrowsePath(path);
     } else if (["all-parliamentary", "all-assembly", "all-districts"].includes(mode)) {
       setBrowsePath([]);
     }
