@@ -99,7 +99,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const loadMoreRef = useRef(null);
 
   const { data: relationships = [] } = useGovernanceGeography(targetId, open && !selectionOnly, entityType);
-  const { data: stateOptions = [] } = useQuery({ queryKey: ["geography-picker-state-options"], enabled: open, staleTime: 10 * 60 * 1000, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,official_name,type,parent_id,status").eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state").eq("status", "active").order("name", { ascending: true }); if (error) throw error; return data || []; } });
+  const { data: stateOptions = [] } = useQuery({ queryKey: ["geography-picker-state-options"], enabled: open, staleTime: 10 * 60 * 1000, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,official_name,type,parent_id,status,center").eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state").eq("status", "active").order("name", { ascending: true }); if (error) throw error; return data || []; } });
   const { data: focusGeography = null } = useQuery({
     queryKey: ["geography-focus-dialog-selection", value],
     enabled: selectionOnly && Boolean(value),
