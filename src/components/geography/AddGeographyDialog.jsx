@@ -12,6 +12,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -659,14 +660,28 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
   const browserContent = (
       <div className={embedded
-        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
+        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
         : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
       }>
-        <aside className="order-1 flex max-h-[43dvh] min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-3 md:max-h-none md:border-b-0 md:border-r">
-          <div className="space-y-2 border-b p-3 sm:space-y-3 sm:p-4">
-            {category !== "metropolitan_area" && (
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">State / UT</label>
+        <aside className="order-1 flex max-h-[43dvh] min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:max-h-none md:border-b-0 md:border-r">
+          <div className="space-y-2 border-b p-2.5 sm:p-3">
+            <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
+              <TabsList className="grid h-9 w-full grid-cols-4">
+                {[
+                  { value: "administrative", label: "Administrative" },
+                  { value: "political", label: "Political" },
+                  { value: "local_government", label: "Local Body" },
+                  { value: "metropolitan_area", label: "Metropolitan" },
+                ].map((item) => (
+                  <TabsTrigger key={item.value} value={item.value} className="px-1.5 text-xs">
+                    {item.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+
+            <div className="flex min-w-0 items-center gap-2">
+              {category !== "metropolitan_area" && (
                 <Select
                   value={politicalStateFilter}
                   onValueChange={(value) => {
@@ -679,7 +694,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                     geometryRequestRef.current += 1;
                   }}
                 >
-                  <SelectTrigger className={category === "administrative" && administrativeLevel === "districts" && politicalStateFilter === "all" ? "h-9 border-info bg-info/10 text-info ring-1 ring-info" : "h-9"}>
+                  <SelectTrigger aria-label="State or union territory" className={
+                    politicalStateFilter === "all" &&
+                    (category === "political" || category === "local_government" || (category === "administrative" && administrativeLevel === "districts"))
+                      ? "h-9 w-[42%] shrink-0 border-info bg-info/10 text-info ring-1 ring-info"
+                      : "h-9 w-[42%] shrink-0"
+                  }>
                     <SelectValue placeholder="All India" />
                   </SelectTrigger>
                   <SelectContent>
@@ -687,46 +707,45 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                     {stateOptions.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
-              </div>
-            )}
-            <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
-              <TabsList className="grid h-10 w-full grid-cols-4">
-                {[
-                  { value: "administrative", label: "Administrative" },
-                  { value: "political", label: "Political" },
-                  { value: "local_government", label: "Local Body" },
-                  { value: "metropolitan_area", label: "Metropolitan" },
-                ].map((item) => (
-                  <TabsTrigger key={item.value} value={item.value} className="px-2 text-xs sm:text-sm">
-                    {item.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-            {category === "administrative" && (
-              <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
-                <Button type="button" size="sm" variant={administrativeLevel === "states" ? "secondary" : "ghost"} onClick={() => { setAdministrativeLevel("states"); setSelected(null); setGeometry(null); setSearch(""); }}>States / UTs</Button>
-                <Button type="button" size="sm" variant={administrativeLevel === "districts" ? "secondary" : "ghost"} onClick={() => { setAdministrativeLevel("districts"); setSelected(null); setGeometry(null); setSearch(""); }}>Districts</Button>
-              </div>
-            )}
-
-            <div className="flex min-w-0 gap-2">
+              )}
               <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(event) => handleSearchChange(event.target.value)}
-                  placeholder="Search boundary..."
+                  placeholder="Search..."
+                  aria-label="Search boundaries"
                   className="h-9 pl-9"
                 />
               </div>
-
-
             </div>
+
+            {category === "administrative" && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Browse</span>
+                <div className="flex items-center gap-2">
+                  <span className={administrativeLevel === "states" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>States / UTs</span>
+                  <Switch
+                    checked={administrativeLevel === "districts"}
+                    onCheckedChange={(checked) => { setAdministrativeLevel(checked ? "districts" : "states"); setSelected(null); setGeometry(null); setSearch(""); }}
+                    aria-label="Toggle between states and districts"
+                  />
+                  <span className={administrativeLevel === "districts" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Districts</span>
+                </div>
+              </div>
+            )}
             {category === "political" && (
-              <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
-                <Button type="button" size="sm" variant={politicalLevel === "parliamentary" ? "secondary" : "ghost"} onClick={() => { setPoliticalLevel("parliamentary"); setBrowseMode("all-parliamentary"); resetActiveSelection(); setSearch(""); }}>Parliament</Button>
-                <Button type="button" size="sm" variant={politicalLevel === "assembly" ? "secondary" : "ghost"} onClick={() => { setPoliticalLevel("assembly"); setBrowseMode("all-assembly"); resetActiveSelection(); setSearch(""); }}>Assembly</Button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Constituencies</span>
+                <div className="flex items-center gap-2">
+                  <span className={politicalLevel === "parliamentary" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Parliament</span>
+                  <Switch
+                    checked={politicalLevel === "assembly"}
+                    onCheckedChange={(checked) => { setPoliticalLevel(checked ? "assembly" : "parliamentary"); setBrowseMode(checked ? "all-assembly" : "all-parliamentary"); resetActiveSelection(); setSearch(""); }}
+                    aria-label="Toggle between parliamentary and assembly constituencies"
+                  />
+                  <span className={politicalLevel === "assembly" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Assembly</span>
+                </div>
               </div>
             )}
             {category === "local_government" && selected?.type === "local_government" && (
@@ -804,13 +823,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           </ScrollArea>
         </aside>
 
-        <div className="order-0 flex min-h-14 min-w-0 items-center border-b px-4 py-2.5 sm:px-5 md:order-none md:col-start-2 md:row-start-1">
-          <span className="text-sm font-medium text-muted-foreground">
-            {category === "metropolitan_area" ? "Metropolitan areas across India" : selected?.name || "Select a boundary"}
-          </span>
-        </div>
-
-        <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-2 md:min-h-0 md:flex-none">
+        <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:row-span-2 md:min-h-0 md:flex-none">
           {mapRenderer === "tiles" ? (
             <GeographyTilesMap
               key="geography-hierarchy-map"
@@ -848,16 +861,9 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             </div>
           )}
 
-          {!selected && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="rounded-lg border bg-background/90 px-4 py-3 text-center text-sm shadow-sm">
-                Select a boundary to preview it on the map.
-              </div>
-            </div>
-          )}
         </main>
 
-        <div className="order-3 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-3">
+        <div className="order-3 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
           <div className="min-w-0">
             {selected ? (
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
