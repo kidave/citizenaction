@@ -627,28 +627,21 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   // Keep the overlay scoped to the selected state's complete constituency
   // set. selectedId is passed separately and only controls highlight styling.
   const mapParentId = category === "political"
-    ? (
-      ["all-parliamentary", "all-assembly"].includes(browseMode) && politicalStateFilter === "all"
-        ? "__all__"
-        : politicalStateFilter !== "all" ? politicalStateFilter : DEFAULT_GEOGRAPHY_FOCUS_ID
-    )
+    ? (politicalStateFilter === "all" ? "__all__" : politicalStateFilter)
     : category === "administrative"
-      ? browseMode === "state-districts" ? politicalParent?.id : browseMode === "all-districts" ? "__all__" : DEFAULT_GEOGRAPHY_FOCUS_ID
-      : browseMode === "root" ? DEFAULT_GEOGRAPHY_FOCUS_ID
-        : ["metropolitan", "local-bodies"].includes(browseMode) && !politicalParent ? "__all__"
-          : politicalParent?.id || DEFAULT_GEOGRAPHY_FOCUS_ID;
+      ? administrativeLevel === "districts" ? (politicalStateFilter === "all" ? "__all__" : politicalStateFilter) : DEFAULT_GEOGRAPHY_FOCUS_ID
+      : category === "local_government"
+        ? (politicalStateFilter === "all" ? "__all__" : politicalStateFilter)
+        : "__all__";
   const mapCategory = ["local_government", "metropolitan_area"].includes(category) && browseMode === "root" || category === "political" && politicalLevel === "state"
     ? "administrative"
     : category === "metropolitan_area" ? "local_government" : category;
   const mapGeographyType = category === "political"
-    ? politicalLevel === "state" ? "state" : politicalLevel === "parliamentary" ? "parliamentary_constituency" : "assembly_constituency"
-    : category === "metropolitan_area" ? browseMode === "root" ? "state" : "metropolitan_area"
+    ? politicalLevel === "parliamentary" ? "parliamentary_constituency" : "assembly_constituency"
+    : category === "metropolitan_area" ? "metropolitan_area"
     : category === "administrative"
-      ? browseMode === "all-districts" || browseMode === "state-districts" ? "district" : "state"
-      : browseMode === "metropolitan" ? "metropolitan_area"
-        : browseMode === "local-bodies" ? "local_government"
-          : browseMode === "zones" ? "zone"
-            : browseMode === "wards" ? "ward" : "state";
+      ? administrativeLevel === "districts" ? "district" : "state"
+      : browseMode === "zones" ? "zone" : browseMode === "wards" ? "ward" : "local_government";
   const mapBoundary =
     selected && geometry
       ? [
