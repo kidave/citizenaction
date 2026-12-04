@@ -164,23 +164,18 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       const parent = browsePath[browsePath.length - 1] || null;
 
       if (!needle && category === "administrative") {
-        if (browseMode === "root") {
+        if (administrativeLevel === "states") {
           const states = await fetchStatesWithCategoryChildren("administrative");
           return { rows: states.slice(from, to + 1), hasMore: false };
         }
         let query = supabase.from("geographies").select(FIELDS)
+          .eq("type", "district").eq("status", "active")
+          .or("category.eq.administrative,category.is.null")
           .order("name", { ascending: true }).range(from, to);
-        if (browseMode === "state-districts" && parent) {
-          query = query.eq("parent_id", parent.id).eq("type", "district");
-        } else if (browseMode === "all-districts") {
-          query = query.eq("type", "district");
-        } else {
-          query = query.eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state");
-        }
-        query = query.or("category.eq.administrative,category.is.null");
+        if (politicalStateFilter !== "all") query = query.eq("parent_id", politicalStateFilter);
         const { data, error } = await query;
         if (error) throw error;
-        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
+        return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
       }
 
       if (!needle && ["local_government", "metropolitan_area"].includes(category)) {
