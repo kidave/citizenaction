@@ -69,10 +69,9 @@ async function fetchStatesWithCategoryChildren(category) {
 
   const children = [];
   const batchSize = 1000;
+  const pagedChildrenQuery = childrenQuery.order("parent_id", { ascending: true });
   for (let offset = 0; ; offset += batchSize) {
-    const { data, error } = await childrenQuery
-      .order("parent_id", { ascending: true })
-      .range(offset, offset + batchSize - 1);
+    const { data, error } = await pagedChildrenQuery.range(offset, offset + batchSize - 1);
     if (error) throw error;
     children.push(...(data || []));
     if (!data || data.length < batchSize) break;
