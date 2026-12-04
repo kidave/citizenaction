@@ -7,6 +7,9 @@ import {
   ChevronLeft,
   Loader2,
   Search,
+  SlidersHorizontal,
+  Map,
+  List as ListIcon,
 } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
@@ -92,6 +95,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const [politicalStateFilter, setPoliticalStateFilter] = useState("all");
   const [administrativeLevel, setAdministrativeLevel] = useState("states");
   const [search, setSearch] = useState("");
+  const [mobileView, setMobileView] = useState("map");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [browsePath, setBrowsePath] = useState([]);
   const [geometry, setGeometry] = useState(null);
@@ -658,13 +663,43 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
 
 
+  const mobileFilterDrawer = (
+    <Dialog open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+      <DialogContent className="fixed inset-x-0 bottom-0 top-auto flex max-h-[80dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-y-auto rounded-t-2xl rounded-b-none p-4 sm:max-w-none">
+        <DialogTitle>Filter boundaries</DialogTitle>
+        <DialogDescription>Choose a boundary category and its level.</DialogDescription>
+        <Tabs value={category} onValueChange={(value) => { handleCategoryChange(value); setMobileFiltersOpen(false); }} className="w-full">
+          <TabsList className="grid h-auto w-full grid-cols-2">
+            {[
+              { value: "administrative", label: "Administrative" },
+              { value: "political", label: "Political" },
+              { value: "local_government", label: "Local Body" },
+              { value: "metropolitan_area", label: "Metropolitan" },
+            ].map((item) => <TabsTrigger key={item.value} value={item.value} className="min-h-9 px-2 text-xs">{item.label}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+        {category === "administrative" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">States / UTs</span><Switch checked={administrativeLevel === "districts"} onCheckedChange={(checked) => { setAdministrativeLevel(checked ? "districts" : "states"); setSelected(null); setGeometry(null); setSearch(""); }} aria-label="Toggle between states and districts" /><span className="text-sm">Districts</span></div>}
+        {category === "political" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Parliament</span><Switch checked={politicalLevel === "assembly"} onCheckedChange={(checked) => { setPoliticalLevel(checked ? "assembly" : "parliamentary"); setBrowseMode(checked ? "all-assembly" : "all-parliamentary"); resetActiveSelection(); setSearch(""); }} aria-label="Toggle between parliamentary and assembly constituencies" /><span className="text-sm">Assembly</span></div>}
+        <Button type="button" onClick={() => setMobileFiltersOpen(false)}>Apply filters</Button>
+      </DialogContent>
+    </Dialog>
+  );
+
   const browserContent = (
       <div className={embedded
-        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
-        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
+        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
+        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
       }>
-        <aside className="order-1 flex max-h-[43dvh] min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:max-h-none md:border-b-0 md:border-r">
-          <div className="space-y-2 border-b p-2.5 sm:p-3">
+        <div className="order-1 flex min-w-0 items-center gap-2 border-b bg-background p-2 md:hidden">
+          {category !== "metropolitan_area" && <Select value={politicalStateFilter} onValueChange={(value) => { setPoliticalStateFilter(value); setBrowsePath([]); setBrowseMode(category === "local_government" ? "local-bodies" : "root"); setSelected(null); setGeometry(null); setSearch(""); geometryRequestRef.current += 1; }}>
+            <SelectTrigger aria-label="State or union territory" className="h-9 min-w-0 w-[38%] shrink-0"><SelectValue placeholder="All India" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All India</SelectItem>{stateOptions.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}</SelectContent>
+          </Select>}
+          <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => handleSearchChange(event.target.value)} placeholder="Search boundaries" aria-label="Search boundaries" className="h-9 pl-9" /></div>
+          <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" aria-label="Open boundary filters" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
+        </div>
+        <aside className={`order-2 min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:flex md:max-h-none md:border-b-0 md:border-r ${mobileView === "list" ? "flex" : "hidden"} md:flex`}>
+          <div className="hidden space-y-2 border-b p-2.5 sm:p-3 md:block">
             <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
               <TabsList className="grid h-9 w-full grid-cols-4">
                 {[
@@ -823,7 +858,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           </ScrollArea>
         </aside>
 
-        <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:min-h-0 md:flex-none">
+        <main className={`relative order-3 min-h-0 min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:min-h-0 md:flex-none ${mobileView === "list" ? "hidden md:block" : "block"}`}>
           {mapRenderer === "tiles" ? (
             <GeographyTilesMap
               key="geography-hierarchy-map"
@@ -863,7 +898,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
         </main>
 
-        <div className="order-3 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
+        <div className="order-4 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
           <div className="min-w-0">
             {selected ? (
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -877,6 +912,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             )}
           </div>
 
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            <div className="flex shrink-0 items-center rounded-md border p-0.5 md:hidden" role="group" aria-label="Boundary view"><Button type="button" size="sm" variant={mobileView === "map" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("map")} aria-pressed={mobileView === "map"}><Map className="h-4 w-4" /><span>Map</span></Button><Button type="button" size="sm" variant={mobileView === "list" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("list")} aria-pressed={mobileView === "list"}><ListIcon className="h-4 w-4" /><span>List</span></Button></div>
           {!embedded && <div className="flex shrink-0 gap-2">
             <Button
               type="button"
@@ -894,11 +931,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
               {selectionOnly ? "Apply focus" : isSetting ? "Saving..." : currentGeographyId ? "Change boundary" : "Add geography"}
             </Button>
           </div>}
+          </div>
         </div>
       </div>
     );
 
-  if (embedded) return browserContent;
+  if (embedded) return <>{browserContent}{mobileFilterDrawer}</>;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -910,6 +948,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           {descriptionOverride || (entityName ? `Boundary for ${entityName}` : "Select a geographic boundary.")}
         </DialogDescription>
         {browserContent}
+        {mobileFilterDrawer}
       </DialogContent>
     </Dialog>
   );
