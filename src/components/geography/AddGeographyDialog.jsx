@@ -687,7 +687,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
   const browserContent = (
       <div className={embedded
-        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
+        ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
         : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
       }>
         <div className="order-1 flex min-w-0 items-center gap-2 border-b bg-background p-2 md:hidden">
@@ -698,7 +698,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => handleSearchChange(event.target.value)} placeholder="Search boundaries" aria-label="Search boundaries" className="h-9 pl-9" /></div>
           <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" aria-label="Open boundary filters" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
         </div>
-        <aside className={`order-2 min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:flex md:max-h-none md:border-b-0 md:border-r ${mobileView === "list" ? "flex" : "hidden"} md:flex`}>
+        <aside className={`order-2 row-start-2 min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-2 md:flex md:max-h-none md:border-b-0 md:border-r ${mobileView === "list" ? "flex" : "hidden"} md:flex`}>
           <div className="hidden space-y-2 border-b p-2.5 sm:p-3 md:block">
             <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
               <TabsList className="grid h-9 w-full grid-cols-4">
@@ -858,7 +858,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           </ScrollArea>
         </aside>
 
-        <main className={`relative order-3 min-h-0 min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:min-h-0 md:flex-none ${mobileView === "list" ? "hidden md:block" : "block"}`}>
+        <main className={`relative order-3 row-start-2 min-h-0 min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:min-h-0 md:flex-none ${mobileView === "list" ? "hidden md:block" : "block"}`}>
           {mapRenderer === "tiles" ? (
             <GeographyTilesMap
               key="geography-hierarchy-map"
@@ -898,7 +898,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
         </main>
 
-        <div className="order-4 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
+        <div className="order-4 row-start-3 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
           <div className="min-w-0">
             {selected ? (
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
