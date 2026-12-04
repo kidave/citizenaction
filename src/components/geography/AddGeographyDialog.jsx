@@ -762,7 +762,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                   <Switch
                     checked={browseMode === "wards"}
                     disabled={!activeLocalBody}
-                    onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")
+                    onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")}
                     aria-label="Toggle between zones and wards"
                   />
                   <span className={browseMode === "wards" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Ward</span>
