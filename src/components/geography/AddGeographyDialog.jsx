@@ -267,7 +267,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       if (category === "administrative") {
         query = query.or("category.eq.administrative,category.is.null");
       } else {
-        query = query.eq("category", category);
+        query = query.eq("category", category === "metropolitan_area" ? "local_government" : category);
+        if (category === "metropolitan_area") query = query.eq("type", "metropolitan_area");
       }
 
       if (isFlatMode) {
