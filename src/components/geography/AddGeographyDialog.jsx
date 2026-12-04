@@ -308,6 +308,17 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
   const selectGeography = async (item) => {
     setMobileView("map");
+
+    // Selecting a local body should immediately open its zones. Zone is the
+    // default level; users can switch to wards after entering the local body.
+    if (category === "local_government" && item.type === "local_government") {
+      const state = stateOptions.find((option) => option.id === item.parent_id);
+      setPoliticalStateFilter(item.parent_id || "all");
+      setBrowsePath(state ? [state, item] : [item]);
+      setBrowseMode("zones");
+      setSearch("");
+    }
+
     const requestId = ++geometryRequestRef.current;
     setSelected(item);
     setGeometry(null);
