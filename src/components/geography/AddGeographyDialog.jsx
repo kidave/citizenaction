@@ -65,7 +65,7 @@ async function fetchStatesWithCategoryChildren(category) {
     childrenQuery = childrenQuery.eq("type", "district")
       .or("category.eq.administrative,category.is.null");
   } else if (category === "local_government") {
-    childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "local_government");
+    childrenQuery = childrenQuery.eq("category", "local_government").neq("type", "metropolitan_area");
   } else if (category === "metropolitan_area") {
     childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "metropolitan_area");
   } else if (category === "political") {
@@ -194,7 +194,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         }
         if (browseMode === "root" || browseMode === "local-bodies") {
           let localQuery = supabase.from("geographies").select(FIELDS)
-            .eq("category", "local_government").eq("type", "local_government").eq("status", "active")
+            .eq("category", "local_government").neq("type", "metropolitan_area").eq("status", "active")
             .order("name", { ascending: true }).range(from, to);
           if (politicalStateFilter !== "all") localQuery = localQuery.eq("parent_id", politicalStateFilter);
           const { data, error } = await localQuery;
@@ -270,8 +270,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         if (category === "metropolitan_area") {
           query = query.eq("type", "metropolitan_area");
         } else if (category === "local_government") {
-          // Keep metropolitan areas out of Local Body results, including search.
-          query = query.eq("type", "local_government");
+          // Keep metropolitan areas out while allowing every other local-government type.
+          query = query.neq("type", "metropolitan_area");
         }
       }
 
