@@ -42,6 +42,38 @@ function getGeographyZoom(geographyType) {
   return 10;
 }
 
+async function fetchStatesWithCategoryChildren(category) {
+  let statesQuery = supabase.from("geographies").select(FIELDS)
+    .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state").eq("status", "active")
+    .order("name", { ascending: true });
+  if (category === "administrative") {
+    statesQuery = statesQuery.or("category.eq.administrative,category.is.null");
+  }
+
+  const { data: states, error: statesError } = await statesQuery;
+  if (statesError) throw statesError;
+  if (!states?.length) return [];
+
+  let childrenQuery = supabase.from("geographies").select("parent_id")
+    .in("parent_id", states.map((state) => state.id)).eq("status", "active");
+  if (category === "administrative") {
+    childrenQuery = childrenQuery.eq("type", "district")
+      .or("category.eq.administrative,category.is.null");
+  } else if (category === "local_government") {
+    childrenQuery = childrenQuery.eq("category", "local_government")
+      .in("type", ["metropolitan_area", "local_government"]);
+  } else if (category === "political") {
+    childrenQuery = childrenQuery.eq("category", "political")
+      .in("type", ["parliamentary_constituency", "assembly_constituency"]);
+  }
+
+  const { data: children, error: childrenError } = await childrenQuery;
+  if (childrenError) throw childrenError;
+
+  const stateIdsWithChildren = new Set((children || []).map((child) => child.parent_id));
+  return states.filter((state) => stateIdsWithChildren.has(state.id));
+}
+
 export default function AddGeographyDialog({ open, onOpenChange, governanceId = null, entityId = null, entityType = "governance", entityName, onSaved, selectionOnly = false, value = null, onSelectBoundary, description: descriptionOverride, embedded = false, mapRenderer = "tiles" }) {
   const targetId = entityId || governanceId;
   const [category, setCategory] = useState("administrative");
@@ -119,6 +151,10 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       const parent = browsePath[browsePath.length - 1] || null;
 
       if (!needle && category === "administrative") {
+        if (browseMode === "root") {
+          const states = await fetchStatesWithCategoryChildren("administrative");
+          return { rows: states.slice(from, to + 1), hasMore: false };
+        }
         let query = supabase.from("geographies").select(FIELDS)
           .order("name", { ascending: true }).range(from, to);
         if (browseMode === "state-districts" && parent) {
@@ -136,11 +172,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
       if (!needle && category === "local_government") {
         if (browseMode === "root") {
-          const { data, error } = await supabase.from("geographies").select(FIELDS)
-            .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state")
-            .order("name", { ascending: true }).range(from, to);
-          if (error) throw error;
-          return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
+          const states = await fetchStatesWithCategoryChildren("local_government");
+          return { rows: states.slice(from, to + 1), hasMore: false };
         }
         if (browseMode === "metropolitan" || browseMode === "local-bodies") {
           const kind = browseMode === "metropolitan" ? "metropolitan_area" : "local_government";
@@ -184,11 +217,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }
 
       if (!needle && category === "political" && politicalLevel === "state") {
-        const { data, error } = await supabase.from("geographies").select(FIELDS)
-          .eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state")
-          .order("name", { ascending: true }).range(from, to);
-        if (error) throw error;
-        return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
+        const states = await fetchStatesWithCategoryChildren("political");
+        return { rows: states.slice(from, to + 1), hasMore: false };
       }
 
       if (category === "political" && !needle && politicalLevel === "parliamentary") {
