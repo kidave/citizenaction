@@ -800,59 +800,10 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           </ScrollArea>
         </aside>
 
-        <div className="order-0 flex min-h-14 min-w-0 shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2.5 sm:px-5 md:order-none md:col-start-2 md:row-start-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0"
-              onClick={goBack}
-              disabled={browseMode === "root" && browsePath.length === 0}
-              aria-label="Go back"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="shrink-0 text-sm font-medium text-muted-foreground">
-              {category === "political" ? "Explore Constituency" : "Explore"}
-            </span>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {category === "administrative" && (
-                <>
-                  <Button type="button" size="sm" variant={browseMode === "root" ? "secondary" : "outline"} onClick={backToStates}>States of India</Button>
-                  <Button type="button" size="sm" variant={browseMode === "all-districts" || browseMode === "state-districts" ? "secondary" : "outline"} onClick={() => exploreAll(browsePath[0]?.type === "state" ? "state-districts" : selected?.type === "state" ? "state-districts" : "all-districts")}>
-                    {browseMode === "state-districts" ? "Districts in " + (browsePath[0]?.name || "State") : selected?.type === "state" ? "Districts in " + selected.name : "Districts of India"}
-                  </Button>
-                </>
-              )}
-              {category === "political" && (
-                <>
-                  <Button type="button" size="sm" variant={politicalLevel === "parliamentary" ? "secondary" : "outline"} onClick={() => explorePoliticalLevel("parliamentary")}>
-                    Parliament{politicalState?.name ? " in " + politicalState.name : ""}
-                  </Button>
-                  <Button type="button" size="sm" variant={politicalLevel === "assembly" ? "secondary" : "outline"} onClick={() => explorePoliticalLevel("assembly")}>
-                    Assembly{politicalState?.name ? " in " + politicalState.name : ""}
-                  </Button>
-                </>
-              )}
-              {["local_government", "metropolitan_area"].includes(category) && (
-                (localBodyContext || selected?.type === "local_government") && ["local-bodies", "zones", "wards"].includes(browseMode) ? (
-                  <>
-                    {(!isLoadingLocalBodyChildren && localBodyChildAvailability?.hasZones) && <Button type="button" size="sm" variant={browseMode === "zones" ? "secondary" : "outline"} onClick={() => exploreAll("zones")}>Zones in {localBodyContext?.name || selected?.name || "Local Body"}</Button>}
-                    {(!isLoadingLocalBodyChildren && localBodyChildAvailability?.hasWards) && <Button type="button" size="sm" variant={browseMode === "wards" ? "secondary" : "outline"} onClick={() => exploreAll("wards")}>Wards in {localBodyContext?.name || selected?.name || "Local Body"}</Button>}
-                  </>
-                ) : (
-                  <>
-                    {(!politicalState || (!isLoadingLocalGovernmentAvailability && localGovernmentAvailability?.hasMetropolitanAreas)) && (
-                      <Button type="button" size="sm" variant={browseMode === "metropolitan" ? "secondary" : "outline"} onClick={() => exploreAll("metropolitan")}>Metropolitan Area{politicalState?.name ? " in " + politicalState.name : ""}</Button>
-                    )}
-                    {(!politicalState || (!isLoadingLocalGovernmentAvailability && localGovernmentAvailability?.hasLocalBodies)) && (
-                      <Button type="button" size="sm" variant={browseMode === "local-bodies" ? "secondary" : "outline"} onClick={() => exploreAll("local-bodies")}>Local Body{politicalState?.name ? " in " + politicalState.name : ""}</Button>
-                    )}
-                  </>
-                )
-              )}
-            </div>
-
+        <div className="order-0 flex min-h-14 min-w-0 items-center border-b px-4 py-2.5 sm:px-5 md:order-none md:col-start-2 md:row-start-1">
+          <span className="text-sm font-medium text-muted-foreground">
+            {category === "metropolitan_area" ? "Metropolitan areas across India" : selected?.name || "Select a boundary"}
+          </span>
         </div>
 
         <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-2 md:min-h-0 md:flex-none">
