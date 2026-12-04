@@ -8,8 +8,14 @@ export const GEOGRAPHY_BOUNDARY_CATEGORIES = [
   {
     value: "local_government",
     label: "Local Body",
-    description: "Municipal and civic boundaries",
-    types: ["metropolitan_area", "local_government", "zone", "ward"],
+    description: "State-level listing of local-government bodies and their zones and wards",
+    types: ["local_government", "zone", "ward"],
+  },
+  {
+    value: "metropolitan_area",
+    label: "Metropolitan",
+    description: "Metropolitan areas",
+    types: ["metropolitan_area"],
   },
   {
     value: "political",
