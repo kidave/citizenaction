@@ -669,7 +669,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       <DialogContent className="fixed inset-x-0 bottom-0 top-auto flex max-h-[80dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-y-auto rounded-t-2xl rounded-b-none p-4 sm:max-w-none">
         <DialogTitle>Filter boundaries</DialogTitle>
         <DialogDescription>Choose a boundary category and its level.</DialogDescription>
-        <Tabs value={category} onValueChange={(value) => { handleCategoryChange(value); setMobileFiltersOpen(false); }} className="w-full">
+        <Tabs value={category} onValueChange={(value) => handleCategoryChange(value)} className="w-full">
           <TabsList className="grid h-auto w-full grid-cols-2">
             {[
               { value: "administrative", label: "Administrative" },
