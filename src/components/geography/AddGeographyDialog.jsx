@@ -823,7 +823,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
           </ScrollArea>
         </aside>
 
-        <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:row-span-2 md:min-h-0 md:flex-none">
+        <main className="relative order-2 min-h-[180px] min-w-0 flex-1 overflow-hidden bg-muted/20 md:order-none md:col-start-2 md:row-start-1 md:min-h-0 md:flex-none">
           {mapRenderer === "tiles" ? (
             <GeographyTilesMap
               key="geography-hierarchy-map"
