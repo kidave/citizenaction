@@ -551,6 +551,26 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     ? selected
     : browsePath.find((item) => item.type === "state") || null;
   const localBodyContext = browsePath.find((item) => item.type === "local_government") || null;
+  const activeLocalBody = selected?.type === "local_government" ? selected : localBodyContext;
+  const { data: localBodyChildAvailability = null, isLoading: isLoadingLocalBodyChildren } = useQuery({
+    queryKey: ["geography-local-body-child-availability", activeLocalBody?.id],
+    enabled: open && category === "local_government" && Boolean(activeLocalBody?.id),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data: zones, error: zonesError } = await supabase.from("geographies")
+        .select("id").eq("parent_id", activeLocalBody.id).eq("type", "zone").eq("status", "active");
+      if (zonesError) throw zonesError;
+      const zoneIds = (zones || []).map((zone) => zone.id);
+      let wardsQuery = supabase.from("geographies").select("id")
+        .eq("type", "ward").eq("status", "active");
+      wardsQuery = zoneIds.length
+        ? wardsQuery.or(`parent_id.eq.${activeLocalBody.id},parent_id.in.(${zoneIds.join(",")})`)
+        : wardsQuery.eq("parent_id", activeLocalBody.id);
+      const { data: wards, error: wardsError } = await wardsQuery.limit(1);
+      if (wardsError) throw wardsError;
+      return { hasZones: Boolean(zones?.length), hasWards: Boolean(wards?.length) };
+    },
+  });
   // When a level button clears the active selection, retain its parent as
   // the camera focus so the child tiles remain framed by their containing area.
   const contextualMapFocus =
@@ -743,8 +763,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
               {category === "local_government" && (
                 (localBodyContext || selected?.type === "local_government") && ["local-bodies", "zones", "wards"].includes(browseMode) ? (
                   <>
-                    <Button type="button" size="sm" variant={browseMode === "zones" ? "secondary" : "outline"} onClick={() => exploreAll("zones")}>Zones in {localBodyContext?.name || selected?.name || "Local Body"}</Button>
-                    <Button type="button" size="sm" variant={browseMode === "wards" ? "secondary" : "outline"} onClick={() => exploreAll("wards")}>Wards in {localBodyContext?.name || selected?.name || "Local Body"}</Button>
+                    <Button type="button" size="sm" variant={browseMode === "zones" ? "secondary" : "outline"} disabled={isLoadingLocalBodyChildren || !localBodyChildAvailability?.hasZones} onClick={() => exploreAll("zones")}>Zones in {localBodyContext?.name || selected?.name || "Local Body"}{!isLoadingLocalBodyChildren && localBodyChildAvailability && !localBodyChildAvailability.hasZones ? " (No data)" : ""}</Button>
+                    <Button type="button" size="sm" variant={browseMode === "wards" ? "secondary" : "outline"} disabled={isLoadingLocalBodyChildren || !localBodyChildAvailability?.hasWards} onClick={() => exploreAll("wards")}>Wards in {localBodyContext?.name || selected?.name || "Local Body"}{!isLoadingLocalBodyChildren && localBodyChildAvailability && !localBodyChildAvailability.hasWards ? " (No data)" : ""}</Button>
                   </>
                 ) : (
                   <>
