@@ -89,6 +89,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const [politicalLevel, setPoliticalLevel] = useState("state");
   const [browseMode, setBrowseMode] = useState("root");
   const [politicalStateFilter, setPoliticalStateFilter] = useState("all");
+  const [administrativeLevel, setAdministrativeLevel] = useState("states");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [browsePath, setBrowsePath] = useState([]);
@@ -98,6 +99,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const loadMoreRef = useRef(null);
 
   const { data: relationships = [] } = useGovernanceGeography(targetId, open && !selectionOnly, entityType);
+  const { data: stateOptions = [] } = useQuery({ queryKey: ["geography-picker-state-options"], enabled: open, staleTime: 10 * 60 * 1000, queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,official_name,type,parent_id,status").eq("parent_id", DEFAULT_GEOGRAPHY_FOCUS_ID).eq("type", "state").eq("status", "active").order("name", { ascending: true }); if (error) throw error; return data || []; } });
   const { data: focusGeography = null } = useQuery({
     queryKey: ["geography-focus-dialog-selection", value],
     enabled: selectionOnly && Boolean(value),
@@ -123,6 +125,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     setPoliticalLevel("state");
     setBrowseMode("root");
     setPoliticalStateFilter("all");
+    setAdministrativeLevel("states");
     setSearch("");
     setBrowsePath([]);
     setSelected(currentGeography || null);
@@ -146,6 +149,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       category,
       politicalLevel,
       politicalStateFilter,
+      administrativeLevel,
       browseMode,
       search.trim(),
       browsePath.map((item) => item.id).join("/"),
