@@ -67,10 +67,18 @@ async function fetchStatesWithCategoryChildren(category) {
       .in("type", ["parliamentary_constituency", "assembly_constituency"]);
   }
 
-  const { data: children, error: childrenError } = await childrenQuery;
-  if (childrenError) throw childrenError;
+  const children = [];
+  const batchSize = 1000;
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await childrenQuery
+      .order("parent_id", { ascending: true })
+      .range(offset, offset + batchSize - 1);
+    if (error) throw error;
+    children.push(...(data || []));
+    if (!data || data.length < batchSize) break;
+  }
 
-  const stateIdsWithChildren = new Set((children || []).map((child) => child.parent_id));
+  const stateIdsWithChildren = new Set(children.map((child) => child.parent_id));
   return states.filter((state) => stateIdsWithChildren.has(state.id));
 }
 
