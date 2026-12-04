@@ -644,7 +644,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         </Tabs>
         {category === "administrative" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">States / UTs</span><Switch checked={administrativeLevel === "districts"} onCheckedChange={(checked) => { setAdministrativeLevel(checked ? "districts" : "states"); setSelected(null); setGeometry(null); setSearch(""); }} aria-label="Toggle between states and districts" /><span className="text-sm">Districts</span></div>}
         {category === "political" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Parliament</span><Switch checked={politicalLevel === "assembly"} onCheckedChange={(checked) => { setPoliticalLevel(checked ? "assembly" : "parliamentary"); setBrowseMode(checked ? "all-assembly" : "all-parliamentary"); resetActiveSelection(); setSearch(""); }} aria-label="Toggle between parliamentary and assembly constituencies" /><span className="text-sm">Assembly</span></div>}
-        {category === "local_government" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Zone</span><Switch checked={browseMode === "wards"} onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")} aria-label="Toggle between zones and wards" /><span className="text-sm">Ward</span></div>}
+        {category === "local_government" && <div className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm">Zone</span><Switch checked={browseMode === "wards"} disabled={!activeLocalBody} onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")} aria-label="Toggle between zones and wards" /><span className="text-sm">Ward</span></div>}
         <Button type="button" onClick={() => setMobileFiltersOpen(false)}>Apply filters</Button>
       </DialogContent>
     </Dialog>
@@ -757,7 +757,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                   <span className={browseMode !== "wards" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Zone</span>
                   <Switch
                     checked={browseMode === "wards"}
-                    onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")}
+                    disabled={!activeLocalBody}
+                    onCheckedChange={(checked) => exploreAll(checked ? "wards" : "zones")
                     aria-label="Toggle between zones and wards"
                   />
                   <span className={browseMode === "wards" ? "text-xs font-medium" : "text-xs text-muted-foreground"}>Ward</span>
