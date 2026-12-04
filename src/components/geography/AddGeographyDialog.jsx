@@ -576,22 +576,6 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       };
     },
   });
-  const { data: localBodyChildAvailability = null, isLoading: isLoadingLocalBodyChildren } = useQuery({
-    queryKey: ["geography-local-body-child-availability", activeLocalBody?.id],
-    enabled: open && category === "local_government" && Boolean(activeLocalBody?.id),
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const { data: zones, error: zonesError } = await supabase.from("geographies")
-        .select("id").eq("parent_id", activeLocalBody.id).eq("type", "zone").eq("status", "active");
-      if (zonesError) throw zonesError;
-      const zoneIds = (zones || []).map((zone) => zone.id);
-      const parentIds = [activeLocalBody.id, ...zoneIds];
-      const { data: wards, error: wardsError } = await supabase.from("geographies").select("id")
-        .in("parent_id", parentIds).eq("type", "ward").eq("status", "active").limit(1);
-      if (wardsError) throw wardsError;
-      return { hasZones: Boolean(zones?.length), hasWards: Boolean(wards?.length) };
-    },
-  });
   // When a level button clears the active selection, retain its parent as
   // the camera focus so the child tiles remain framed by their containing area.
   const globalState = stateOptions.find((state) => state.id === politicalStateFilter) || null;
