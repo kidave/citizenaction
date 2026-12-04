@@ -316,6 +316,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
 
   const selectGeography = async (item) => {
+    setMobileView("map");
     if (category === "local_government" && item.type === "local_government") {
       const { data: zones = [] } = await supabase.from("geographies").select("id")
         .eq("parent_id", item.id).eq("type", "zone").eq("status", "active");
@@ -688,7 +689,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const browserContent = (
       <div className={embedded
         ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
-        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
+        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
       }>
         <div className="order-1 flex min-w-0 items-center gap-2 border-b bg-background p-2 md:hidden">
           {category !== "metropolitan_area" && <Select value={politicalStateFilter} onValueChange={(value) => { setPoliticalStateFilter(value); setBrowsePath([]); setBrowseMode(category === "local_government" ? "local-bodies" : "root"); setSelected(null); setGeometry(null); setSearch(""); geometryRequestRef.current += 1; }}>
@@ -898,8 +899,8 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
         </main>
 
-        <div className="order-4 row-start-3 flex min-w-0 shrink-0 flex-col gap-2 border-t bg-background px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
-          <div className="min-w-0">
+        <div className="order-4 row-start-3 flex min-w-0 shrink-0 flex-row items-center justify-between gap-2 border-t bg-background px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
+          <div className="min-w-0 flex-1">
             {selected ? (
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <p className="truncate text-sm font-semibold">{label}</p>
