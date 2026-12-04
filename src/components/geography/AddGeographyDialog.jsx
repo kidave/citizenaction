@@ -633,9 +633,9 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       : category === "local_government"
         ? (politicalStateFilter === "all" ? "__all__" : politicalStateFilter)
         : "__all__";
-  const mapCategory = ["local_government", "metropolitan_area"].includes(category) && browseMode === "root" || category === "political" && politicalLevel === "state"
-    ? "administrative"
-    : category === "metropolitan_area" ? "local_government" : category;
+  const mapCategory = category === "metropolitan_area" || category === "local_government"
+    ? "local_government"
+    : category;
   const mapGeographyType = category === "political"
     ? politicalLevel === "parliamentary" ? "parliamentary_constituency" : "assembly_constituency"
     : category === "metropolitan_area" ? "metropolitan_area"
