@@ -731,9 +731,21 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
 
             </div>
-
-
-
+            {category === "political" && (
+              <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+                <Button type="button" size="sm" variant={politicalLevel === "parliamentary" ? "secondary" : "ghost"} onClick={() => { setPoliticalLevel("parliamentary"); setBrowseMode("all-parliamentary"); resetActiveSelection(); setSearch(""); }}>Parliament</Button>
+                <Button type="button" size="sm" variant={politicalLevel === "assembly" ? "secondary" : "ghost"} onClick={() => { setPoliticalLevel("assembly"); setBrowseMode("all-assembly"); resetActiveSelection(); setSearch(""); }}>Assembly</Button>
+              </div>
+            )}
+            {category === "local_government" && selected?.type === "local_government" && (
+              <div className="flex flex-wrap gap-2">
+                {localBodyChildAvailability?.hasZones && <Button type="button" size="sm" variant="outline" onClick={() => exploreAll("zones")}>Zones</Button>}
+                {localBodyChildAvailability?.hasWards && <Button type="button" size="sm" variant="outline" onClick={() => exploreAll("wards")}>Wards</Button>}
+              </div>
+            )}
+            {category === "local_government" && ["zones", "wards"].includes(browseMode) && (
+              <Button type="button" size="sm" variant="ghost" onClick={goBack}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>
+            )}
           </div>
 
           <ScrollArea className="min-h-0 flex-1">
