@@ -608,13 +608,14 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   });
   // When a level button clears the active selection, retain its parent as
   // the camera focus so the child tiles remain framed by their containing area.
+  const globalState = stateOptions.find((state) => state.id === politicalStateFilter) || null;
   const contextualMapFocus =
-    category === "political" && ["all-parliamentary", "all-assembly"].includes(browseMode)
-      ? politicalState
-      : category === "administrative" && browseMode === "state-districts"
-        ? politicalParent
-        : ["local_government", "metropolitan_area"].includes(category) && ["metropolitan", "local-bodies"].includes(browseMode)
-          ? politicalParent
+    category === "political" && politicalStateFilter !== "all"
+      ? globalState
+      : category === "administrative" && administrativeLevel === "districts" && politicalStateFilter !== "all"
+        ? globalState
+        : category === "local_government" && politicalStateFilter !== "all" && browseMode === "local-bodies"
+          ? globalState
           : category === "local_government" && ["zones", "wards"].includes(browseMode)
             ? localBodyContext
             : null;
