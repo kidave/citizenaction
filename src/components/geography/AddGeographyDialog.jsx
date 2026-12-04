@@ -679,7 +679,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                     geometryRequestRef.current += 1;
                   }}
                 >
-                  <SelectTrigger className={category === "administrative" && administrativeLevel === "districts" && politicalStateFilter === "all" ? "h-9 border-sky-500 bg-sky-50 text-sky-950 ring-1 ring-sky-500 dark:bg-sky-950/30 dark:text-sky-100" : "h-9"}>
+                  <SelectTrigger className={category === "administrative" && administrativeLevel === "districts" && politicalStateFilter === "all" ? "h-9 border-info bg-info/10 text-info ring-1 ring-info" : "h-9"}>
                     <SelectValue placeholder="All India" />
                   </SelectTrigger>
                   <SelectContent>
