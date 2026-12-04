@@ -179,19 +179,21 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }
 
       if (!needle && ["local_government", "metropolitan_area"].includes(category)) {
-        if (browseMode === "root") {
-          const states = await fetchStatesWithCategoryChildren(category);
-          return { rows: states.slice(from, to + 1), hasMore: false };
+        if (category === "metropolitan_area") {
+          const { data, error } = await supabase.from("geographies").select(FIELDS)
+            .eq("category", "local_government").eq("type", "metropolitan_area").eq("status", "active")
+            .order("name", { ascending: true }).range(from, to);
+          if (error) throw error;
+          return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
         }
-        if ((category === "metropolitan_area" && browseMode === "metropolitan") || (category === "local_government" && browseMode === "local-bodies")) {
-          const kind = category === "metropolitan_area" ? "metropolitan_area" : "local_government";
+        if (browseMode === "root" || browseMode === "local-bodies") {
           let localQuery = supabase.from("geographies").select(FIELDS)
-            .eq("category", "local_government")
-            .eq("type", kind).order("name", { ascending: true }).range(from, to);
-          if (parent?.id) localQuery = localQuery.eq("parent_id", parent.id);
+            .eq("category", "local_government").eq("type", "local_government").eq("status", "active")
+            .order("name", { ascending: true }).range(from, to);
+          if (politicalStateFilter !== "all") localQuery = localQuery.eq("parent_id", politicalStateFilter);
           const { data, error } = await localQuery;
           if (error) throw error;
-          return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
+          return { rows: data || [], hasMore: data?.length === PAGE_SIZE };
         }
         if (browseMode === "zones" || browseMode === "wards") {
           if (browseMode === "zones") {
