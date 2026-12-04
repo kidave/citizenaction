@@ -672,15 +672,51 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       }>
         <aside className="order-1 flex max-h-[43dvh] min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-3 md:max-h-none md:border-b-0 md:border-r">
           <div className="space-y-2 border-b p-3 sm:space-y-3 sm:p-4">
+            {category !== "metropolitan_area" && (
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">State / UT</label>
+                <Select
+                  value={politicalStateFilter}
+                  onValueChange={(value) => {
+                    setPoliticalStateFilter(value);
+                    setBrowsePath([]);
+                    setBrowseMode(category === "local_government" ? "local-bodies" : "root");
+                    setSelected(null);
+                    setGeometry(null);
+                    setSearch("");
+                    geometryRequestRef.current += 1;
+                  }}
+                >
+                  <SelectTrigger className={category === "administrative" && administrativeLevel === "districts" && politicalStateFilter === "all" ? "h-9 border-sky-500 bg-sky-50 text-sky-950 ring-1 ring-sky-500 dark:bg-sky-950/30 dark:text-sky-100" : "h-9"}>
+                    <SelectValue placeholder="All India" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All India</SelectItem>
+                    {stateOptions.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
               <TabsList className="grid h-10 w-full grid-cols-4">
-                {GEOGRAPHY_BOUNDARY_CATEGORIES.map((item) => (
+                {[
+                  { value: "administrative", label: "Administrative" },
+                  { value: "political", label: "Political" },
+                  { value: "local_government", label: "Local Body" },
+                  { value: "metropolitan_area", label: "Metropolitan" },
+                ].map((item) => (
                   <TabsTrigger key={item.value} value={item.value} className="px-2 text-xs sm:text-sm">
                     {item.label}
                   </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
+            {category === "administrative" && (
+              <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+                <Button type="button" size="sm" variant={administrativeLevel === "states" ? "secondary" : "ghost"} onClick={() => { setAdministrativeLevel("states"); setSelected(null); setGeometry(null); setSearch(""); }}>States / UTs</Button>
+                <Button type="button" size="sm" variant={administrativeLevel === "districts" ? "secondary" : "ghost"} onClick={() => { setAdministrativeLevel("districts"); setSelected(null); setGeometry(null); setSearch(""); }}>Districts</Button>
+              </div>
+            )}
 
             <div className="flex min-w-0 gap-2">
               <div className="relative min-w-0 flex-1">
