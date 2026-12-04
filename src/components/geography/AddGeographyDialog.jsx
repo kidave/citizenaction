@@ -397,30 +397,21 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   };
 
   const goBack = () => {
-    if (["all-districts", "all-parliamentary", "all-assembly", "metropolitan", "local-bodies"].includes(browseMode) && browsePath.length === 0) {
+    if (category === "local_government" && browseMode === "wards" && browsePath.some((item) => item.type === "zone")) {
+      setBrowsePath((path) => path.filter((item) => item.type !== "zone"));
+      setBrowseMode("zones");
+    } else if (category === "local_government" && ["zones", "wards"].includes(browseMode)) {
+      setBrowsePath([]);
+      setBrowseMode("local-bodies");
+    } else {
+      setBrowsePath([]);
       setBrowseMode("root");
-      setPoliticalLevel("state");
-      setSelected(null);
-      setGeometry(null);
-      setSearch("");
-      return;
     }
-    setBrowsePath((path) => path.slice(0, -1));
     setSelected(null);
     setGeometry(null);
     setLoadingGeometry(false);
+    setSearch("");
     geometryRequestRef.current += 1;
-    if (category === "local_government" && browseMode === "wards" && browsePath.some((item) => item.type === "zone")) {
-      setBrowsePath((path) => path.slice(0, -1)); setBrowseMode("zones");
-    } else if (category === "local_government" && ["zones", "wards"].includes(browseMode)) {
-      setBrowseMode("local-bodies");
-    } else {
-      setBrowseMode("root");
-      if (category === "political") {
-        setPoliticalLevel("state");
-        setPoliticalStateFilter("all");
-      }
-    }
   };
 
   const backToStates = () => {
@@ -434,9 +425,9 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const handleCategoryChange = (value) => {
     setCategory(value);
     setSearch("");
-    setBrowseMode("root");
-    setPoliticalLevel("state");
-    setPoliticalStateFilter("all");
+    setBrowseMode(value === "metropolitan_area" ? "metropolitan" : value === "local_government" ? "local-bodies" : value === "political" ? "all-parliamentary" : "root");
+    setPoliticalLevel(value === "political" ? "parliamentary" : "state");
+    setAdministrativeLevel("states");
     setBrowsePath([]);
     setSelected(null);
     setGeometry(null);
