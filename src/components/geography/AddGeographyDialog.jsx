@@ -60,8 +60,9 @@ async function fetchStatesWithCategoryChildren(category) {
     childrenQuery = childrenQuery.eq("type", "district")
       .or("category.eq.administrative,category.is.null");
   } else if (category === "local_government") {
-    childrenQuery = childrenQuery.eq("category", "local_government")
-      .in("type", ["metropolitan_area", "local_government"]);
+    childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "local_government");
+  } else if (category === "metropolitan_area") {
+    childrenQuery = childrenQuery.eq("category", "local_government").eq("type", "metropolitan_area");
   } else if (category === "political") {
     childrenQuery = childrenQuery.eq("category", "political")
       .in("type", ["parliamentary_constituency", "assembly_constituency"]);
@@ -177,13 +178,13 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
       }
 
-      if (!needle && category === "local_government") {
+      if (!needle && ["local_government", "metropolitan_area"].includes(category)) {
         if (browseMode === "root") {
-          const states = await fetchStatesWithCategoryChildren("local_government");
+          const states = await fetchStatesWithCategoryChildren(category);
           return { rows: states.slice(from, to + 1), hasMore: false };
         }
-        if (browseMode === "metropolitan" || browseMode === "local-bodies") {
-          const kind = browseMode === "metropolitan" ? "metropolitan_area" : "local_government";
+        if ((category === "metropolitan_area" && browseMode === "metropolitan") || (category === "local_government" && browseMode === "local-bodies")) {
+          const kind = category === "metropolitan_area" ? "metropolitan_area" : "local_government";
           let localQuery = supabase.from("geographies").select(FIELDS)
             .eq("category", "local_government")
             .eq("type", kind).order("name", { ascending: true }).range(from, to);
@@ -200,10 +201,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             if (error) throw error;
             return { rows: (data || []).filter((row) => row.status === "active"), hasMore: data?.length === PAGE_SIZE };
           }
+          const body = browsePath.find((entry) => entry.type === "local_government");
+          const zone = browsePath.find((entry) => entry.type === "zone");
           const { data: zones, error: zonesError } = await supabase.from("geographies")
-            .select("id").eq("parent_id", parent?.id).eq("type", "zone");
+            .select("id").eq("parent_id", body?.id || parent?.id).eq("type", "zone");
           if (zonesError) throw zonesError;
-          const parentIds = [parent?.id, ...(zones || []).map((zone) => zone.id)].filter(Boolean);
+          const parentIds = zone ? [zone.id] : [body?.id || parent?.id, ...(zones || []).map((zone) => zone.id)].filter(Boolean);
           const { data, error } = await supabase.from("geographies").select(FIELDS)
             .in("parent_id", parentIds).eq("type", "ward")
             .order("name", { ascending: true }).range(from, to);
@@ -304,6 +307,29 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
 
   const selectGeography = async (item) => {
+    if (["local_government", "metropolitan_area"].includes(category) && item.type === "state") {
+      setBrowsePath([item]); setBrowseMode(category === "metropolitan_area" ? "metropolitan" : "local-bodies");
+      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
+      geometryRequestRef.current += 1; return;
+    }
+    if (category === "local_government" && item.type === "local_government") {
+      const [{ data: zones, error: zonesError }, { data: wards, error: wardsError }] = await Promise.all([
+        supabase.from("geographies").select("id").eq("parent_id", item.id).eq("type", "zone").eq("status", "active").limit(1),
+        supabase.from("geographies").select("id").eq("parent_id", item.id).eq("type", "ward").eq("status", "active").limit(1),
+      ]);
+      if (zonesError) throw zonesError; if (wardsError) throw wardsError;
+      const state = browsePath.find((entry) => entry.type === "state");
+      setBrowsePath([...(state ? [state] : []), item]); setBrowseMode(zones?.length ? "zones" : "wards");
+      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
+      geometryRequestRef.current += 1; return;
+    }
+    if (category === "local_government" && item.type === "zone") {
+      const state = browsePath.find((entry) => entry.type === "state");
+      const body = browsePath.find((entry) => entry.type === "local_government");
+      setBrowsePath([...(state ? [state] : []), ...(body ? [body] : []), item]); setBrowseMode("wards");
+      setSelected(null); setGeometry(null); setLoadingGeometry(false); setSearch("");
+      geometryRequestRef.current += 1; return;
+    }
     const requestId = ++geometryRequestRef.current;
     setSelected(item);
     setGeometry(null);
@@ -392,7 +418,9 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
     setGeometry(null);
     setLoadingGeometry(false);
     geometryRequestRef.current += 1;
-    if (category === "local_government" && ["zones", "wards"].includes(browseMode)) {
+    if (category === "local_government" && browseMode === "wards" && browsePath.some((item) => item.type === "zone")) {
+      setBrowsePath((path) => path.slice(0, -1)); setBrowseMode("zones");
+    } else if (category === "local_government" && ["zones", "wards"].includes(browseMode)) {
       setBrowseMode("local-bodies");
     } else {
       setBrowseMode("root");
@@ -595,7 +623,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       ? politicalState
       : category === "administrative" && browseMode === "state-districts"
         ? politicalParent
-        : category === "local_government" && ["metropolitan", "local-bodies"].includes(browseMode)
+        : ["local_government", "metropolitan_area"].includes(category) && ["metropolitan", "local-bodies"].includes(browseMode)
           ? politicalParent
           : category === "local_government" && ["zones", "wards"].includes(browseMode)
             ? localBodyContext
@@ -617,11 +645,12 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
       : browseMode === "root" ? DEFAULT_GEOGRAPHY_FOCUS_ID
         : ["metropolitan", "local-bodies"].includes(browseMode) && !politicalParent ? "__all__"
           : politicalParent?.id || DEFAULT_GEOGRAPHY_FOCUS_ID;
-  const mapCategory = category === "local_government" && browseMode === "root" || category === "political" && politicalLevel === "state"
+  const mapCategory = ["local_government", "metropolitan_area"].includes(category) && browseMode === "root" || category === "political" && politicalLevel === "state"
     ? "administrative"
-    : category;
+    : category === "metropolitan_area" ? "local_government" : category;
   const mapGeographyType = category === "political"
     ? politicalLevel === "state" ? "state" : politicalLevel === "parliamentary" ? "parliamentary_constituency" : "assembly_constituency"
+    : category === "metropolitan_area" ? browseMode === "root" ? "state" : "metropolitan_area"
     : category === "administrative"
       ? browseMode === "all-districts" || browseMode === "state-districts" ? "district" : "state"
       : browseMode === "metropolitan" ? "metropolitan_area"
@@ -652,7 +681,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
         <aside className="order-1 flex max-h-[43dvh] min-h-0 shrink-0 flex-col border-b md:order-none md:col-start-1 md:row-start-1 md:row-span-3 md:max-h-none md:border-b-0 md:border-r">
           <div className="space-y-2 border-b p-3 sm:space-y-3 sm:p-4">
             <Tabs value={category} onValueChange={handleCategoryChange} className="w-full">
-              <TabsList className="grid h-10 w-full grid-cols-3">
+              <TabsList className="grid h-10 w-full grid-cols-4">
                 {GEOGRAPHY_BOUNDARY_CATEGORIES.map((item) => (
                   <TabsTrigger key={item.value} value={item.value} className="px-2 text-xs sm:text-sm">
                     {item.label}
@@ -777,7 +806,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
                   </Button>
                 </>
               )}
-              {category === "local_government" && (
+              {["local_government", "metropolitan_area"].includes(category) && (
                 (localBodyContext || selected?.type === "local_government") && ["local-bodies", "zones", "wards"].includes(browseMode) ? (
                   <>
                     {(!isLoadingLocalBodyChildren && localBodyChildAvailability?.hasZones) && <Button type="button" size="sm" variant={browseMode === "zones" ? "secondary" : "outline"} onClick={() => exploreAll("zones")}>Zones in {localBodyContext?.name || selected?.name || "Local Body"}</Button>}
