@@ -171,7 +171,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     enabled: Boolean(governance?.id),
     queryFn: async () => {
       const { data, error } = await supabase.from("position")
-        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geographies(name,official_name)")
+        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geographies(id,name,official_name,type,parent_id)")
         .eq("appointing_organization_id", governance.id)
         .order("name");
       if (error) throw error;
@@ -184,12 +184,29 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       return positions.map((item) => ({ ...item, appointment_history_count: counts.get(item.id) || 0 }));
     },
   });
+  const geographyFiltersQuery = useQuery({
+    queryKey: ["governance-position-geography-filters"],
+    enabled: Boolean(governance?.id),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("geographies")
+        .select("id,name,official_name,type,parent_id")
+        .in("type", ["state", "district"])
+        .eq("status", "active")
+        .order("name");
+      if (error) throw error;
+      return data || [];
+    },
+  });
+  const geographyFilterRows = geographyFiltersQuery.data || [];
+  const stateFilterRows = geographyFilterRows.filter((item) => item.type === "state");
+  const districtFilterRows = geographyFilterRows.filter((item) => item.type === "district" && (filterStateId === "all" || item.parent_id === filterStateId));
   const appointmentIds = appointments.map((item) => item.appointment_id || item.id).filter(Boolean);
   const appointmentLocationsQuery = useQuery({
     queryKey: ["governance-appointment-locations", governance?.id, appointmentIds.join(",")],
     enabled: appointmentIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("position_appointment").select("id,geography_id,address,lat,lng,official_phone,official_email,geographies(name,official_name)").in("id", appointmentIds);
+      const { data, error } = await supabase.from("position_appointment").select("id,geography_id,address,lat,lng,official_phone,official_email,geographies(id,name,official_name,type,parent_id)").in("id", appointmentIds);
       if (error) throw error;
       return data || [];
     },
@@ -354,8 +371,15 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     const needle = positionSearch.trim().toLowerCase();
     const matchesSearch = !needle || [item.position_name, item.person_name].some((value) => String(value || "").toLowerCase().includes(needle));
     const joined = item.started_at ? String(item.started_at).slice(0, 10) : "";
-    return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo));
+    const geography = item.geographies || null;
+    const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
+    const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
+    return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo)) && matchesState && matchesDistrict;
   });
+  const positionsPageCount = Math.max(1, Math.ceil(filteredPositions.length / positionsPageSize));
+  const paginatedPositions = filteredPositions.slice((positionsPage - 1) * positionsPageSize, positionsPage * positionsPageSize);
+  const activePositionFilters = Boolean(joinedFrom || joinedTo || filterStateId !== "all" || filterDistrictId !== "all");
+  const clearPositionFilters = () => { setJoinedFrom(""); setJoinedTo(""); setFilterStateId("all"); setFilterDistrictId("all"); setPositionsPage(1); };
   return (
     <div className="min-h-[calc(100vh-5.5rem)] bg-background">
       <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-5 sm:px-6 lg:px-8">
