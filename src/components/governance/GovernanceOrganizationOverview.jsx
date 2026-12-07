@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
@@ -156,6 +156,11 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const [filterStateId, setFilterStateId] = useState("all");
   const [filterDistrictId, setFilterDistrictId] = useState("all");
   const [positionsPage, setPositionsPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState(null);
+  const [contactDraft, setContactDraft] = useState("");
+  const [editingJoinedId, setEditingJoinedId] = useState(null);
+  const [joinedDraft, setJoinedDraft] = useState("");
   const positionsPageSize = 10;
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
   const [appointmentRecord, setAppointmentRecord] = useState(null);
@@ -461,53 +466,61 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
             </div>
-            <Popover>
-              <PopoverTrigger asChild>
+            <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+              <SheetTrigger asChild>
                 <Button type="button" variant={activePositionFilters ? "default" : "outline"} className="shrink-0 justify-center gap-2 font-normal">
                   <SlidersHorizontal className="h-4 w-4" />Filter
                   {activePositionFilters && <span className="rounded-full bg-background/20 px-1.5 text-xs">Active</span>}
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">Joining date</p>
-                  <Calendar
-                    mode="range"
-                    numberOfMonths={1}
-                    selected={{
-                      from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
-                      to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
-                    }}
-                    onSelect={(range) => {
-                      setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
-                      setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
-                      setPositionsPage(1);
-                    }}
-                  />
+              </SheetTrigger>
+              <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
+                <SheetHeader className="border-b pb-4">
+                  <SheetTitle>Filter positions</SheetTitle>
+                </SheetHeader>
+                <div className="space-y-5 py-5">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Joining date</p>
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={1}
+                      selected={{
+                        from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
+                        to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
+                      }}
+                      onSelect={(range) => {
+                        setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
+                        setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
+                        setPositionsPage(1);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">State / UT</p>
+                    <Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); setPositionsPage(1); }}>
+                      <SelectTrigger><SelectValue placeholder="All states / UTs" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All states / UTs</SelectItem>
+                        {stateFilterRows.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">District</p>
+                    <Select value={filterDistrictId} onValueChange={(value) => { setFilterDistrictId(value); setPositionsPage(1); }}>
+                      <SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All districts</SelectItem>
+                        {districtFilterRows.map((district) => <SelectItem key={district.id} value={district.id}>{district.official_name || district.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">State / UT</p>
-                  <Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); setPositionsPage(1); }}>
-                    <SelectTrigger><SelectValue placeholder="All states / UTs" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All states / UTs</SelectItem>
-                      {stateFilterRows.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                <div className="mt-auto flex justify-between gap-2 border-t pt-4">
+                  <Button type="button" variant="ghost" onClick={clearPositionFilters}>Clear filters</Button>
+                  <Button type="button" onClick={() => setFiltersOpen(false)}>Apply filters</Button>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">District</p>
-                  <Select value={filterDistrictId} onValueChange={(value) => { setFilterDistrictId(value); setPositionsPage(1); }}>
-                    <SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All districts</SelectItem>
-                      {districtFilterRows.map((district) => <SelectItem key={district.id} value={district.id}>{district.official_name || district.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {activePositionFilters && <Button type="button" variant="ghost" size="sm" onClick={clearPositionFilters}>Clear filters</Button>}
-              </PopoverContent>
-            </Popover>
+              </SheetContent>
+            </Sheet>
             {canEdit && <Button type="button" size="sm" className="shrink-0" onClick={() => onAddPosition?.(governance)}><Plus className="mr-2 h-4 w-4" />Add</Button>}
           </div>
           {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
@@ -558,10 +571,28 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             </div>
                           </TableCell>
                           <TableCell className="hidden max-w-[150px] lg:table-cell">
-                            {canEdit && item.appointment_id ? <Input defaultValue={item.official_phone || ""} aria-label="Edit appointment phone" className="h-8 min-w-[130px]" onBlur={(event) => { const value = event.target.value.trim(); if (value !== String(item.official_phone || "")) void saveInlinePositionField(item, "official_phone", value, "position_appointment"); }} /> : ((item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone) ? <a className="flex items-center gap-2 truncate text-sm text-muted-foreground hover:underline" href={`tel:${item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone}`}><Phone className="h-4 w-4 shrink-0" /><span className="truncate">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone}</span></a> : <span className="text-sm text-muted-foreground">—</span>)}
+                            {canEdit && item.appointment_id && editingContact === `${item.appointment_id}:phone` ? (
+                              <div className="space-y-2">
+                                <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" className="h-8 min-w-[130px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                <div className="flex items-center gap-1">
+                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><icon-placeholder /></Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                </div>
+                              </div>
+                            ) : <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { if (!canEdit || !item.appointment_id) return; setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }} title={canEdit ? "Double-click to edit" : undefined}>{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</button>}
                           </TableCell>
                           <TableCell className="hidden max-w-[190px] lg:table-cell">
-                            {canEdit && item.appointment_id ? <Input type="email" defaultValue={item.official_email || ""} aria-label="Edit appointment email" className="h-8 min-w-[160px]" onBlur={(event) => { const value = event.target.value.trim(); if (value !== String(item.official_email || "")) void saveInlinePositionField(item, "official_email", value, "position_appointment"); }} /> : ((item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email) ? <a className="flex items-center gap-2 truncate text-sm text-muted-foreground hover:underline" href={`mailto:${item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}`}><Mail className="h-4 w-4 shrink-0" /><span className="truncate">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}</span></a> : <span className="text-sm text-muted-foreground">—</span>)}
+                            {canEdit && item.appointment_id && editingContact === `${item.appointment_id}:email` ? (
+                              <div className="space-y-2">
+                                <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" className="h-8 min-w-[160px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                <div className="flex items-center gap-1">
+                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><icon-placeholder /></Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                </div>
+                              </div>
+                            ) : <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { if (!canEdit || !item.appointment_id) return; setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }} title={canEdit ? "Double-click to edit" : undefined}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</button>}
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
                             {item.address ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord({ ...item, address: item.appointment_address || item.address }); setAppointmentAddressOpen(true); }} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
@@ -569,7 +600,15 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
                             {(item.geographies?.official_name || item.geographies?.name) ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.official_name || item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.official_name || item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</TableCell>
+                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                            {canEdit && item.appointment_id && editingJoinedId === item.appointment_id ? (
+                              <div className="min-w-[150px] space-y-2">
+                                <Input type="date" value={joinedDraft} onChange={(event) => setJoinedDraft(event.target.value)} aria-label="Edit joining date" />
+                                <Button size="sm" className="w-full" onClick={async () => { await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: joinedDraft ? `${joinedDraft}T00:00:00Z` : null, p_ended_at: item.ended_at || null }); setEditingJoinedId(null); await query.refetch(); }}>Save</Button>
+                                <Button size="sm" variant="ghost" className="w-full" onClick={() => setEditingJoinedId(null)}>Cancel</Button>
+                              </div>
+                            ) : <button type="button" className="text-left" onClick={() => { if (!canEdit || !item.appointment_id) return; setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); }}>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</button>}
+                          </TableCell>
                           <TableCell>
                             {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onDeleted={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
                           </TableCell>
