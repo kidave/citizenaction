@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
@@ -430,32 +430,40 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" /></div>
-            <Popover>
-              <PopoverTrigger asChild>
+            <Sheet>
+              <SheetTrigger asChild>
                 <Button type="button" variant="outline" className="justify-start gap-2 font-normal sm:w-[320px]">
                   <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
                   {joinedFrom || joinedTo
                     ? `${joinedFrom ? new Date(joinedFrom + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "Start date"} – ${joinedTo ? new Date(joinedTo + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "End date"}`
                     : "Filter joined date"}
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto p-0">
-                <Calendar
-                  mode="range"
-                  numberOfMonths={2}
-                  selected={{
-                    from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
-                    to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
-                  }}
-                  onSelect={(range) => {
-                    setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
-                    setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
-                  }}
-                  initialFocus
-                />
-                {(joinedFrom || joinedTo) && <div className="border-t p-2"><Button type="button" variant="ghost" size="sm" onClick={() => { setJoinedFrom(""); setJoinedTo(""); }}>Clear dates</Button></div>}
-              </PopoverContent>
-            </Popover>
+              </SheetTrigger>
+              <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+                <SheetHeader className="border-b px-5 py-4 text-left">
+                  <SheetTitle>Filter positions</SheetTitle>
+                  <SheetDescription>Choose a joined-date range to narrow the appointments shown.</SheetDescription>
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto p-4">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={1}
+                    selected={{
+                      from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
+                      to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
+                    }}
+                    onSelect={(range) => {
+                      setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
+                      setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
+                    }}
+                  />
+                </div>
+                <SheetFooter className="flex-row justify-between border-t p-4">
+                  <Button type="button" variant="outline" onClick={() => { setJoinedFrom(""); setJoinedTo(""); }}>Clear dates</Button>
+                  <SheetClose asChild><Button type="button">Done</Button></SheetClose>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
           </div>
           {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
             <div className="overflow-hidden rounded-lg border">
@@ -511,7 +519,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {(item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email) ? <a className="flex items-center gap-2 truncate text-sm text-muted-foreground hover:underline" href={`mailto:${item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}`}><Mail className="h-4 w-4 shrink-0" /><span className="truncate">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}</span></a> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            {item.address ? <Tooltip><TooltipTrigger asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open address for ${item.position_name || "position"} in Google Maps`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
+                            {item.address ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord({ ...item, address: item.appointment_address || item.address }); setAppointmentAddressOpen(true); }} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
                             {(item.geographies?.official_name || item.geographies?.name) ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.official_name || item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.official_name || item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}

@@ -140,7 +140,7 @@ export default function GovernancePositionSheet({
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   const save = async () => {
-    if (!form.name.trim()) {
+    if (!isEditing && !form.name.trim()) {
       toast.error("Position name is required");
       return;
     }
@@ -150,7 +150,6 @@ export default function GovernancePositionSheet({
       const params = isEditing
         ? {
             p_position_id: record.id,
-            p_name: form.name.trim(),
             p_description: form.description.trim() || null,
             p_image_url: null,
             p_reports_to_position_id: form.reportsToPositionId || null,
@@ -215,9 +214,11 @@ export default function GovernancePositionSheet({
                   value={form.name}
                   onChange={(event) => setField("name", event.target.value)}
                   placeholder="e.g. Commissioner"
-                  disabled={loading}
-                  autoFocus
+                  disabled={loading || isEditing}
+                  readOnly={isEditing}
+                  autoFocus={!isEditing}
                 />
+                {isEditing && <p className="text-xs text-muted-foreground">Position names are managed separately. Edit the appointment to change its incumbent or dates.</p>}
               </div>
               <div className="flex min-h-9 items-center gap-2 rounded-md border px-3 py-2 sm:mb-0">
                 <Checkbox
