@@ -566,7 +566,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                     {positionView === "appointments" ? (
                     <TableRow><TableHead>Person</TableHead><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="hidden sm:table-cell">Joined</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
                   ) : (
-                    <TableRow><TableHead>Position</TableHead><TableHead>Incumbents</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                    <TableRow><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
                   )}
                   </TableHeader>
                   {positionView === "appointments" ? (
