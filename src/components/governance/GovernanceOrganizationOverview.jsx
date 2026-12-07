@@ -20,6 +20,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
+import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
@@ -520,7 +521,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredPositions.map((item) => {
+                    {paginatedPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
                       const personHref = item.person_slug ? `/person/${item.person_slug}` : null;
                       const vacant = item.is_vacant || !item.person_id;
@@ -576,6 +577,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           ) : (
             <EmptyState title={currentPositions.length ? "No matching positions" : "No positions found"} description={currentPositions.length ? "Try changing your search or date range." : canEdit ? "Add the first position for this organization." : "No positions have been recorded."} />
           )}
+          <GovernanceDirectoryPagination page={positionsPage} pageCount={positionsPageCount} total={filteredPositions.length} pageSize={positionsPageSize} onPageChange={setPositionsPage} />
         </section>
         <section className="space-y-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
