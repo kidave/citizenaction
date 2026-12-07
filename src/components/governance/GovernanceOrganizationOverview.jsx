@@ -473,12 +473,10 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
               <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
             </div>
             <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-              <SheetTrigger asChild>
-                <Tooltip><TooltipTrigger asChild><Button type="button" variant={activePositionFilters ? "default" : "outline"} size="icon" className="h-10 w-10 shrink-0" aria-label="Filter positions">
-                  <SlidersHorizontal className="h-4 w-4" />
-                  {activePositionFilters && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />}
-                </Button></TooltipTrigger><TooltipContent>Filter positions</TooltipContent></Tooltip>
-              </SheetTrigger>
+              <Tooltip><TooltipTrigger asChild><Button type="button" variant={activePositionFilters ? "default" : "outline"} size="icon" className="relative h-10 w-10 shrink-0" aria-label="Filter positions" onClick={() => setFiltersOpen(true)}>
+                <SlidersHorizontal className="h-4 w-4" />
+                {activePositionFilters && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />}
+              </Button></TooltipTrigger><TooltipContent>Filter positions</TooltipContent></Tooltip>
               <SheetContent side="right" className="flex h-full w-full flex-col gap-0 overflow-hidden sm:max-w-md">
                 <SheetHeader className="shrink-0 border-b pb-4">
                   <SheetTitle>Filter positions</SheetTitle>
@@ -573,14 +571,14 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {canEdit && item.appointment_id ? (
                               <Popover open={editingContact === `${item.appointment_id}:phone`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); } else setEditingContact(null); }}>
                                 <PopoverTrigger asChild>
-                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }} title="Double-click to edit">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</button>
+                                  <Tooltip><TooltipTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }}>{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || "—"}</button></TooltipTrigger><TooltipContent>Double-click to edit phone</TooltipContent></Tooltip>
                                 </PopoverTrigger>
                                 <PopoverContent align="start" className="w-72 space-y-3">
                                   <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                   <div className="flex items-center justify-end gap-1">
-                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", item.phone_source || "position_appointment"); setEditingContact(null); }}>Clear</Button>
                                     <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
-                                    <Button size="icon" className="h-8 w-8" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), item.phone_source || "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
                                   </div>
                                 </PopoverContent>
                               </Popover>
@@ -590,14 +588,14 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {canEdit && item.appointment_id ? (
                               <Popover open={editingContact === `${item.appointment_id}:email`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); } else setEditingContact(null); }}>
                                 <PopoverTrigger asChild>
-                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }} title="Double-click to edit">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</button>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || "—"}</button></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
                                 </PopoverTrigger>
                                 <PopoverContent align="start" className="w-80 space-y-3">
                                   <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                   <div className="flex items-center justify-end gap-1">
-                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", item.email_source || "position_appointment"); setEditingContact(null); }}>Clear</Button>
                                     <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
-                                    <Button size="icon" className="h-8 w-8" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), item.email_source || "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
                                   </div>
                                 </PopoverContent>
                               </Popover>
