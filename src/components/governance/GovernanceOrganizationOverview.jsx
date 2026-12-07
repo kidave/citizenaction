@@ -381,6 +381,15 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const paginatedPositions = filteredPositions.slice((positionsPage - 1) * positionsPageSize, positionsPage * positionsPageSize);
   const activePositionFilters = Boolean(joinedFrom || joinedTo || filterStateId !== "all" || filterDistrictId !== "all");
   const clearPositionFilters = () => { setJoinedFrom(""); setJoinedTo(""); setFilterStateId("all"); setFilterDistrictId("all"); setPositionsPage(1); };
+  const saveInlinePositionField = async (item, field, value, table = "position") => {
+    if (!canEdit) return;
+    const targetTable = table === "position_appointment" && item.appointment_id ? "position_appointment" : "position";
+    const targetId = targetTable === "position_appointment" ? item.appointment_id : item.position_id;
+    const { error } = await supabase.from(targetTable).update({ [field]: value || null }).eq("id", targetId);
+    if (error) { toast.error(error.message || "Unable to save changes"); return; }
+    toast.success("Changes saved");
+    await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]);
+  };
   return (
     <div className="min-h-[calc(100vh-5.5rem)] bg-background">
       <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-5 sm:px-6 lg:px-8">
@@ -528,14 +537,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>
                           <TableCell className="max-w-[280px]">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="min-w-0">
-                                  {positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent>{item.position_name || "Position"}</TooltipContent>
-                            </Tooltip>
+                            {canEdit ? <Input defaultValue={item.position_name || ""} aria-label="Edit position name" className="h-8 min-w-[150px] font-medium" onBlur={(event) => { const value = event.target.value.trim(); if (value && value !== item.position_name) void saveInlinePositionField(item, "name", value); }} /> : (
+                              <Tooltip><TooltipTrigger asChild><div className="min-w-0">{positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}</div></TooltipTrigger><TooltipContent>{item.position_name || "Position"}</TooltipContent></Tooltip>
+                            )}
                           </TableCell>
                           <TableCell className="max-w-[220px]">
                             <div className="flex min-w-0 items-center gap-2">
@@ -563,7 +567,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
                             {(item.geographies?.official_name || item.geographies?.name) ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.official_name || item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.official_name || item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</TableCell>
+                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                            {canEdit && item.appointment_id ? <Input type="date" defaultValue={item.started_at ? String(item.started_at).slice(0, 10) : ""} aria-label="Edit joining date" className="h-8 min-w-[132px]" onBlur={(event) => { const value = event.target.value; if (value !== String(item.started_at || "").slice(0, 10)) void saveInlinePositionField(item, "started_at", value, "position_appointment"); }} /> : (vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at))}
+                          </TableCell>
                           <TableCell>
                             {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onDeleted={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
                           </TableCell>
