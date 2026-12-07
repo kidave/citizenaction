@@ -200,8 +200,16 @@ export default function GovernanceAppointmentDialog({
           p_ended_at: endedAt ? `${endedAt}T23:59:59.999Z` : null,
         });
         if (error) throw error;
-        toast.success("Appointment dates updated");
-        await onSaved?.({ ...record, started_at: startedAt, ended_at: endedAt || null });
+        const { error: contactError } = await supabase
+          .from("position_appointment")
+          .update({
+            official_phone: officialPhone.trim() || null,
+            official_email: officialEmail.trim() || null,
+          })
+          .eq("id", appointmentId);
+        if (contactError) throw contactError;
+        toast.success("Appointment updated");
+        await onSaved?.({ ...record, started_at: startedAt, ended_at: endedAt || null, official_phone: officialPhone.trim() || null, official_email: officialEmail.trim() || null });
         onOpenChange?.(false);
         return;
       }
@@ -389,6 +397,30 @@ export default function GovernanceAppointmentDialog({
                   <p className="text-xs text-muted-foreground">Leave blank while the appointment is ongoing. Enter an end date explicitly when it ends; today is not assumed.</p>
                 </div>
               </div>
+                {isEditing && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label>Official phone</Label>
+                      <Input
+                        type="tel"
+                        value={officialPhone}
+                        onChange={(event) => setOfficialPhone(event.target.value)}
+                        disabled={saving}
+                        placeholder="Phone number"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Official email</Label>
+                      <Input
+                        type="email"
+                        value={officialEmail}
+                        onChange={(event) => setOfficialEmail(event.target.value)}
+                        disabled={saving}
+                        placeholder="Email address"
+                      />
+                    </div>
+                  </div>
+                )}
             </div>
           )}
         </div>
