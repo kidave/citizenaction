@@ -20,6 +20,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
@@ -493,9 +494,10 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         <section className="space-y-3">
           <h2 className="sr-only">Roles and appointments</h2>
           <div className="flex min-w-0 items-center gap-2">
-            <div className="inline-flex shrink-0 rounded-md border p-1" role="group" aria-label="Directory view">
-              <Button type="button" size="sm" variant={positionView === "positions" ? "secondary" : "ghost"} onClick={() => { setPositionView("positions"); setPositionsPage(1); }}>Positions</Button>
-              <Button type="button" size="sm" variant={positionView === "appointments" ? "secondary" : "ghost"} onClick={() => { setPositionView("appointments"); setPositionsPage(1); }}>Appointments</Button>
+            <div className="flex shrink-0 items-center gap-2 rounded-md border px-3 py-2">
+              <span className={`text-sm ${positionView === "appointments" ? "font-medium text-foreground" : "text-muted-foreground"}`}>Appointments</span>
+              <Switch checked={positionView === "positions"} onCheckedChange={(checked) => { setPositionView(checked ? "positions" : "appointments"); setPositionsPage(1); }} aria-label="Switch between Appointments and Positions" />
+              <span className={`text-sm ${positionView === "positions" ? "font-medium text-foreground" : "text-muted-foreground"}`}>Positions</span>
             </div>
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -656,11 +658,36 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                   <TableBody>
                     {paginatedPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
+                      const boundaryName = item.geographies?.official_name || item.geographies?.name;
+                      const startEdit = (field) => { setEditingContact(`position:${item.position_id}:${field}`); setContactDraft(item[field] || ""); };
                       return <TableRow key={item.position_id}>
-                        <TableCell className="max-w-[280px]"><div className="truncate font-medium">{positionHref ? <Link href={positionHref} className="hover:underline">{item.position_name || "Position"}</Link> : item.position_name || "Position"}</div></TableCell>
-                        <TableCell>{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : <span className="text-muted-foreground">Vacant</span>}</TableCell>
-                        <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{item.official_phone || "—"}</TableCell><TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{item.official_email || "—"}</TableCell><TableCell className="hidden md:table-cell text-sm text-muted-foreground">{item.address || "—"}</TableCell><TableCell className="hidden xl:table-cell text-sm text-muted-foreground">{item.geographies?.official_name || item.geographies?.name || "—"}</TableCell>
-                        <TableCell>{canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
+                        <TableCell className="max-w-[280px]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Avatar className="h-8 w-8 shrink-0 rounded-md">
+                              <AvatarImage src={item.image_url || undefined} alt="" />
+                              <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(item.position_name)}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              {positionHref ? <Link href={positionHref} className="block truncate text-sm font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate text-sm font-medium">{item.position_name || "Position"}</span>}
+                              <span className="text-xs text-muted-foreground">{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : "Vacant"}</span>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell max-w-[150px]">
+                          {canEdit ? <Popover open={editingContact === `position:${item.position_id}:official_phone`} onOpenChange={(open) => open ? startEdit("official_phone") : setEditingContact(null)}>
+                            <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground">{item.official_phone || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Edit position phone</TooltipContent></Tooltip>
+                            <PopoverContent align="start" className="w-72 space-y-3"><Input autoFocus value={contactDraft} aria-label="Edit position phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
+                          </Popover> : <span className="text-sm text-muted-foreground">{item.official_phone || "—"}</span>}
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell max-w-[190px]">
+                          {canEdit ? <Popover open={editingContact === `position:${item.position_id}:official_email`} onOpenChange={(open) => open ? startEdit("official_email") : setEditingContact(null)}>
+                            <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground">{item.official_email || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Edit position email</TooltipContent></Tooltip>
+                            <PopoverContent align="start" className="w-80 space-y-3"><Input autoFocus type="email" value={contactDraft} aria-label="Edit position email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
+                          </Popover> : <span className="text-sm text-muted-foreground">{item.official_email || "—"}</span>}
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell max-w-[190px]"><span className="block truncate text-sm text-muted-foreground">{item.address || "—"}</span></TableCell>
+                        <TableCell className="hidden xl:table-cell max-w-[190px]"><span className="block truncate text-sm text-muted-foreground">{boundaryName || "—"}</span></TableCell>
+                        <TableCell className="w-12">{canEdit ? <GovernanceCardActions onEdit={() => onEditPosition?.(item)} editLabel="Edit position" onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
                       </TableRow>;
                     })}
                   </TableBody>
