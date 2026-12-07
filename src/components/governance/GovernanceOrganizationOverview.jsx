@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Building2, CalendarDays, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe } from "lucide-react";
+import { Building2, CalendarDays, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe, SlidersHorizontal } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
@@ -151,6 +153,10 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const [positionSearch, setPositionSearch] = useState("");
   const [joinedFrom, setJoinedFrom] = useState("");
   const [joinedTo, setJoinedTo] = useState("");
+  const [filterStateId, setFilterStateId] = useState("all");
+  const [filterDistrictId, setFilterDistrictId] = useState("all");
+  const [positionsPage, setPositionsPage] = useState(1);
+  const positionsPageSize = 10;
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
   const [appointmentRecord, setAppointmentRecord] = useState(null);
   const [appointmentPositionId, setAppointmentPositionId] = useState(null);
