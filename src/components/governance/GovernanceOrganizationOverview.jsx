@@ -585,9 +585,8 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                 <TableCell className="hidden max-w-[190px] lg:table-cell">
                             {canEdit && item.appointment_id ? (
                               <Popover open={editingContact === `${item.appointment_id}:email`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); } else setEditingContact(null); }}>
-                                <PopoverTrigger asChild>
-                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || "—"}</button></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
-                                </PopoverTrigger>
+                                <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
                                 <PopoverContent align="start" className="w-80 space-y-3">
                                   <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                   <div className="flex items-center justify-end gap-1">
