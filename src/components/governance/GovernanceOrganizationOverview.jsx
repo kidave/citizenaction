@@ -449,43 +449,59 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           <GovernanceResources title="Media and documents" governanceId={governance?.id} attachments={organizationResources.attachments} links={[]} canEdit={canEdit} showEmptyStateWhenEmpty onChanged={() => organizationResourcesQuery.refetch()} />
         </section>
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold">Positions</h2>
-              <p className="text-sm text-muted-foreground">Only positions belonging directly to this organization.</p>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
             </div>
-            {canEdit && <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" onClick={() => onAddPosition?.(governance)}><Plus className="mr-2 h-4 w-4" />Add position</Button>
-            </div>}
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" /></div>
             <Popover>
               <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="justify-start gap-2 font-normal sm:w-[320px]">
-                  <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  {joinedFrom || joinedTo
-                    ? `${joinedFrom ? new Date(joinedFrom + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "Start date"} – ${joinedTo ? new Date(joinedTo + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "End date"}`
-                    : "Filter joined date"}
+                <Button type="button" variant={activePositionFilters ? "default" : "outline"} className="shrink-0 justify-center gap-2 font-normal">
+                  <SlidersHorizontal className="h-4 w-4" />Filter
+                  {activePositionFilters && <span className="rounded-full bg-background/20 px-1.5 text-xs">Active</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto p-0">
-                <Calendar
-                  mode="range"
-                  numberOfMonths={2}
-                  selected={{
-                    from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
-                    to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
-                  }}
-                  onSelect={(range) => {
-                    setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
-                    setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
-                  }}
-                  initialFocus
-                />
-                {(joinedFrom || joinedTo) && <div className="border-t p-2"><Button type="button" variant="ghost" size="sm" onClick={() => { setJoinedFrom(""); setJoinedTo(""); }}>Clear dates</Button></div>}
+              <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Joining date</p>
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={1}
+                    selected={{
+                      from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
+                      to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
+                    }}
+                    onSelect={(range) => {
+                      setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
+                      setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
+                      setPositionsPage(1);
+                    }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">State / UT</p>
+                  <Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); setPositionsPage(1); }}>
+                    <SelectTrigger><SelectValue placeholder="All states / UTs" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All states / UTs</SelectItem>
+                      {stateFilterRows.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">District</p>
+                  <Select value={filterDistrictId} onValueChange={(value) => { setFilterDistrictId(value); setPositionsPage(1); }}>
+                    <SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All districts</SelectItem>
+                      {districtFilterRows.map((district) => <SelectItem key={district.id} value={district.id}>{district.official_name || district.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {activePositionFilters && <Button type="button" variant="ghost" size="sm" onClick={clearPositionFilters}>Clear filters</Button>}
               </PopoverContent>
             </Popover>
+            {canEdit && <Button type="button" size="sm" className="shrink-0" onClick={() => onAddPosition?.(governance)}><Plus className="mr-2 h-4 w-4" />Add</Button>}
           </div>
           {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
             <div className="overflow-hidden rounded-lg border">
