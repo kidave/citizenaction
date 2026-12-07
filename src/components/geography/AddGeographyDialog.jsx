@@ -905,7 +905,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             )}
           </div>
 
-          <div className="flex min-w-0 items-center justify-end gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 md:w-auto md:flex-nowrap md:justify-end">
             <div className="flex shrink-0 items-center rounded-md border p-0.5 md:hidden" role="group" aria-label="Boundary view"><Button type="button" size="sm" variant={mobileView === "map" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("map")} aria-pressed={mobileView === "map"}><Map className="h-4 w-4" /><span>Map</span></Button><Button type="button" size="sm" variant={mobileView === "list" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("list")} aria-pressed={mobileView === "list"}><ListIcon className="h-4 w-4" /><span>List</span></Button></div>
           {!embedded && <div className="flex shrink-0 gap-2">
             <Button
