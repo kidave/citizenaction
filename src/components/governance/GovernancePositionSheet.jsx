@@ -215,9 +215,11 @@ export default function GovernancePositionSheet({
                   value={form.name}
                   onChange={(event) => setField("name", event.target.value)}
                   placeholder="e.g. Commissioner"
-                  disabled={loading}
-                  autoFocus
+                  disabled={loading || isEditing}
+                  readOnly={isEditing}
+                  autoFocus={!isEditing}
                 />
+                {isEditing && <p className="text-xs text-muted-foreground">Position names are managed separately. Edit the appointment to change the current person or service dates.</p>}
               </div>
               <div className="flex min-h-9 items-center gap-2 rounded-md border px-3 py-2 sm:mb-0">
                 <Checkbox

@@ -70,7 +70,6 @@ export default function GovernanceResources({
         governance_id: governanceId,
         storage_path: item.storage_path,
         public_url: item.public_url,
-        preview_url: item.preview_url || null,
         thumbnail_path: item.thumbnail_path || null,
         thumbnail_url: item.thumbnail_url || null,
         file_name: item.file_name,

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Building2, CalendarDays, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe, SlidersHorizontal, Check } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
@@ -149,8 +153,18 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const organizations = query.data?.organizations || [];
   const appointments = query.data?.appointments || [];
   const [positionSearch, setPositionSearch] = useState("");
+  const [positionView, setPositionView] = useState("appointments");
   const [joinedFrom, setJoinedFrom] = useState("");
   const [joinedTo, setJoinedTo] = useState("");
+  const [filterStateId, setFilterStateId] = useState("all");
+  const [filterDistrictId, setFilterDistrictId] = useState("all");
+  const [positionsPage, setPositionsPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState(null);
+  const [contactDraft, setContactDraft] = useState("");
+  const [editingJoinedId, setEditingJoinedId] = useState(null);
+  const [joinedDraft, setJoinedDraft] = useState("");
+  const positionsPageSize = 10;
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
   const [appointmentRecord, setAppointmentRecord] = useState(null);
   const [appointmentPositionId, setAppointmentPositionId] = useState(null);
@@ -165,7 +179,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     enabled: Boolean(governance?.id),
     queryFn: async () => {
       const { data, error } = await supabase.from("position")
-        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geographies(name,official_name)")
+        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geographies(id,name,official_name,type,parent_id)")
         .eq("appointing_organization_id", governance.id)
         .order("name");
       if (error) throw error;
@@ -178,12 +192,29 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       return positions.map((item) => ({ ...item, appointment_history_count: counts.get(item.id) || 0 }));
     },
   });
+  const geographyFiltersQuery = useQuery({
+    queryKey: ["governance-position-geography-filters"],
+    enabled: Boolean(governance?.id),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("geographies")
+        .select("id,name,official_name,type,parent_id")
+        .in("type", ["state", "district"])
+        .eq("status", "active")
+        .order("name");
+      if (error) throw error;
+      return data || [];
+    },
+  });
+  const geographyFilterRows = geographyFiltersQuery.data || [];
+  const stateFilterRows = geographyFilterRows.filter((item) => item.type === "state");
+  const districtFilterRows = geographyFilterRows.filter((item) => item.type === "district" && (filterStateId === "all" || item.parent_id === filterStateId));
   const appointmentIds = appointments.map((item) => item.appointment_id || item.id).filter(Boolean);
   const appointmentLocationsQuery = useQuery({
     queryKey: ["governance-appointment-locations", governance?.id, appointmentIds.join(",")],
     enabled: appointmentIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("position_appointment").select("id,geography_id,address,lat,lng,official_phone,official_email,geographies(name,official_name)").in("id", appointmentIds);
+      const { data, error } = await supabase.from("position_appointment").select("id,geography_id,address,lat,lng,official_phone,official_email,geographies(id,name,official_name,type,parent_id)").in("id", appointmentIds);
       if (error) throw error;
       return data || [];
     },
@@ -302,8 +333,8 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       lng: position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
       geography_id: position.geography_id || locationData?.geography_id || null,
       geographies: position.geographies || locationData?.geographies || null,
-      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.phone || null,
-      official_email: position.official_email || position.metadata?.official_email || locationData?.email || null,
+      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+      official_email: position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
     };
     if (!currentAppointments.length) {
       return [{
@@ -334,22 +365,67 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         organization_slug: governance?.slug,
         appointment_id: appointmentId,
         address: appointmentLocation.address || appointment.address || position.address || locationData?.address || null,
+        address_source: appointmentLocation.address || appointment.address ? "position_appointment" : position.address ? "position" : locationData?.address ? "governance" : "position_appointment",
         lat: appointmentLocation.lat ?? appointment.lat ?? position.lat ?? position.metadata?.office_lat ?? locationData?.lat ?? locationData?.metadata?.office_lat ?? null,
         lng: appointmentLocation.lng ?? appointment.lng ?? position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
         geography_id: appointmentLocation.geography_id || appointment.geography_id || position.geography_id || locationData?.geography_id || null,
         geographies: appointmentLocation.geographies || appointment.geographies || position.geographies || locationData?.geographies || null,
-        official_phone: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone || position.official_phone || position.metadata?.official_phone || locationData?.phone || null,
-        official_email: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email || position.official_email || position.metadata?.official_email || locationData?.email || null,
+        boundary_source: appointmentLocation.geography_id || appointment.geography_id ? "position_appointment" : position.geography_id ? "position" : locationData?.geography_id ? "governance" : "position_appointment",
+        official_phone: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone || position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+        official_email: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email || position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
+        phone_source: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone ? "position_appointment" : position.official_phone || position.metadata?.official_phone ? "position" : locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone ? "governance" : "position_appointment",
+        email_source: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email ? "position_appointment" : position.official_email || position.metadata?.official_email ? "position" : locationData?.metadata?.official_email || locationData?.official_email || locationData?.email ? "governance" : "position_appointment",
         is_vacant: false,
       };
     });
+  });
+  const positionRows = (positionsQuery.data || []).map((position) => {
+    const incumbents = currentPositions.filter((item) => item.position_id === position.id && !item.is_vacant && item.person_id);
+    return {
+      ...position,
+      position_id: position.id,
+      position_name: position.name,
+      position_slug: position.slug,
+      organization_slug: governance?.slug,
+      incumbent_count: incumbents.length,
+      address: position.address || locationData?.address || null,
+      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+      official_email: position.official_email || position.metadata?.official_email || locationData?.official_email || locationData?.email || null,
+      geographies: position.geographies || locationData?.geographies || null,
+    };
   });
   const filteredPositions = currentPositions.filter((item) => {
     const needle = positionSearch.trim().toLowerCase();
     const matchesSearch = !needle || [item.position_name, item.person_name].some((value) => String(value || "").toLowerCase().includes(needle));
     const joined = item.started_at ? String(item.started_at).slice(0, 10) : "";
-    return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo));
+    const geography = item.geographies || null;
+    const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
+    const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
+    return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo)) && matchesState && matchesDistrict;
   });
+  const filteredPositionRows = positionRows.filter((item) => {
+    const needle = positionSearch.trim().toLowerCase();
+    const matchesSearch = !needle || String(item.position_name || "").toLowerCase().includes(needle);
+    const geography = item.geographies || null;
+    const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
+    const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
+    return matchesSearch && matchesState && matchesDistrict;
+  });
+  const displayedRows = positionView === "positions" ? filteredPositionRows : filteredPositions;
+  const positionsPageCount = Math.max(1, Math.ceil(displayedRows.length / positionsPageSize));
+  const paginatedPositions = displayedRows.slice((positionsPage - 1) * positionsPageSize, positionsPage * positionsPageSize);
+  const activePositionFilters = Boolean(joinedFrom || joinedTo || filterStateId !== "all" || filterDistrictId !== "all");
+  const clearPositionFilters = () => { setJoinedFrom(""); setJoinedTo(""); setFilterStateId("all"); setFilterDistrictId("all"); setPositionsPage(1); };
+  const saveInlinePositionField = async (item, field, value, table = "position") => {
+    if (!canEdit) return;
+    const targetTable = table;
+    const targetId = targetTable === "position_appointment" ? item.appointment_id : targetTable === "governance" ? governance?.id : item.position_id;
+    if (!targetId) { toast.error("No editable record is available for this value"); return; }
+    const { error } = await supabase.from(targetTable).update({ [field]: value || null }).eq("id", targetId);
+    if (error) { toast.error(error.message || "Unable to save changes"); return; }
+    toast.success("Changes saved");
+    await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]);
+  };
   return (
     <div className="min-h-[calc(100vh-5.5rem)] bg-background">
       <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-5 sm:px-6 lg:px-8">
@@ -415,81 +491,92 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           </Card>
         </section>
 
-        <section className="pt-5">
-          <GovernanceResources title="Media and documents" governanceId={governance?.id} attachments={organizationResources.attachments} links={[]} canEdit={canEdit} showEmptyStateWhenEmpty onChanged={() => organizationResourcesQuery.refetch()} />
-        </section>
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold">Positions</h2>
-              <p className="text-sm text-muted-foreground">Only positions belonging directly to this organization.</p>
+          <h2 className="sr-only">Roles and appointments</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 rounded-md border px-3 py-2">
+              <span className={`text-sm ${positionView === "appointments" ? "font-medium text-foreground" : "text-muted-foreground"}`}>Appointments</span>
+              <Switch checked={positionView === "positions"} onCheckedChange={(checked) => { setPositionView(checked ? "positions" : "appointments"); setPositionsPage(1); }} aria-label="Switch between Appointments and Positions" />
+              <span className={`text-sm ${positionView === "positions" ? "font-medium text-foreground" : "text-muted-foreground"}`}>Positions</span>
             </div>
-            {canEdit && <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" onClick={() => onAddPosition?.(governance)}><Plus className="mr-2 h-4 w-4" />Add position</Button>
-            </div>}
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
+            </div>
+            <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+              <Tooltip><TooltipTrigger asChild><Button type="button" variant={activePositionFilters ? "default" : "outline"} size="icon" className="relative h-10 w-10 shrink-0" aria-label="Filter positions" onClick={() => setFiltersOpen(true)}>
+                <SlidersHorizontal className="h-4 w-4" />
+                {activePositionFilters && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />}
+              </Button></TooltipTrigger><TooltipContent>Filter positions</TooltipContent></Tooltip>
+              <SheetContent side="right" className="flex h-full w-full flex-col gap-0 overflow-hidden sm:max-w-md">
+                <SheetHeader className="shrink-0 border-b pb-4">
+                  <SheetTitle>Filter positions</SheetTitle>
+                </SheetHeader>
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-5">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Joining date</p>
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={1}
+                      selected={{
+                        from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
+                        to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
+                      }}
+                      onSelect={(range) => {
+                        setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
+                        setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
+                        setPositionsPage(1);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">State / UT</p>
+                    <Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); setPositionsPage(1); }}>
+                      <SelectTrigger><SelectValue placeholder="All states / UTs" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All states / UTs</SelectItem>
+                        {stateFilterRows.map((state) => <SelectItem key={state.id} value={state.id}>{state.official_name || state.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">District</p>
+                    <Select value={filterDistrictId} onValueChange={(value) => { setFilterDistrictId(value); setPositionsPage(1); }}>
+                      <SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All districts</SelectItem>
+                        {districtFilterRows.map((district) => <SelectItem key={district.id} value={district.id}>{district.official_name || district.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="mt-auto flex shrink-0 justify-between gap-2 border-t bg-background pt-4">
+                  <Button type="button" variant="ghost" onClick={clearPositionFilters}>Clear filters</Button>
+                  <Button type="button" onClick={() => setFiltersOpen(false)}>Apply filters</Button>
+                </div>
+              </SheetContent>
+            </Sheet>
+            {canEdit && <Tooltip><TooltipTrigger asChild><Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" aria-label="Add position" onClick={() => onAddPosition?.(governance)}><Plus className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>Add position</TooltipContent></Tooltip>}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" /></div>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="justify-start gap-2 font-normal sm:w-[320px]">
-                  <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  {joinedFrom || joinedTo
-                    ? `${joinedFrom ? new Date(joinedFrom + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "Start date"} – ${joinedTo ? new Date(joinedTo + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "End date"}`
-                    : "Filter joined date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto p-0">
-                <Calendar
-                  mode="range"
-                  numberOfMonths={2}
-                  selected={{
-                    from: joinedFrom ? new Date(joinedFrom + "T12:00:00") : undefined,
-                    to: joinedTo ? new Date(joinedTo + "T12:00:00") : undefined,
-                  }}
-                  onSelect={(range) => {
-                    setJoinedFrom(range?.from ? `${range.from.getFullYear()}-${String(range.from.getMonth() + 1).padStart(2, "0")}-${String(range.from.getDate()).padStart(2, "0")}` : "");
-                    setJoinedTo(range?.to ? `${range.to.getFullYear()}-${String(range.to.getMonth() + 1).padStart(2, "0")}-${String(range.to.getDate()).padStart(2, "0")}` : "");
-                  }}
-                  initialFocus
-                />
-                {(joinedFrom || joinedTo) && <div className="border-t p-2"><Button type="button" variant="ghost" size="sm" onClick={() => { setJoinedFrom(""); setJoinedTo(""); }}>Clear dates</Button></div>}
-              </PopoverContent>
-            </Popover>
-          </div>
-          {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
+          {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : displayedRows.length ? (
             <div className="overflow-hidden rounded-lg border">
               <TooltipProvider>
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Position</TableHead>
-                      <TableHead>Current person</TableHead>
-                      <TableHead className="hidden lg:table-cell">Phone</TableHead>
-                      <TableHead className="hidden lg:table-cell">Email</TableHead>
-                      <TableHead className="hidden md:table-cell">Address</TableHead>
-                      <TableHead className="hidden xl:table-cell">Boundary</TableHead>
-                      <TableHead className="hidden sm:table-cell">Joined</TableHead>
-                      <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
-                    </TableRow>
+                    {positionView === "appointments" ? (
+                    <TableRow><TableHead>Person</TableHead><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="hidden sm:table-cell">Joined</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                  ) : (
+                    <TableRow><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                  )}
                   </TableHeader>
+                  {positionView === "appointments" ? (
                   <TableBody>
-                    {filteredPositions.map((item) => {
+                    {paginatedPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
                       const personHref = item.person_slug ? `/person/${item.person_slug}` : null;
                       const vacant = item.is_vacant || !item.person_id;
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>
-                          <TableCell className="max-w-[280px]">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="min-w-0">
-                                  {positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent>{item.position_name || "Position"}</TooltipContent>
-                            </Tooltip>
-                          </TableCell>
                           <TableCell className="max-w-[220px]">
                             <div className="flex min-w-0 items-center gap-2">
                               <Avatar className="h-8 w-8 shrink-0 rounded-md">
@@ -504,19 +591,62 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                               </Tooltip>
                             </div>
                           </TableCell>
-                          <TableCell className="hidden max-w-[150px] lg:table-cell">
-                            {(item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone) ? <a className="flex items-center gap-2 truncate text-sm text-muted-foreground hover:underline" href={`tel:${item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone}`}><Phone className="h-4 w-4 shrink-0" /><span className="truncate">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone}</span></a> : <span className="text-sm text-muted-foreground">—</span>}
+                          <TableCell className="max-w-[280px]">
+                            <Tooltip><TooltipTrigger asChild><div className="min-w-0">{positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}</div></TooltipTrigger><TooltipContent>{item.position_name || "Position"}</TooltipContent></Tooltip>
                           </TableCell>
-                          <TableCell className="hidden max-w-[190px] lg:table-cell">
-                            {(item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email) ? <a className="flex items-center gap-2 truncate text-sm text-muted-foreground hover:underline" href={`mailto:${item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}`}><Mail className="h-4 w-4 shrink-0" /><span className="truncate">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email}</span></a> : <span className="text-sm text-muted-foreground">—</span>}
+                <TableCell className="hidden max-w-[150px] lg:table-cell">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingContact === `${item.appointment_id}:phone`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); } else setEditingContact(null); }}>
+                                <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }}>{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit phone</TooltipContent></Tooltip>
+                                <PopoverContent align="start" className="w-72 space-y-3">
+                                  <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", item.phone_source || "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), item.phone_source || "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span className="text-sm text-muted-foreground">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</span>}
+                          </TableCell>
+                <TableCell className="hidden max-w-[190px] lg:table-cell">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingContact === `${item.appointment_id}:email`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); } else setEditingContact(null); }}>
+                                <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
+                                <PopoverContent align="start" className="w-80 space-y-3">
+                                  <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", item.email_source || "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), item.email_source || "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span className="text-sm text-muted-foreground">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</span>}
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            {item.address ? <Tooltip><TooltipTrigger asChild><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open address for ${item.position_name || "position"} in Google Maps`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
+                            {item.address ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord({ ...item, address: item.appointment_address || item.address }); setAppointmentAddressOpen(true); }} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
                             {(item.geographies?.official_name || item.geographies?.name) ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.official_name || item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.official_name || item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</TableCell>
+                <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingJoinedId === item.appointment_id} onOpenChange={(open) => { if (open) { setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); } else setEditingJoinedId(null); }}>
+                                <PopoverTrigger asChild>
+                                  <button type="button" className="text-left" onClick={() => { setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); }}>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" className="w-auto space-y-3 p-3">
+                                  <Input type="date" value={joinedDraft} onChange={(event) => setJoinedDraft(event.target.value)} aria-label="Edit joining date" />
+                                  <div className="flex justify-end gap-2">
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingJoinedId(null)}>Cancel</Button>
+                                    <Button size="sm" onClick={async () => { if (!joinedDraft) { toast.error("Joining date is required"); return; } const { error } = await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: `${joinedDraft}T00:00:00Z`, p_ended_at: item.ended_at || null }); if (error) { toast.error(error.message || "Unable to update joining date"); return; } toast.success("Joining date updated"); setEditingJoinedId(null); await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]); }}>Save</Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</span>}
+                          </TableCell>
                           <TableCell>
                             {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onDeleted={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
                           </TableCell>
@@ -524,12 +654,54 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       );
                     })}
                   </TableBody>
+                  ) : (
+                  <TableBody>
+                    {paginatedPositions.map((item) => {
+                      const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
+                      const boundaryName = item.geographies?.official_name || item.geographies?.name;
+                      const startEdit = (field) => { setEditingContact(`position:${item.position_id}:${field}`); setContactDraft(item[field] || ""); };
+                      return <TableRow key={item.position_id}>
+                        <TableCell className="max-w-[280px]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Avatar className="h-8 w-8 shrink-0 rounded-md">
+                              <AvatarImage src={item.image_url || undefined} alt="" />
+                              <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(item.position_name)}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              {positionHref ? <Link href={positionHref} className="block truncate text-sm font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate text-sm font-medium">{item.position_name || "Position"}</span>}
+                              <span className="text-xs text-muted-foreground">{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : "Vacant"}</span>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell max-w-[150px]">
+                          {canEdit ? <Popover open={editingContact === `position:${item.position_id}:official_phone`} onOpenChange={(open) => open ? startEdit("official_phone") : setEditingContact(null)}>
+                            <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground">{item.official_phone || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Edit position phone</TooltipContent></Tooltip>
+                            <PopoverContent align="start" className="w-72 space-y-3"><Input autoFocus value={contactDraft} aria-label="Edit position phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
+                          </Popover> : <span className="text-sm text-muted-foreground">{item.official_phone || "—"}</span>}
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell max-w-[190px]">
+                          {canEdit ? <Popover open={editingContact === `position:${item.position_id}:official_email`} onOpenChange={(open) => open ? startEdit("official_email") : setEditingContact(null)}>
+                            <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground">{item.official_email || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Edit position email</TooltipContent></Tooltip>
+                            <PopoverContent align="start" className="w-80 space-y-3"><Input autoFocus type="email" value={contactDraft} aria-label="Edit position email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
+                          </Popover> : <span className="text-sm text-muted-foreground">{item.official_email || "—"}</span>}
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit address for ${item.position_name || "position"}`}>{item.address || "Add address"}</button> : <span className="block truncate text-sm text-muted-foreground">{item.address || "—"}</span>}</TableCell>
+                        <TableCell className="hidden xl:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit boundary for ${item.position_name || "position"}`}>{boundaryName || "Add boundary"}</button> : <span className="block truncate text-sm text-muted-foreground">{boundaryName || "—"}</span>}</TableCell>
+                        <TableCell className="w-12">{canEdit ? <GovernanceCardActions onEdit={() => onEditPosition?.(item)} editLabel="Edit position" onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
+                      </TableRow>;
+                    })}
+                  </TableBody>
+                  )}
                 </Table>
               </TooltipProvider>
             </div>
           ) : (
             <EmptyState title={currentPositions.length ? "No matching positions" : "No positions found"} description={currentPositions.length ? "Try changing your search or date range." : canEdit ? "Add the first position for this organization." : "No positions have been recorded."} />
           )}
+          <GovernanceDirectoryPagination page={positionsPage} pageCount={positionsPageCount} total={displayedRows.length} pageSize={positionsPageSize} onPageChange={setPositionsPage} />
+        </section>
+        <section className="pt-5">
+          <GovernanceResources title="Media and documents" governanceId={governance?.id} attachments={organizationResources.attachments} links={[]} canEdit={canEdit} showEmptyStateWhenEmpty onChanged={() => organizationResourcesQuery.refetch()} />
         </section>
         <section className="space-y-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

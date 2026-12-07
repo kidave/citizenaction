@@ -669,7 +669,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
   const browserContent = (
       <div className={embedded
         ? "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-rows-[minmax(0,1fr)_auto]"
-        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
+        : "grid h-full min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto]"
       }>
         <div className="order-1 flex min-w-0 items-center gap-2 border-b bg-background p-2 md:hidden">
           {category === "local_government" && ["zones", "wards"].includes(browseMode) && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Back to local bodies" onClick={goBack}><ChevronLeft className="h-4 w-4" /></Button>}
@@ -891,7 +891,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
 
         </main>
 
-        <div className="order-4 row-start-3 flex min-w-0 shrink-0 flex-row items-center justify-between gap-2 border-t bg-background px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3 md:order-none md:col-start-2 md:row-start-2">
+        <div className="order-4 row-start-3 flex min-w-0 shrink-0 flex-col items-stretch justify-between gap-3 border-t bg-background px-3 py-3 sm:px-5 md:order-none md:col-start-2 md:row-start-2 md:flex-row md:items-center md:gap-4">
           <div className="min-w-0 flex-1">
             {selected ? (
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -905,7 +905,7 @@ export default function AddGeographyDialog({ open, onOpenChange, governanceId = 
             )}
           </div>
 
-          <div className="flex min-w-0 items-center justify-end gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 md:w-auto md:flex-nowrap md:justify-end">
             <div className="flex shrink-0 items-center rounded-md border p-0.5 md:hidden" role="group" aria-label="Boundary view"><Button type="button" size="sm" variant={mobileView === "map" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("map")} aria-pressed={mobileView === "map"}><Map className="h-4 w-4" /><span>Map</span></Button><Button type="button" size="sm" variant={mobileView === "list" ? "default" : "ghost"} className="h-8 gap-1.5 px-2.5" onClick={() => setMobileView("list")} aria-pressed={mobileView === "list"}><ListIcon className="h-4 w-4" /><span>List</span></Button></div>
           {!embedded && <div className="flex shrink-0 gap-2">
             <Button
