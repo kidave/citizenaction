@@ -482,6 +482,10 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         <section className="space-y-3">
           <h2 className="sr-only">Roles and appointments</h2>
           <div className="flex min-w-0 items-center gap-2">
+            <div className="inline-flex shrink-0 rounded-md border p-1" role="group" aria-label="Directory view">
+              <Button type="button" size="sm" variant={positionView === "positions" ? "secondary" : "ghost"} onClick={() => { setPositionView("positions"); setPositionsPage(1); }}>Positions</Button>
+              <Button type="button" size="sm" variant={positionView === "appointments" ? "secondary" : "ghost"} onClick={() => { setPositionView("appointments"); setPositionsPage(1); }}>Appointments</Button>
+            </div>
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
@@ -663,10 +667,6 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         </section>
         <section className="space-y-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex shrink-0 rounded-md border p-1" role="group" aria-label="Directory view">
-              <Button type="button" size="sm" variant={positionView === "positions" ? "secondary" : "ghost"} onClick={() => { setPositionView("positions"); setPositionsPage(1); }}>Positions</Button>
-              <Button type="button" size="sm" variant={positionView === "appointments" ? "secondary" : "ghost"} onClick={() => { setPositionView("appointments"); setPositionsPage(1); }}>Appointments</Button>
-            </div>
             <div>
               <h2 className="text-lg font-semibold">Links and References</h2>
               <p className="text-sm text-muted-foreground">Official websites, source material, and other useful information.</p>
