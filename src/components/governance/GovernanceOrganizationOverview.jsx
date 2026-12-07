@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
@@ -570,29 +571,39 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                               </Tooltip>
                             </div>
                           </TableCell>
-                          <TableCell className="hidden max-w-[150px] lg:table-cell">
-                            {canEdit && item.appointment_id && editingContact === `${item.appointment_id}:phone` ? (
-                              <div className="space-y-2">
-                                <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" className="h-8 min-w-[130px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
-                                <div className="flex items-center gap-1">
-                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
-                                </div>
-                              </div>
-                            ) : <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { if (!canEdit || !item.appointment_id) return; setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }} title={canEdit ? "Double-click to edit" : undefined}>{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</button>}
+                <TableCell className="hidden max-w-[150px] lg:table-cell">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingContact === `${item.appointment_id}:phone`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); } else setEditingContact(null); }}>
+                                <PopoverTrigger asChild>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }} title="Double-click to edit">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" className="w-72 space-y-3">
+                                  <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span className="text-sm text-muted-foreground">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.phone || "—"}</span>}
                           </TableCell>
-                          <TableCell className="hidden max-w-[190px] lg:table-cell">
-                            {canEdit && item.appointment_id && editingContact === `${item.appointment_id}:email` ? (
-                              <div className="space-y-2">
-                                <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" className="h-8 min-w-[160px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
-                                <div className="flex items-center gap-1">
-                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
-                                  <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
-                                </div>
-                              </div>
-                            ) : <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { if (!canEdit || !item.appointment_id) return; setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }} title={canEdit ? "Double-click to edit" : undefined}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</button>}
+                <TableCell className="hidden max-w-[190px] lg:table-cell">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingContact === `${item.appointment_id}:email`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); } else setEditingContact(null); }}>
+                                <PopoverTrigger asChild>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }} title="Double-click to edit">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" className="w-80 space-y-3">
+                                  <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button>
+                                    <Button size="icon" className="h-8 w-8" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span className="text-sm text-muted-foreground">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.email || "—"}</span>}
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
                             {item.address ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord({ ...item, address: item.appointment_address || item.address }); setAppointmentAddressOpen(true); }} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button></TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
@@ -600,14 +611,21 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
                             {(item.geographies?.official_name || item.geographies?.name) ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.official_name || item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.official_name || item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
-                          <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
-                            {canEdit && item.appointment_id && editingJoinedId === item.appointment_id ? (
-                              <div className="min-w-[150px] space-y-2">
-                                <Input type="date" value={joinedDraft} onChange={(event) => setJoinedDraft(event.target.value)} aria-label="Edit joining date" />
-                                <Button size="sm" className="w-full" onClick={async () => { if (!joinedDraft) { toast.error("Joining date is required"); return; } const { error } = await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: `${joinedDraft}T00:00:00Z`, p_ended_at: item.ended_at || null }); if (error) { toast.error(error.message || "Unable to update joining date"); return; } toast.success("Joining date updated"); setEditingJoinedId(null); await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]); }}>Save</Button>
-                                <Button size="sm" variant="ghost" className="w-full" onClick={() => setEditingJoinedId(null)}>Cancel</Button>
-                              </div>
-                            ) : <button type="button" className="text-left" onClick={() => { if (!canEdit || !item.appointment_id) return; setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); }}>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</button>}
+                <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                            {canEdit && item.appointment_id ? (
+                              <Popover open={editingJoinedId === item.appointment_id} onOpenChange={(open) => { if (open) { setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); } else setEditingJoinedId(null); }}>
+                                <PopoverTrigger asChild>
+                                  <button type="button" className="text-left" onClick={() => { setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); }}>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" className="w-auto space-y-3 p-3">
+                                  <Input type="date" value={joinedDraft} onChange={(event) => setJoinedDraft(event.target.value)} aria-label="Edit joining date" />
+                                  <div className="flex justify-end gap-2">
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingJoinedId(null)}>Cancel</Button>
+                                    <Button size="sm" onClick={async () => { if (!joinedDraft) { toast.error("Joining date is required"); return; } const { error } = await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: `${joinedDraft}T00:00:00Z`, p_ended_at: item.ended_at || null }); if (error) { toast.error(error.message || "Unable to update joining date"); return; } toast.success("Joining date updated"); setEditingJoinedId(null); await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]); }}>Save</Button>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            ) : <span>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</span>}
                           </TableCell>
                           <TableCell>
                             {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onDeleted={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
