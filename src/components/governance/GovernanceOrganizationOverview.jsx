@@ -152,6 +152,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const organizations = query.data?.organizations || [];
   const appointments = query.data?.appointments || [];
   const [positionSearch, setPositionSearch] = useState("");
+  const [positionView, setPositionView] = useState("appointments");
   const [joinedFrom, setJoinedFrom] = useState("");
   const [joinedTo, setJoinedTo] = useState("");
   const [filterStateId, setFilterStateId] = useState("all");
@@ -377,6 +378,10 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       };
     });
   });
+  const positionRows = Array.from(new Map(currentPositions.map((item) => [item.position_id, item])).values()).map((position) => {
+    const incumbents = currentPositions.filter((item) => item.position_id === position.position_id && !item.is_vacant && item.person_id);
+    return { ...position, incumbent_count: incumbents.length, is_vacant: incumbents.length === 0 };
+  });
   const filteredPositions = currentPositions.filter((item) => {
     const needle = positionSearch.trim().toLowerCase();
     const matchesSearch = !needle || [item.position_name, item.person_name].some((value) => String(value || "").toLowerCase().includes(needle));
@@ -386,8 +391,17 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
     return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo)) && matchesState && matchesDistrict;
   });
-  const positionsPageCount = Math.max(1, Math.ceil(filteredPositions.length / positionsPageSize));
-  const paginatedPositions = filteredPositions.slice((positionsPage - 1) * positionsPageSize, positionsPage * positionsPageSize);
+  const filteredPositionRows = positionRows.filter((item) => {
+    const needle = positionSearch.trim().toLowerCase();
+    const matchesSearch = !needle || String(item.position_name || "").toLowerCase().includes(needle);
+    const geography = item.geographies || null;
+    const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
+    const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
+    return matchesSearch && matchesState && matchesDistrict;
+  });
+  const displayedRows = positionView === "positions" ? filteredPositionRows : filteredPositions;
+  const positionsPageCount = Math.max(1, Math.ceil(displayedRows.length / positionsPageSize));
+  const paginatedPositions = displayedRows.slice((positionsPage - 1) * positionsPageSize, positionsPage * positionsPageSize);
   const activePositionFilters = Boolean(joinedFrom || joinedTo || filterStateId !== "all" || filterDistrictId !== "all");
   const clearPositionFilters = () => { setJoinedFrom(""); setJoinedTo(""); setFilterStateId("all"); setFilterDistrictId("all"); setPositionsPage(1); };
   const saveInlinePositionField = async (item, field, value, table = "position") => {
@@ -527,22 +541,18 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
             </Sheet>
             {canEdit && <Tooltip><TooltipTrigger asChild><Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" aria-label="Add position" onClick={() => onAddPosition?.(governance)}><Plus className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>Add position</TooltipContent></Tooltip>}
           </div>
-          {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
+          {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : displayedRows.length ? (
             <div className="overflow-hidden rounded-lg border">
               <TooltipProvider>
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Person</TableHead>
-                      <TableHead>Position</TableHead>
-                      <TableHead className="hidden lg:table-cell">Phone</TableHead>
-                      <TableHead className="hidden lg:table-cell">Email</TableHead>
-                      <TableHead className="hidden md:table-cell">Address</TableHead>
-                      <TableHead className="hidden xl:table-cell">Boundary</TableHead>
-                      <TableHead className="hidden sm:table-cell">Joined</TableHead>
-                      <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
-                    </TableRow>
+                    {positionView === "appointments" ? (
+                    <TableRow><TableHead>Person</TableHead><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="hidden sm:table-cell">Joined</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                  ) : (
+                    <TableRow><TableHead>Position</TableHead><TableHead>Incumbents</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                  )}
                   </TableHeader>
+                  {positionView === "appointments" ? (
                   <TableBody>
                     {paginatedPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
@@ -627,19 +637,36 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       );
                     })}
                   </TableBody>
+                  ) : (
+                  <TableBody>
+                    {paginatedPositions.map((item) => {
+                      const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
+                      return <TableRow key={item.position_id}>
+                        <TableCell className="max-w-[280px]"><div className="truncate font-medium">{positionHref ? <Link href={positionHref} className="hover:underline">{item.position_name || "Position"}</Link> : item.position_name || "Position"}</div></TableCell>
+                        <TableCell>{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : <span className="text-muted-foreground">Vacant</span>}</TableCell>
+                        <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{item.official_phone || "—"}</TableCell><TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{item.official_email || "—"}</TableCell><TableCell className="hidden md:table-cell text-sm text-muted-foreground">{item.address || "—"}</TableCell><TableCell className="hidden xl:table-cell text-sm text-muted-foreground">{item.geographies?.official_name || item.geographies?.name || "—"}</TableCell>
+                        <TableCell>{canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
+                      </TableRow>;
+                    })}
+                  </TableBody>
+                  )}
                 </Table>
               </TooltipProvider>
             </div>
           ) : (
             <EmptyState title={currentPositions.length ? "No matching positions" : "No positions found"} description={currentPositions.length ? "Try changing your search or date range." : canEdit ? "Add the first position for this organization." : "No positions have been recorded."} />
           )}
-          <GovernanceDirectoryPagination page={positionsPage} pageCount={positionsPageCount} total={filteredPositions.length} pageSize={positionsPageSize} onPageChange={setPositionsPage} />
+          <GovernanceDirectoryPagination page={positionsPage} pageCount={positionsPageCount} total={displayedRows.length} pageSize={positionsPageSize} onPageChange={setPositionsPage} />
         </section>
         <section className="pt-5">
           <GovernanceResources title="Media and documents" governanceId={governance?.id} attachments={organizationResources.attachments} links={[]} canEdit={canEdit} showEmptyStateWhenEmpty onChanged={() => organizationResourcesQuery.refetch()} />
         </section>
         <section className="space-y-3 border-t pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex shrink-0 rounded-md border p-1" role="group" aria-label="Directory view">
+              <Button type="button" size="sm" variant={positionView === "positions" ? "secondary" : "ghost"} onClick={() => { setPositionView("positions"); setPositionsPage(1); }}>Positions</Button>
+              <Button type="button" size="sm" variant={positionView === "appointments" ? "secondary" : "ghost"} onClick={() => { setPositionView("appointments"); setPositionsPage(1); }}>Appointments</Button>
+            </div>
             <div>
               <h2 className="text-lg font-semibold">Links and References</h2>
               <p className="text-sm text-muted-foreground">Official websites, source material, and other useful information.</p>
