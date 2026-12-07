@@ -331,8 +331,8 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       lng: position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
       geography_id: position.geography_id || locationData?.geography_id || null,
       geographies: position.geographies || locationData?.geographies || null,
-      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.phone || null,
-      official_email: position.official_email || position.metadata?.official_email || locationData?.email || null,
+      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+      official_email: position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
     };
     if (!currentAppointments.length) {
       return [{
@@ -363,12 +363,16 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         organization_slug: governance?.slug,
         appointment_id: appointmentId,
         address: appointmentLocation.address || appointment.address || position.address || locationData?.address || null,
+        address_source: appointmentLocation.address || appointment.address ? "position_appointment" : position.address ? "position" : locationData?.address ? "governance" : "position_appointment",
         lat: appointmentLocation.lat ?? appointment.lat ?? position.lat ?? position.metadata?.office_lat ?? locationData?.lat ?? locationData?.metadata?.office_lat ?? null,
         lng: appointmentLocation.lng ?? appointment.lng ?? position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
         geography_id: appointmentLocation.geography_id || appointment.geography_id || position.geography_id || locationData?.geography_id || null,
         geographies: appointmentLocation.geographies || appointment.geographies || position.geographies || locationData?.geographies || null,
-        official_phone: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone || position.official_phone || position.metadata?.official_phone || locationData?.phone || null,
-        official_email: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email || position.official_email || position.metadata?.official_email || locationData?.email || null,
+        boundary_source: appointmentLocation.geography_id || appointment.geography_id ? "position_appointment" : position.geography_id ? "position" : locationData?.geography_id ? "governance" : "position_appointment",
+        official_phone: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone || position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+        official_email: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email || position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
+        phone_source: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone ? "position_appointment" : position.official_phone || position.metadata?.official_phone ? "position" : locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone ? "governance" : "position_appointment",
+        email_source: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email ? "position_appointment" : position.official_email || position.metadata?.official_email ? "position" : locationData?.metadata?.official_email || locationData?.official_email || locationData?.email ? "governance" : "position_appointment",
         is_vacant: false,
       };
     });
@@ -388,8 +392,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const clearPositionFilters = () => { setJoinedFrom(""); setJoinedTo(""); setFilterStateId("all"); setFilterDistrictId("all"); setPositionsPage(1); };
   const saveInlinePositionField = async (item, field, value, table = "position") => {
     if (!canEdit) return;
-    const targetTable = table === "position_appointment" && item.appointment_id ? "position_appointment" : "position";
-    const targetId = targetTable === "position_appointment" ? item.appointment_id : item.position_id;
+    const targetTable = table;
+    const targetId = targetTable === "position_appointment" ? item.appointment_id : targetTable === "governance" ? governance?.id : item.position_id;
+    if (!targetId) { toast.error("No editable record is available for this value"); return; }
     const { error } = await supabase.from(targetTable).update({ [field]: value || null }).eq("id", targetId);
     if (error) { toast.error(error.message || "Unable to save changes"); return; }
     toast.success("Changes saved");
@@ -462,17 +467,17 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
 
         <section className="space-y-3">
           <h2 className="sr-only">Roles and appointments</h2>
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={positionSearch} onChange={(event) => { setPositionSearch(event.target.value); setPositionsPage(1); }} placeholder="Search positions or people…" className="pl-9" aria-label="Search positions or people" />
             </div>
             <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
               <SheetTrigger asChild>
-                <Button type="button" variant={activePositionFilters ? "default" : "outline"} className="shrink-0 justify-center gap-2 font-normal">
-                  <SlidersHorizontal className="h-4 w-4" />Filter
-                  {activePositionFilters && <span className="rounded-full bg-background/20 px-1.5 text-xs">Active</span>}
-                </Button>
+                <Tooltip><TooltipTrigger asChild><Button type="button" variant={activePositionFilters ? "default" : "outline"} size="icon" className="h-10 w-10 shrink-0" aria-label="Filter positions">
+                  <SlidersHorizontal className="h-4 w-4" />
+                  {activePositionFilters && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-primary" />}
+                </Button></TooltipTrigger><TooltipContent>Filter positions</TooltipContent></Tooltip>
               </SheetTrigger>
               <SheetContent side="right" className="flex h-full w-full flex-col gap-0 overflow-hidden sm:max-w-md">
                 <SheetHeader className="shrink-0 border-b pb-4">
@@ -522,7 +527,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                 </div>
               </SheetContent>
             </Sheet>
-            {canEdit && <Button type="button" size="sm" className="shrink-0" onClick={() => onAddPosition?.(governance)}><Plus className="mr-2 h-4 w-4" />Add</Button>}
+            {canEdit && <Tooltip><TooltipTrigger asChild><Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" aria-label="Add position" onClick={() => onAddPosition?.(governance)}><Plus className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>Add position</TooltipContent></Tooltip>}
           </div>
           {positionsQuery.isLoading ? <LoadingState label="Loading positions" /> : positionsQuery.error ? <ErrorState title="Unable to load positions" /> : filteredPositions.length ? (
             <div className="overflow-hidden rounded-lg border">
@@ -530,8 +535,8 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead>Person</TableHead>
                       <TableHead>Position</TableHead>
-                      <TableHead>Current person</TableHead>
                       <TableHead className="hidden lg:table-cell">Phone</TableHead>
                       <TableHead className="hidden lg:table-cell">Email</TableHead>
                       <TableHead className="hidden md:table-cell">Address</TableHead>
@@ -547,16 +552,6 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       const vacant = item.is_vacant || !item.person_id;
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>
-                          <TableCell className="max-w-[280px]">
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="min-w-0">
-                                  {positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent>{item.position_name || "Position"}</TooltipContent>
-                            </Tooltip>
-                          </TableCell>
                           <TableCell className="max-w-[220px]">
                             <div className="flex min-w-0 items-center gap-2">
                               <Avatar className="h-8 w-8 shrink-0 rounded-md">
@@ -570,6 +565,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                                 <TooltipContent>{vacant ? "Vacant — no current person assigned" : item.person_name || "No current person assigned"}</TooltipContent>
                               </Tooltip>
                             </div>
+                          </TableCell>
+                          <TableCell className="max-w-[280px]">
+                            <Tooltip><TooltipTrigger asChild><div className="min-w-0">{positionHref ? <Link href={positionHref} className="block truncate font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate font-medium">{item.position_name || "Position"}</span>}</div></TooltipTrigger><TooltipContent>{item.position_name || "Position"}</TooltipContent></Tooltip>
                           </TableCell>
                 <TableCell className="hidden max-w-[150px] lg:table-cell">
                             {canEdit && item.appointment_id ? (
