@@ -473,11 +473,11 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                   {activePositionFilters && <span className="rounded-full bg-background/20 px-1.5 text-xs">Active</span>}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-md">
-                <SheetHeader className="border-b pb-4">
+              <SheetContent side="right" className="flex h-full w-full flex-col gap-0 overflow-hidden sm:max-w-md">
+                <SheetHeader className="shrink-0 border-b pb-4">
                   <SheetTitle>Filter positions</SheetTitle>
                 </SheetHeader>
-                <div className="space-y-5 py-5">
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-5">
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Joining date</p>
                     <Calendar
@@ -515,7 +515,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                     </Select>
                   </div>
                 </div>
-                <div className="mt-auto flex justify-between gap-2 border-t pt-4">
+                <div className="mt-auto flex shrink-0 justify-between gap-2 border-t bg-background pt-4">
                   <Button type="button" variant="ghost" onClick={clearPositionFilters}>Clear filters</Button>
                   <Button type="button" onClick={() => setFiltersOpen(false)}>Apply filters</Button>
                 </div>
@@ -587,7 +587,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                               <div className="space-y-2">
                                 <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" className="h-8 min-w-[160px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                 <div className="flex items-center gap-1">
-                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><icon-placeholder /></Button>
+                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save email" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
                                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_email", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
                                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
                                 </div>
