@@ -20,7 +20,6 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
-import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import GovernanceAppointmentDialog from "@/components/governance/GovernanceAppointmentDialog";
 import GovernanceCardActions from "@/components/governance/GovernanceCardActions";
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
