@@ -378,9 +378,20 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       };
     });
   });
-  const positionRows = Array.from(new Map(currentPositions.map((item) => [item.position_id, item])).values()).map((position) => {
-    const incumbents = currentPositions.filter((item) => item.position_id === position.position_id && !item.is_vacant && item.person_id);
-    return { ...position, incumbent_count: incumbents.length, is_vacant: incumbents.length === 0 };
+  const positionRows = (positionsQuery.data || []).map((position) => {
+    const incumbents = currentPositions.filter((item) => item.position_id === position.id && !item.is_vacant && item.person_id);
+    return {
+      ...position,
+      position_id: position.id,
+      position_name: position.name,
+      position_slug: position.slug,
+      organization_slug: governance?.slug,
+      incumbent_count: incumbents.length,
+      address: position.address || locationData?.address || null,
+      official_phone: position.official_phone || position.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
+      official_email: position.official_email || position.metadata?.official_email || locationData?.official_email || locationData?.email || null,
+      geographies: position.geographies || locationData?.geographies || null,
+    };
   });
   const filteredPositions = currentPositions.filter((item) => {
     const needle = positionSearch.trim().toLowerCase();
