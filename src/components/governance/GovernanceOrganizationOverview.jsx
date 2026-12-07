@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Building2, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe, SlidersHorizontal } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, ExternalLink, Network, Mail, MapPin, Phone, Search, MoreHorizontal, Plus, Link2, Globe, SlidersHorizontal, Check } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -575,7 +575,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                               <div className="space-y-2">
                                 <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" className="h-8 min-w-[130px]" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                 <div className="flex items-center gap-1">
-                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><icon-placeholder /></Button>
+                                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Save phone" onClick={async () => { await saveInlinePositionField(item, "official_phone", contactDraft.trim(), "position_appointment"); setEditingContact(null); }}><Check className="h-4 w-4" /></Button>
                                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setContactDraft(""); void saveInlinePositionField(item, "official_phone", "", "position_appointment"); setEditingContact(null); }}>Clear</Button>
                                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingContact(null)}>Cancel</Button>
                                 </div>
@@ -604,7 +604,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {canEdit && item.appointment_id && editingJoinedId === item.appointment_id ? (
                               <div className="min-w-[150px] space-y-2">
                                 <Input type="date" value={joinedDraft} onChange={(event) => setJoinedDraft(event.target.value)} aria-label="Edit joining date" />
-                                <Button size="sm" className="w-full" onClick={async () => { await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: joinedDraft ? `${joinedDraft}T00:00:00Z` : null, p_ended_at: item.ended_at || null }); setEditingJoinedId(null); await query.refetch(); }}>Save</Button>
+                                <Button size="sm" className="w-full" onClick={async () => { if (!joinedDraft) { toast.error("Joining date is required"); return; } const { error } = await supabase.rpc("update_position_appointment_dates", { p_appointment_id: item.appointment_id, p_started_at: `${joinedDraft}T00:00:00Z`, p_ended_at: item.ended_at || null }); if (error) { toast.error(error.message || "Unable to update joining date"); return; } toast.success("Joining date updated"); setEditingJoinedId(null); await Promise.all([query.refetch(), positionsQuery.refetch(), appointmentLocationsQuery.refetch()]); }}>Save</Button>
                                 <Button size="sm" variant="ghost" className="w-full" onClick={() => setEditingJoinedId(null)}>Cancel</Button>
                               </div>
                             ) : <button type="button" className="text-left" onClick={() => { if (!canEdit || !item.appointment_id) return; setEditingJoinedId(item.appointment_id); setJoinedDraft(item.started_at ? String(item.started_at).slice(0, 10) : ""); }}>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</button>}
