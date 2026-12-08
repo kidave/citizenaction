@@ -2,9 +2,6 @@
 -- The trigger is the single source of truth for inserts and edits; the unique
 -- index protects the invariant across all write paths and concurrent requests.
 
-create unique index if not exists position_slug_uidx
-  on public.position (slug);
-
 create or replace function public.set_position_slug()
 returns trigger
 language plpgsql
@@ -57,7 +54,10 @@ on public.position
 for each row
 execute function public.set_position_slug();
 
--- Normalize existing rows using the same backend rule.
+-- Normalize existing rows through the same trigger before adding uniqueness.
 update public.position set slug = null;
+
+create unique index if not exists position_slug_uidx
+  on public.position (slug);
 
 notify pgrst, 'reload schema';
