@@ -113,7 +113,6 @@ export default function GovernancePositionSheet({
           ? {
               name: position.name || "",
               department: position.department || "",
-              description: position.description || "",
               description: [position.description, position.metadata?.responsibilities, position.metadata?.qualifications].filter(Boolean).join("\n\n"),
               officialPhone: position.official_phone || position.metadata?.official_phone || "",
               officialEmail: position.official_email || position.metadata?.official_email || "",
