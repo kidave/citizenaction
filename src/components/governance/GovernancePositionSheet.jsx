@@ -17,6 +17,7 @@ import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 function emptyForm() {
   return {
     name: "",
+    department: "",
     description: "",
     responsibilities: "",
     qualifications: "",
@@ -57,7 +58,7 @@ export default function GovernancePositionSheet({
       const positionResult = isEditing
         ? await supabase
             .from("position")
-            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
+            .select("id,name,department,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -113,6 +114,7 @@ export default function GovernancePositionSheet({
         position
           ? {
               name: position.name || "",
+              department: position.department || "",
               description: position.description || "",
               responsibilities: position.metadata?.responsibilities || "",
               qualifications: position.metadata?.qualifications || "",
@@ -174,6 +176,7 @@ export default function GovernancePositionSheet({
           .update({
             official_phone: form.officialPhone.trim() || null,
             official_email: form.officialEmail.trim() || null,
+            department: form.department.trim() || null,
             is_primary: Boolean(form.isPrimary),
           })
           .eq("id", savedPositionId);
@@ -232,6 +235,11 @@ export default function GovernancePositionSheet({
               </div>
             </div>
 
+
+            <div className="space-y-2">
+              <Label htmlFor="governance-position-department">Department</Label>
+              <Input id="governance-position-department" value={form.department} onChange={(event) => setField("department", event.target.value)} placeholder="e.g. Roads, Fire, Finance" disabled={loading} />
+            </div>
 
             <div className="space-y-2">
               <Label>Reports to</Label>
