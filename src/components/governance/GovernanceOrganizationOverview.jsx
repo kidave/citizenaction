@@ -332,7 +332,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       lat: position.lat ?? position.metadata?.office_lat ?? locationData?.lat ?? locationData?.metadata?.office_lat ?? null,
       lng: position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
       geography_id: position.geography_id || locationData?.geography_id || null,
-      geographies: position.geography_unit || locationData?.geography_unit || null,
+      geography_unit: position.geography_unit || locationData?.geography_unit || null,
       official_phone: position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
       official_email: position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
     };
@@ -369,7 +369,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
         lat: appointmentLocation.lat ?? appointment.lat ?? position.lat ?? position.metadata?.office_lat ?? locationData?.lat ?? locationData?.metadata?.office_lat ?? null,
         lng: appointmentLocation.lng ?? appointment.lng ?? position.lng ?? position.metadata?.office_lng ?? locationData?.lng ?? locationData?.metadata?.office_lng ?? null,
         geography_id: appointmentLocation.geography_id || appointment.geography_id || position.geography_id || locationData?.geography_id || null,
-        geographies: appointmentLocation.geographies || appointment.geographies || position.geography_unit || locationData?.geography_unit || null,
+        geography_unit: appointmentLocation.geography_unit || appointment.geography_unit || position.geography_unit || locationData?.geography_unit || null,
         boundary_source: appointmentLocation.geography_id || appointment.geography_id ? "position_appointment" : position.geography_id ? "position" : locationData?.geography_id ? "governance" : "position_appointment",
         official_phone: appointmentLocation.official_phone || appointment.official_phone || appointment.metadata?.official_phone || position.official_phone || position.metadata?.official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
         official_email: appointmentLocation.official_email || appointment.official_email || appointment.metadata?.official_email || position.official_email || position.metadata?.official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || null,
@@ -391,14 +391,14 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
       address: position.address || locationData?.address || null,
       official_phone: position.official_phone || position.metadata?.official_phone || locationData?.official_phone || locationData?.phone || null,
       official_email: position.official_email || position.metadata?.official_email || locationData?.official_email || locationData?.email || null,
-      geographies: position.geography_unit || locationData?.geography_unit || null,
+      geography_unit: position.geography_unit || locationData?.geography_unit || null,
     };
   });
   const filteredPositions = currentPositions.filter((item) => {
     const needle = positionSearch.trim().toLowerCase();
     const matchesSearch = !needle || [item.position_name, item.person_name].some((value) => String(value || "").toLowerCase().includes(needle));
     const joined = item.started_at ? String(item.started_at).slice(0, 10) : "";
-    const geography = item.geographies || null;
+    const geography = item.geography_unit || null;
     const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
     const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
     return matchesSearch && (!joinedFrom || (joined && joined >= joinedFrom)) && (!joinedTo || (joined && joined <= joinedTo)) && matchesState && matchesDistrict;
@@ -406,7 +406,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const filteredPositionRows = positionRows.filter((item) => {
     const needle = positionSearch.trim().toLowerCase();
     const matchesSearch = !needle || String(item.position_name || "").toLowerCase().includes(needle);
-    const geography = item.geographies || null;
+    const geography = item.geography_unit || null;
     const matchesState = filterStateId === "all" || geography?.id === filterStateId || geography?.parent_id === filterStateId;
     const matchesDistrict = filterDistrictId === "all" || geography?.id === filterDistrictId;
     return matchesSearch && matchesState && matchesDistrict;
@@ -470,7 +470,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
               <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOrganizationAddressOpen(true)} aria-label="View or edit organization address"><MapPin className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>{locationData?.address || root.address || "Add organization address"}</TooltipContent></Tooltip>
-              <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOrganizationGeographyOpen(true)} aria-label="View or edit organization boundary"><Globe className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>{locationData?.geographies?.official_name || locationData?.geographies?.name || root.geographies?.official_name || root.geographies?.name || (locationData?.geography_id || root.geography_id ? "View or edit boundary" : "Add organization boundary")}</TooltipContent></Tooltip>
+              <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => setOrganizationGeographyOpen(true)} aria-label="View or edit organization boundary"><Globe className="h-4 w-4" /></Button></TooltipTrigger><TooltipContent>{locationData?.geography_unit?.official_name || locationData?.geography_unit?.name || root.geography_unit?.official_name || root.geography_unit?.name || (locationData?.geography_id || root.geography_id ? "View or edit boundary" : "Add organization boundary")}</TooltipContent></Tooltip>
             </div>
           </div>
           <Card className="min-w-0 overflow-hidden">
@@ -625,7 +625,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {item.address ? <Tooltip><TooltipTrigger asChild>{canEdit ? <button type="button" onClick={() => { setAppointmentLocationRecord({ ...item, address: item.appointment_address || item.address }); setAppointmentAddressOpen(true); }} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button> : <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open map for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a>}</TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="hidden max-w-[190px] xl:table-cell">
-                            {item.geography_unit?.name ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geographies.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geographies.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
+                            {item.geography_unit?.name ? <Tooltip><TooltipTrigger asChild><button type="button" onClick={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} className="max-w-full truncate text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{item.geography_unit.name}</button></TooltipTrigger><TooltipContent>View or edit boundary: {item.geography_unit.name}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}
                           </TableCell>
                 <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
                             {canEdit && item.appointment_id ? (
