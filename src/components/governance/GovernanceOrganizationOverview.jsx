@@ -566,7 +566,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                     {positionView === "appointments" ? (
                     <TableRow><TableHead>Person</TableHead><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="hidden sm:table-cell">Joined</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
                   ) : (
-                    <TableRow><TableHead>Position</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
+                    <TableRow><TableHead>Position</TableHead><TableHead className="hidden md:table-cell">Department</TableHead><TableHead className="hidden lg:table-cell">Phone</TableHead><TableHead className="hidden lg:table-cell">Email</TableHead><TableHead className="hidden md:table-cell">Address</TableHead><TableHead className="hidden xl:table-cell">Boundary</TableHead><TableHead className="w-12"><span className="sr-only">Actions</span></TableHead></TableRow>
                   )}
                   </TableHeader>
                   {positionView === "appointments" ? (
@@ -660,10 +660,11 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                         <TableCell className="max-w-[280px]">
                           <div className="min-w-0">
                               {positionHref ? <Link href={positionHref} className="block truncate text-sm font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate text-sm font-medium">{item.position_name || "Position"}</span>}
-                              <span className="text-xs text-muted-foreground">{item.department || "—"}{item.incumbent_count ? ` · ${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : " · Vacant"}</span>
+                              <span className="text-xs text-muted-foreground">{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : "Vacant"}</span>
                             </div>
                           </div>
                         </TableCell>
+                        <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{item.department || "—"}</TableCell>
                         <TableCell className="hidden lg:table-cell max-w-[150px]">
                           {canEdit ? <Popover open={editingContact === `position:${item.position_id}:official_phone`} onOpenChange={(open) => open ? startEdit("official_phone") : setEditingContact(null)}>
                             <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground">{item.official_phone || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Edit position phone</TooltipContent></Tooltip>
