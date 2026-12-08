@@ -17,9 +17,8 @@ import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 function emptyForm() {
   return {
     name: "",
+    department: "",
     description: "",
-    responsibilities: "",
-    qualifications: "",
     officialPhone: "",
     officialEmail: "",
     organizationId: "",
@@ -57,7 +56,7 @@ export default function GovernancePositionSheet({
       const positionResult = isEditing
         ? await supabase
             .from("position")
-            .select("id,name,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
+            .select("id,name,department,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -113,9 +112,8 @@ export default function GovernancePositionSheet({
         position
           ? {
               name: position.name || "",
-              description: position.description || "",
-              responsibilities: position.metadata?.responsibilities || "",
-              qualifications: position.metadata?.qualifications || "",
+              department: position.department || "",
+              description: [position.description, position.metadata?.responsibilities, position.metadata?.qualifications].filter(Boolean).join("\n\n"),
               officialPhone: position.official_phone || position.metadata?.official_phone || "",
               officialEmail: position.official_email || position.metadata?.official_email || "",
               organizationId: position.appointing_organization_id || "",
@@ -154,14 +152,14 @@ export default function GovernancePositionSheet({
             p_description: form.description.trim() || null,
             p_image_url: null,
             p_reports_to_position_id: form.reportsToPositionId || null,
-            p_metadata: { responsibilities: form.responsibilities.trim() || null, qualifications: form.qualifications.trim() || null },
+            p_metadata: null,
           }
         : {
             p_name: form.name.trim(),
             p_description: form.description.trim() || null,
             p_image_url: null,
             p_category_id: null,
-            p_metadata: { responsibilities: form.responsibilities.trim() || null, qualifications: form.qualifications.trim() || null },
+            p_metadata: null,
             p_appointing_organization_id: form.organizationId,
             p_reports_to_position_id: form.reportsToPositionId || null,
           };
@@ -174,6 +172,7 @@ export default function GovernancePositionSheet({
           .update({
             official_phone: form.officialPhone.trim() || null,
             official_email: form.officialEmail.trim() || null,
+            department: form.department.trim() || null,
             is_primary: Boolean(form.isPrimary),
           })
           .eq("id", savedPositionId);
@@ -215,11 +214,9 @@ export default function GovernancePositionSheet({
                   value={form.name}
                   onChange={(event) => setField("name", event.target.value)}
                   placeholder="e.g. Commissioner"
-                  disabled={loading || isEditing}
-                  readOnly={isEditing}
+                  disabled={loading}
                   autoFocus={!isEditing}
                 />
-                {isEditing && <p className="text-xs text-muted-foreground">Position names are managed separately. Edit the appointment to change the current person or service dates.</p>}
               </div>
               <div className="flex min-h-9 items-center gap-2 rounded-md border px-3 py-2 sm:mb-0">
                 <Checkbox
@@ -232,6 +229,11 @@ export default function GovernancePositionSheet({
               </div>
             </div>
 
+
+            <div className="space-y-2">
+              <Label htmlFor="governance-position-department">Department</Label>
+              <Input id="governance-position-department" value={form.department} onChange={(event) => setField("department", event.target.value)} placeholder="e.g. Roads, Fire, Finance" disabled={loading} />
+            </div>
 
             <div className="space-y-2">
               <Label>Reports to</Label>
@@ -258,22 +260,12 @@ export default function GovernancePositionSheet({
             </div>
 
             <div className="space-y-2">
-              <Label>Roles and responsibilities</Label>
-              <Textarea value={form.responsibilities} onChange={(event) => setField("responsibilities", event.target.value)} placeholder="What are the main roles and responsibilities?" rows={4} disabled={loading} />
-            </div>
-
-
-
-            <div className="space-y-2">
-              <Label>Qualifications</Label>
-              <Textarea value={form.qualifications} onChange={(event) => setField("qualifications", event.target.value)} placeholder="Qualifications or eligibility requirements" rows={4} disabled={loading} />
-            </div>            <div className="space-y-2">
               <Label htmlFor="governance-position-description">Description</Label>
               <Textarea
                 id="governance-position-description"
                 value={form.description}
                 onChange={(event) => setField("description", event.target.value)}
-                placeholder="What does this position do?"
+                placeholder="Describe the position, including its purpose, responsibilities, or qualifications."
                 rows={4}
                 disabled={loading}
               />
