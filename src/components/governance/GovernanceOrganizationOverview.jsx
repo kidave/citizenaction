@@ -178,10 +178,20 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     queryKey: ["governance-organization-positions", governance?.id],
     enabled: Boolean(governance?.id),
     queryFn: async () => {
-      const { data, error } = await supabase.from("position")
-        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,department,geography_unit(id,name,official_name,type,parent_id)")
+      const baseSelect = "id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geography_unit(id,name,official_name,type,parent_id)";
+      let { data, error } = await supabase.from("position")
+        .select(`${baseSelect},department`)
         .eq("appointing_organization_id", governance.id)
         .order("name");
+      // Keep position rows available while the additive department migration is
+      // rolling out; the field appears automatically once the column exists.
+      if (error && /department.*(column|schema cache)|column.*department/i.test(error.message || "")) {
+        ({ data, error } = await supabase.from("position")
+          .select(baseSelect)
+          .eq("appointing_organization_id", governance.id)
+          .order("name"));
+        data = (data || []).map((item) => ({ ...item, department: null }));
+      }
       if (error) throw error;
       const positions = data || [];
       if (!positions.length) return [];
