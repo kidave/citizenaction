@@ -19,8 +19,6 @@ function emptyForm() {
     name: "",
     department: "",
     description: "",
-    responsibilities: "",
-    qualifications: "",
     officialPhone: "",
     officialEmail: "",
     organizationId: "",
@@ -116,8 +114,7 @@ export default function GovernancePositionSheet({
               name: position.name || "",
               department: position.department || "",
               description: position.description || "",
-              responsibilities: position.metadata?.responsibilities || "",
-              qualifications: position.metadata?.qualifications || "",
+              description: [position.description, position.metadata?.responsibilities, position.metadata?.qualifications].filter(Boolean).join("\n\n"),
               officialPhone: position.official_phone || position.metadata?.official_phone || "",
               officialEmail: position.official_email || position.metadata?.official_email || "",
               organizationId: position.appointing_organization_id || "",
@@ -156,14 +153,14 @@ export default function GovernancePositionSheet({
             p_description: form.description.trim() || null,
             p_image_url: null,
             p_reports_to_position_id: form.reportsToPositionId || null,
-            p_metadata: { responsibilities: form.responsibilities.trim() || null, qualifications: form.qualifications.trim() || null },
+            p_metadata: null,
           }
         : {
             p_name: form.name.trim(),
             p_description: form.description.trim() || null,
             p_image_url: null,
             p_category_id: null,
-            p_metadata: { responsibilities: form.responsibilities.trim() || null, qualifications: form.qualifications.trim() || null },
+            p_metadata: null,
             p_appointing_organization_id: form.organizationId,
             p_reports_to_position_id: form.reportsToPositionId || null,
           };
@@ -264,22 +261,12 @@ export default function GovernancePositionSheet({
             </div>
 
             <div className="space-y-2">
-              <Label>Roles and responsibilities</Label>
-              <Textarea value={form.responsibilities} onChange={(event) => setField("responsibilities", event.target.value)} placeholder="What are the main roles and responsibilities?" rows={4} disabled={loading} />
-            </div>
-
-
-
-            <div className="space-y-2">
-              <Label>Qualifications</Label>
-              <Textarea value={form.qualifications} onChange={(event) => setField("qualifications", event.target.value)} placeholder="Qualifications or eligibility requirements" rows={4} disabled={loading} />
-            </div>            <div className="space-y-2">
               <Label htmlFor="governance-position-description">Description</Label>
               <Textarea
                 id="governance-position-description"
                 value={form.description}
                 onChange={(event) => setField("description", event.target.value)}
-                placeholder="What does this position do?"
+                placeholder="Describe the position, including its purpose, responsibilities, or qualifications."
                 rows={4}
                 disabled={loading}
               />
