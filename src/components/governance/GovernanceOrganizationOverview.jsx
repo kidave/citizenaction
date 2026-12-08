@@ -179,7 +179,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
     enabled: Boolean(governance?.id),
     queryFn: async () => {
       const { data, error } = await supabase.from("position")
-        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,geographies(id,name,official_name,type,parent_id)")
+        .select("id,name,slug,image_url,appointing_organization_id,address,metadata,geography_id,lat,lng,official_phone,official_email,department,geographies(id,name,official_name,type,parent_id)")
         .eq("appointing_organization_id", governance.id)
         .order("name");
       if (error) throw error;
@@ -658,7 +658,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                   <TableBody>
                     {paginatedPositions.map((item) => {
                       const positionHref = item.position_slug && item.organization_slug ? `${domainBase}/${item.organization_slug}/${item.position_slug}` : null;
-                      const boundaryName = item.geographies?.official_name || item.geographies?.name;
+                      const boundaryName = item.geographies?.name;
                       const startEdit = (field) => { setEditingContact(`position:${item.position_id}:${field}`); setContactDraft(item[field] || ""); };
                       return <TableRow key={item.position_id}>
                         <TableCell className="max-w-[280px]">
@@ -669,7 +669,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             </Avatar>
                             <div className="min-w-0">
                               {positionHref ? <Link href={positionHref} className="block truncate text-sm font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate text-sm font-medium">{item.position_name || "Position"}</span>}
-                              <span className="text-xs text-muted-foreground">{item.incumbent_count ? `${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : "Vacant"}</span>
+                              <span className="text-xs text-muted-foreground">{item.department || "—"}{item.incumbent_count ? ` · ${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : " · Vacant"}</span>
                             </div>
                           </div>
                         </TableCell>
@@ -685,7 +685,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             <PopoverContent align="start" className="w-80 space-y-3"><Input autoFocus type="email" value={contactDraft} aria-label="Edit position email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
                           </Popover> : <span className="text-sm text-muted-foreground">{item.official_email || "—"}</span>}
                         </TableCell>
-                        <TableCell className="hidden md:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit address for ${item.position_name || "position"}`}>{item.address || "Add address"}</button> : <span className="block truncate text-sm text-muted-foreground">{item.address || "—"}</span>}</TableCell>
+                        <TableCell className="hidden md:table-cell">{item.address ? <Tooltip><TooltipTrigger asChild>{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button> : <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open map for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a>}</TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}</TableCell>
                         <TableCell className="hidden xl:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit boundary for ${item.position_name || "position"}`}>{boundaryName || "Add boundary"}</button> : <span className="block truncate text-sm text-muted-foreground">{boundaryName || "—"}</span>}</TableCell>
                         <TableCell className="w-12">{canEdit ? <GovernanceCardActions onEdit={() => onEditPosition?.(item)} editLabel="Edit position" onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
                       </TableRow>;
