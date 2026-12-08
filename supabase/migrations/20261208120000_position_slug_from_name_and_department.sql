@@ -17,7 +17,8 @@ declare
 begin
   if tg_op = 'UPDATE'
      and new.name is not distinct from old.name
-     and new.department is not distinct from old.department then
+     and new.department is not distinct from old.department
+     and new.slug is not distinct from old.slug then
     return new;
   end if;
 
@@ -55,5 +56,8 @@ before insert or update
 on public.position
 for each row
 execute function public.set_position_slug();
+
+-- Normalize existing rows using the same backend rule.
+update public.position set slug = null;
 
 notify pgrst, 'reload schema';
