@@ -588,13 +588,19 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>
                           <TableCell className="max-w-[220px]">
-                            <div className="min-w-0">
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  {personHref && !vacant ? <Link href={personHref} className="block truncate text-sm hover:underline">{item.person_name}</Link> : <span className={`block truncate text-sm ${vacant ? "text-muted-foreground" : ""}`}>{vacant ? "Vacant" : item.person_name || "Unassigned"}</span>}
-                                </TooltipTrigger>
-                                <TooltipContent>{vacant ? "Vacant — no current person assigned" : item.person_name || "No current person assigned"}</TooltipContent>
-                              </Tooltip>
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <Avatar className="h-8 w-8 shrink-0 rounded-full">
+                                <AvatarImage src={!vacant ? item.person_avatar_url || undefined : undefined} alt="" />
+                                <AvatarFallback className="text-xs">{getGovernanceInitials(vacant ? "Vacant" : item.person_name || "Unassigned")}</AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    {personHref && !vacant ? <Link href={personHref} className="block truncate text-sm hover:underline">{item.person_name}</Link> : <span className={`block truncate text-sm ${vacant ? "text-muted-foreground" : ""}`}>{vacant ? "Vacant" : item.person_name || "Unassigned"}</span>}
+                                  </TooltipTrigger>
+                                  <TooltipContent>{vacant ? "Vacant — no current person assigned" : item.person_name || "No current person assigned"}</TooltipContent>
+                                </Tooltip>
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="max-w-[280px]">
