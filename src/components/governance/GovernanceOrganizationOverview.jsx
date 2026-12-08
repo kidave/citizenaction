@@ -493,7 +493,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
 
         <section className="space-y-3">
           <h2 className="sr-only">Roles and appointments</h2>
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             <div className="flex shrink-0 items-center gap-2 rounded-md border px-3 py-2">
               <span className={`text-sm ${positionView === "appointments" ? "font-medium text-foreground" : "text-muted-foreground"}`}>Appointments</span>
               <Switch checked={positionView === "positions"} onCheckedChange={(checked) => { setPositionView(checked ? "positions" : "appointments"); setPositionsPage(1); }} aria-label="Switch between Appointments and Positions" />
@@ -578,11 +578,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       return (
                         <TableRow key={item.appointment_id || item.position_id}>
                           <TableCell className="max-w-[220px]">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Avatar className="h-8 w-8 shrink-0 rounded-md">
-                                <AvatarImage src={vacant ? (root.image_url || undefined) : (item.person_avatar_url || undefined)} alt="" />
-                                <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(vacant ? root.name : item.person_name)}</AvatarFallback>
-                              </Avatar>
+                            <div className="min-w-0">
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   {personHref && !vacant ? <Link href={personHref} className="block truncate text-sm hover:underline">{item.person_name}</Link> : <span className={`block truncate text-sm ${vacant ? "text-muted-foreground" : ""}`}>{vacant ? "Vacant" : item.person_name || "Unassigned"}</span>}
@@ -597,7 +593,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                 <TableCell className="hidden max-w-[150px] lg:table-cell">
                             {canEdit && item.appointment_id ? (
                               <Popover open={editingContact === `${item.appointment_id}:phone`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); } else setEditingContact(null); }}>
-                                <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }}>{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit phone</TooltipContent></Tooltip>
+                                <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild><button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:phone`); setContactDraft(item.official_phone || ""); }}>{(item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone) ? <a href={`tel:${item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone}`} className="hover:underline">{item.official_phone || item.metadata?.official_phone || item.position_metadata?.official_phone || item.position_official_phone || locationData?.metadata?.official_phone || locationData?.official_phone || locationData?.phone}</a> : "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit phone</TooltipContent></Tooltip>
                                 <PopoverContent align="start" className="w-72 space-y-3">
                                   <Input autoFocus value={contactDraft} aria-label="Edit appointment phone" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                   <div className="flex items-center justify-end gap-1">
@@ -613,7 +609,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             {canEdit && item.appointment_id ? (
                               <Popover open={editingContact === `${item.appointment_id}:email`} onOpenChange={(open) => { if (open) { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); } else setEditingContact(null); }}>
                                 <Tooltip><TooltipTrigger asChild><PopoverTrigger asChild>
-                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email || "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
+                                  <button type="button" className="max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground" onDoubleClick={() => { setEditingContact(`${item.appointment_id}:email`); setContactDraft(item.official_email || ""); }}>{(item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email) ? <a href={`mailto:${item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email}`} className="hover:underline">{item.official_email || item.metadata?.official_email || item.position_metadata?.official_email || item.position_official_email || locationData?.metadata?.official_email || locationData?.official_email || locationData?.email}</a> : "—"}</button></PopoverTrigger></TooltipTrigger><TooltipContent>Double-click to edit email</TooltipContent></Tooltip>
                                 <PopoverContent align="start" className="w-80 space-y-3">
                                   <Input autoFocus type="email" value={contactDraft} aria-label="Edit appointment email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} />
                                   <div className="flex items-center justify-end gap-1">
@@ -662,12 +658,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                       const startEdit = (field) => { setEditingContact(`position:${item.position_id}:${field}`); setContactDraft(item[field] || ""); };
                       return <TableRow key={item.position_id}>
                         <TableCell className="max-w-[280px]">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Avatar className="h-8 w-8 shrink-0 rounded-md">
-                              <AvatarImage src={item.image_url || undefined} alt="" />
-                              <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(item.position_name)}</AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
+                          <div className="min-w-0">
                               {positionHref ? <Link href={positionHref} className="block truncate text-sm font-medium hover:underline">{item.position_name || "Position"}</Link> : <span className="block truncate text-sm font-medium">{item.position_name || "Position"}</span>}
                               <span className="text-xs text-muted-foreground">{item.department || "—"}{item.incumbent_count ? ` · ${item.incumbent_count} ${item.incumbent_count === 1 ? "incumbent" : "incumbents"}` : " · Vacant"}</span>
                             </div>
