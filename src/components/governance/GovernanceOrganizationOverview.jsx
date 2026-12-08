@@ -589,9 +589,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                         <TableRow key={item.appointment_id || item.position_id}>
                           <TableCell className="max-w-[220px]">
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <Avatar className="h-8 w-8 shrink-0 rounded-full">
+                              <Avatar className="h-8 w-8 shrink-0 rounded-md">
                                 <AvatarImage src={!vacant ? item.person_avatar_url || undefined : undefined} alt="" />
-                                <AvatarFallback className="text-xs">{getGovernanceInitials(vacant ? "Vacant" : item.person_name || "Unassigned")}</AvatarFallback>
+                                <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(vacant ? "Vacant" : item.person_name || "Unassigned")}</AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
                                 <Tooltip>
