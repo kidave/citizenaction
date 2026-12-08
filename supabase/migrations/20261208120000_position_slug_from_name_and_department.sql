@@ -51,7 +51,7 @@ $$;
 drop trigger if exists position_set_slug on public.position;
 
 create trigger position_set_slug
-before insert or update of name, department
+before insert or update
 on public.position
 for each row
 execute function public.set_position_slug();
