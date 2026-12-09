@@ -255,7 +255,7 @@ export default function GovernanceAppointmentDialog({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full max-w-none flex-col gap-0 overflow-x-hidden p-0 sm:max-w-xl"
+        className="flex w-full max-w-none flex-col gap-0 overflow-x-clip p-0 sm:max-w-xl"
       >
         <SheetHeader className="border-b px-5 py-3 sm:px-6">
           {isEditing ? (
@@ -291,7 +291,7 @@ export default function GovernanceAppointmentDialog({
           )}
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip px-5 py-5 sm:px-6">
           {loading ? (
             <div className="space-y-3 py-4">
               <div className="h-9 animate-pulse rounded-md bg-muted" />

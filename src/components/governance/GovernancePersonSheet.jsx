@@ -268,7 +268,7 @@ export default function GovernancePersonSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full max-w-none flex-col gap-0 overflow-x-hidden p-0 sm:max-w-xl">
+      <SheetContent side="right" className="flex w-full max-w-none flex-col gap-0 overflow-x-clip p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-5 py-4 sm:px-6">
           <SheetTitle className="flex items-center gap-2">
             <UserRound className="h-4 w-4" />
@@ -276,7 +276,7 @@ export default function GovernancePersonSheet({
           </SheetTitle>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip px-5 py-5 sm:px-6">
           {loadingRecord ? (
             <div className="space-y-3 py-4">
               <div className="h-9 animate-pulse rounded-md bg-muted" />
