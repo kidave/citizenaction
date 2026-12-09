@@ -85,6 +85,7 @@ export default function GovernanceParentSelect({
       ? [{
           value: selected.id,
           label: selected.name,
+          inputLabel: `${selected.name} · ${formatGovernanceType(selected.type)}`,
           searchValue: `${selected.name} ${formatGovernanceType(selected.type)}`,
           type: selected.type,
         }]
@@ -92,6 +93,7 @@ export default function GovernanceParentSelect({
     ...options.map((item) => ({
       value: item.id,
       label: item.name,
+      inputLabel: `${item.name} · ${formatGovernanceType(item.type)}`,
       searchValue: `${item.name} ${formatGovernanceType(item.type)}`,
       type: item.type,
     })),
@@ -135,7 +137,6 @@ export default function GovernanceParentSelect({
       searchLoading={loading}
       loadingText="Searching organisations..."
       renderOption={renderOrganization}
-      renderValue={renderOrganization}
     />
   );
 }

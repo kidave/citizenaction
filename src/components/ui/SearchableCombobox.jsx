@@ -102,7 +102,7 @@ export default function SearchableCombobox({
       onOpenChange={handleOpenChange}
       inputValue={search}
       onInputValueChange={setSearch}
-      itemToStringLabel={(option) => option?.label ?? ""}
+      itemToStringLabel={(option) => option?.inputLabel ?? option?.label ?? ""}
       itemToStringValue={(option) => String(option?.value ?? "")}
       isItemEqualToValue={(option, current) => option?.value === current?.value}
       filter={onSearch ? () => true : localFilter}
