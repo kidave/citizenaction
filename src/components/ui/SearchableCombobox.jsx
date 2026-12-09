@@ -35,6 +35,8 @@ export default function SearchableCombobox({
   renderOption,
   onSearch,
   searchLoading = false,
+  onLoadMore,
+  loadingMore = false,
   searchDebounceMs = 300,
   loadingText = "Searching...",
   clearable = true,
@@ -47,6 +49,7 @@ export default function SearchableCombobox({
   const [search, setSearch] = useState("");
   const [portalContainer, setPortalContainer] = useState(null);
   const rootRef = useRef(null);
+  const loadMoreLock = useRef(false);
   const isOpen = controlledOpen ?? internalOpen;
 
   const normalizedOptions = useMemo(
@@ -79,6 +82,16 @@ export default function SearchableCombobox({
 
     return () => clearTimeout(timeout);
   }, [isOpen, search, onSearch, searchDebounceMs]);
+
+  const handleListScroll = (event) => {
+    if (!onLoadMore || loadingMore || searchLoading || loadMoreLock.current) return;
+    const element = event.currentTarget;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight > 48) return;
+    loadMoreLock.current = true;
+    Promise.resolve(onLoadMore()).finally(() => {
+      loadMoreLock.current = false;
+    });
+  };
 
   const handleOpenChange = (nextOpen) => {
     if (controlledOpen === undefined) setInternalOpen(nextOpen);
@@ -144,7 +157,7 @@ export default function SearchableCombobox({
           <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         )}
 
-        <ComboboxList>
+        <ComboboxList onScroll={handleListScroll}>
           {(option) => (
             <ComboboxItem key={String(option.value)} value={option}>
               {renderOption ? renderOption(option) : (
@@ -153,6 +166,12 @@ export default function SearchableCombobox({
             </ComboboxItem>
           )}
         </ComboboxList>
+        {loadingMore && (
+          <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Loading more...
+          </div>
+        )}
       </ComboboxContent>
     </Combobox>
   );
