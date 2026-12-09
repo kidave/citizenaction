@@ -37,6 +37,8 @@ export default function SearchableCombobox({
   searchDebounceMs = 300,
   loadingText = "Searching...",
   clearable = true,
+  showClear = true,
+  autoHighlight = true,
   open: controlledOpen,
   onOpenChange,
 }) {
@@ -110,7 +112,7 @@ export default function SearchableCombobox({
       itemToStringValue={(option) => String(option?.value ?? "")}
       isItemEqualToValue={(option, current) => option?.value === current?.value}
       filter={onSearch ? () => true : localFilter}
-      autoHighlight
+      autoHighlight={autoHighlight}
       disabled={disabled}
     >
       <div ref={rootRef} className="w-full">
@@ -120,7 +122,7 @@ export default function SearchableCombobox({
           placeholder={searchPlaceholder || placeholder}
           disabled={disabled}
           showTrigger
-          showClear={clearable && Boolean(selected)}
+          showClear={showClear && clearable && Boolean(selected)}
           className={cn("w-full", className)}
         />
       </div>
