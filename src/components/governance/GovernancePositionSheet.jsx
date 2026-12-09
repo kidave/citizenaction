@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 
@@ -237,7 +237,7 @@ export default function GovernancePositionSheet({
 
             <div className="space-y-2">
               <Label>Reports to</Label>
-              <SearchableSelect
+              <SearchableCombobox
                 value={form.reportsToPositionId}
                 onValueChange={(value) => setField("reportsToPositionId", value)}
                 options={reportingPositions.map((item) => ({ value: item.id, label: item.name, searchValue: item.name }))}

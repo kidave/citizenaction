@@ -1,17 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
-} from "@/components/ui/combobox";
+import { useMemo } from "react";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { useGovernanceOrganizations } from "@/hooks/governance/useGovernanceOrganizations";
 
 export default function GovernanceOrganizationSelector({
@@ -20,79 +10,35 @@ export default function GovernanceOrganizationSelector({
   className,
 }) {
   const organizationsQuery = useGovernanceOrganizations();
-  const [search, setSearch] = useState("");
 
   const options = useMemo(
     () => [
-      { id: "all", name: "All organizations" },
+      { value: "all", label: "All organizations", searchValue: "all organizations" },
       ...(organizationsQuery.data || [])
         .filter((item) => item?.id && item?.name)
         .map((item) => ({
-          id: item.id,
-          name: item.name,
-          shortName: item.short_name || "",
+          value: item.id,
+          label: item.name,
+          searchValue: item.short_name || "",
         })),
     ],
     [organizationsQuery.data],
   );
 
-  const selected = useMemo(
-    () => options.find((item) => item.id === value) || options[0],
-    [options, value],
-  );
-
   return (
-    <Combobox
-      items={options}
-      value={selected}
-      onValueChange={(item) => {
-        onValueChange?.(item?.id === "all" ? null : item?.id || null);
+    <SearchableCombobox
+      value={value ?? "all"}
+      clearable={value != null}
+      onValueChange={(nextValue) => {
+        onValueChange?.(nextValue === "all" || !nextValue ? null : nextValue);
       }}
-      itemToStringLabel={(item) => item?.name || ""}
-      itemToStringValue={(item) => item?.name || ""}
-      isItemEqualToValue={(item, currentValue) => item?.id === currentValue?.id}
-      filter={(item, query) => {
-        const normalizedQuery = query.trim().toLocaleLowerCase();
-        if (!normalizedQuery) return true;
-        return [item?.name, item?.shortName]
-          .filter(Boolean)
-          .some((value) => value.toLocaleLowerCase().includes(normalizedQuery));
-      }}
-      autoHighlight
+      options={options}
+      placeholder="All organizations"
+      searchPlaceholder="Search organizations..."
+      emptyText="No organizations found."
+      searchLoading={organizationsQuery.isLoading}
       className={className}
-    >
-      <ComboboxTrigger
-        className="shadow-xs inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 font-serif text-sm font-normal hover:bg-accent hover:text-accent-foreground"
-        aria-label="Select organization"
-      >
-        <ComboboxValue placeholder="All organizations" />
-      </ComboboxTrigger>
-
-      <ComboboxContent className="w-[min(28rem,calc(100vw-1.5rem))]">
-        <ComboboxInput
-          showTrigger={false}
-          showClear={false}
-          placeholder="Search organizations..."
-          aria-label="Search organizations"
-          value={search}
-          onInputValueChange={setSearch}
-          showInputClear={Boolean(search)}
-          onClearInput={() => setSearch("")}
-          className="h-9 rounded-md"
-        />
-        <ComboboxEmpty>
-          {organizationsQuery.isLoading
-            ? "Loading organizations..."
-            : "No organizations found."}
-        </ComboboxEmpty>
-        <ComboboxList>
-          {(item) => (
-            <ComboboxItem key={item.id} value={item}>
-              {item.name}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+      ariaLabel="Select organization"
+    />
   );
 }

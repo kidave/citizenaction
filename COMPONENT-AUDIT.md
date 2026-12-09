@@ -190,7 +190,7 @@ These are audit findings, not claims that remediation has occurred. Verify the i
 
 | Component/pattern | Existing equivalent | Audit judgment |
 |---|---|---|
-| `SearchableSelect.jsx` | `Popover` + `Command` composition; ordinary `Select` is also present | Not a proven duplicate. It implements searchable selection and has governance consumers; retain its behavior and document when to use it versus `Select` or `Combobox`. |
+| `SearchableCombobox.jsx` | Shared searchable single-select adapter built on the shadcn/Base UI `Combobox`; ordinary `Select` remains for short, non-searchable lists | Canonical searchable selection for governance people, organizations, positions, parent organizations, and state/district filters. Advanced geography focus selection may use the lower-level Combobox for pagination and map selection. |
 | `combobox.jsx` and `select.jsx` | Base UI/Radix-backed selection primitives | Similar surface area does not establish equivalent semantics. Keep separate until supported keyboard, filtering, and value behaviors are compared. |
 | `ConfirmDialog.jsx` | `alert-dialog.jsx` | A useful thin composition for common destructive confirmation copy/style, not a replacement for generic `dialog.jsx`. Reuse it where pending/loading behavior can be represented safely. |
 | `ui/LinkManager.jsx` | `components/link/LinkManager.jsx` + dialog/row | These are feature implementations, not shadcn primitives. Prefer one canonical app integration after API and story migration checks. |

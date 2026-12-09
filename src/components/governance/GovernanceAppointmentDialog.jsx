@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { getGovernanceInitials, getGovernanceRoute } from "@/utils/governance";
 
@@ -310,7 +310,7 @@ export default function GovernanceAppointmentDialog({
               {!isEditing && positionMode && !positionId && (
                 <div className="space-y-2">
                   <Label>Position</Label>
-                  <SearchableSelect
+                  <SearchableCombobox
                     value={selectedPositionId}
                     onValueChange={setSelectedPositionId}
                     options={positionOptions.filter((option) => option.organizationId === organizationId)}
@@ -324,7 +324,7 @@ export default function GovernanceAppointmentDialog({
               {!isEditing && personMode && (
                 <div className="space-y-2">
                   <Label>Position</Label>
-                  <SearchableSelect
+                  <SearchableCombobox
                     value={selectedPositionId}
                     onValueChange={setSelectedPositionId}
                     options={positionOptions}
@@ -350,7 +350,7 @@ export default function GovernanceAppointmentDialog({
               {!isEditing && positionMode && (
                 <div className="space-y-2">
                   <Label>Person</Label>
-                  <SearchableSelect
+                  <SearchableCombobox
                     value={selectedPersonId}
                     onValueChange={setSelectedPersonId}
                     options={peopleOptions}

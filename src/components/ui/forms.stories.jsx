@@ -40,7 +40,7 @@ import { Input } from "./input";
 import { Label } from "./label";
 import { Progress } from "./progress";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
-import SearchableSelect from "./SearchableSelect";
+import SearchableCombobox from "./SearchableCombobox";
 import {
   Select,
   SelectContent,
@@ -92,7 +92,7 @@ function FormExample() {
   );
 }
 
-function SearchableSelectExample() {
+function SearchableComboboxExample() {
   const [value, setValue] = useState("");
   const options = [
     { value: "mumbai", label: "Mumbai" },
@@ -103,7 +103,7 @@ function SearchableSelectExample() {
   return (
     <div className="w-full max-w-sm space-y-2">
       <Label htmlFor="searchable-city">City</Label>
-      <SearchableSelect
+      <SearchableCombobox
         ariaLabel="City"
         id="searchable-city"
         value={value}
@@ -294,7 +294,7 @@ export const SelectOptions = {
 };
 
 export const SearchableOptions = {
-  render: () => <SearchableSelectExample />,
+  render: () => <SearchableComboboxExample />,
 };
 
 export const ComboboxOptions = {

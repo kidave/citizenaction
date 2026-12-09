@@ -17,7 +17,7 @@ import ImageUpload from "@/components/ui/ImageUpload";
 import { moveGovernanceFile } from "@/lib/supabase/storage";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { useImportGovernancePersonImage } from "@/hooks/governance/useImportGovernancePersonImage";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
@@ -365,7 +365,7 @@ export default function GovernancePersonSheet({
               <section className="space-y-2">
                 <Label>Hometown</Label>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <SearchableSelect
+                  <SearchableCombobox
                     value={form.hometownStateId}
                     onValueChange={(value) => setForm((current) => ({
                       ...current,
@@ -378,7 +378,7 @@ export default function GovernancePersonSheet({
                     emptyText="No states found."
                     disabled={busy}
                   />
-                  <SearchableSelect
+                  <SearchableCombobox
                     value={form.hometownGeographyId}
                     onValueChange={(value) => setField("hometownGeographyId", value)}
                     options={districtOptions}
