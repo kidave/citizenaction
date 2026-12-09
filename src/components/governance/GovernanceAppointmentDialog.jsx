@@ -42,7 +42,11 @@ export default function GovernanceAppointmentDialog({
   const [positions, setPositions] = useState([]);
   const [people, setPeople] = useState([]);
   const [peopleSearchLoading, setPeopleSearchLoading] = useState(false);
+  const [peopleLoadingMore, setPeopleLoadingMore] = useState(false);
   const peopleSearchRequest = useRef(0);
+  const peoplePage = useRef(1);
+  const peopleHasMore = useRef(true);
+  const peopleSearchTerm = useRef("");
   const [selectedPositionId, setSelectedPositionId] = useState(
     positionId || "",
   );
@@ -128,17 +132,24 @@ export default function GovernanceAppointmentDialog({
   }, [open, organizationId, positionId, personId, record?.id]);
 
   const searchPeople = useCallback(async (searchTerm = "") => {
+    const normalizedTerm = searchTerm.trim();
     const requestId = ++peopleSearchRequest.current;
+    peopleSearchTerm.current = normalizedTerm;
+    peoplePage.current = 1;
+    peopleHasMore.current = true;
     setPeopleSearchLoading(true);
+    setPeopleLoadingMore(false);
     try {
-      let query = supabase.from("person").select("id,name,slug,image_url,profile_user_id").order("name").limit(20);
-      if (searchTerm) query = query.ilike("name", "%" + searchTerm + "%");
+      let query = supabase.from("person").select("id,name,slug,image_url,profile_user_id").order("name").order("id").range(0, 19);
+      if (normalizedTerm) query = query.ilike("name", "%" + normalizedTerm + "%");
       const { data, error } = await query;
       if (error) throw error;
       if (requestId !== peopleSearchRequest.current) return;
+      const page = data || [];
+      peopleHasMore.current = page.length === 20;
       setPeople((current) => {
         const selected = current.find((item) => item.id === selectedPersonId);
-        return [...(selected ? [selected] : []), ...(data || []).filter((item) => item.id !== selected?.id)];
+        return [...(selected ? [selected] : []), ...page.filter((item) => item.id !== selected?.id)];
       });
     } catch (error) {
       if (requestId === peopleSearchRequest.current) toast.error(error?.message || "Unable to search people");
@@ -146,6 +157,32 @@ export default function GovernanceAppointmentDialog({
       if (requestId === peopleSearchRequest.current) setPeopleSearchLoading(false);
     }
   }, [selectedPersonId]);
+
+  const loadMorePeople = useCallback(async () => {
+    if (!peopleHasMore.current || peopleSearchLoading || peopleLoadingMore) return;
+    const requestId = peopleSearchRequest.current;
+    const offset = peoplePage.current * 20;
+    const searchTerm = peopleSearchTerm.current;
+    setPeopleLoadingMore(true);
+    try {
+      let query = supabase.from("person").select("id,name,slug,image_url,profile_user_id").order("name").order("id").range(offset, offset + 19);
+      if (searchTerm) query = query.ilike("name", "%" + searchTerm + "%");
+      const { data, error } = await query;
+      if (error) throw error;
+      if (requestId !== peopleSearchRequest.current) return;
+      const page = data || [];
+      peoplePage.current += 1;
+      peopleHasMore.current = page.length === 20;
+      setPeople((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...page.filter((item) => !seen.has(item.id))];
+      });
+    } catch (error) {
+      if (requestId === peopleSearchRequest.current) toast.error(error?.message || "Unable to load more people");
+    } finally {
+      if (requestId === peopleSearchRequest.current) setPeopleLoadingMore(false);
+    }
+  }, [peopleLoadingMore, peopleSearchLoading]);
 
   const positionOptions = useMemo(
     () => positions.map((item) => {
@@ -360,6 +397,8 @@ export default function GovernanceAppointmentDialog({
                     disabled={saving || loading}
                     onSearch={searchPeople}
                     searchLoading={peopleSearchLoading}
+                    onLoadMore={loadMorePeople}
+                    loadingMore={peopleLoadingMore}
                     renderOption={(option) => (
                       <div className="flex min-w-0 items-center gap-2">
                         <Avatar className="h-7 w-7 shrink-0 rounded-md"><AvatarImage src={option.imageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[9px]">{getGovernanceInitials(option.label)}</AvatarFallback></Avatar>
