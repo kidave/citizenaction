@@ -87,7 +87,7 @@ export default function GovernancePositionSheet({
           .maybeSingle(),
         supabase
           .from("position")
-          .select("id,name,slug,appointing_organization_id,image_url")
+          .select("id,name,department,slug,appointing_organization_id,image_url")
           .eq("appointing_organization_id", organizationId)
           .neq("id", record?.id || "00000000-0000-0000-0000-000000000000")
           .order("name"),
@@ -240,7 +240,20 @@ export default function GovernancePositionSheet({
               <SearchableCombobox
                 value={form.reportsToPositionId}
                 onValueChange={(value) => setField("reportsToPositionId", value)}
-                options={reportingPositions.map((item) => ({ value: item.id, label: item.name, searchValue: item.name }))}
+                options={reportingPositions.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  searchValue: [item.name, item.department].filter(Boolean).join(" "),
+                  department: item.department || "",
+                }))}
+                renderOption={(option) => (
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm">{option.label}</span>
+                    {option.department && (
+                      <span className="truncate text-xs text-muted-foreground">{option.department}</span>
+                    )}
+                  </div>
+                )}
                 placeholder="No reporting position"
                 searchPlaceholder="Search positions..."
                 emptyText="No other positions in this organization."
