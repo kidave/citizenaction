@@ -28,6 +28,7 @@ export default function SearchableCombobox({
   emptyText = "No results found.",
   searchPlaceholder,
   disabled = false,
+  invalid = false,
   ariaLabel,
   className,
   contentClassName,
@@ -121,7 +122,8 @@ export default function SearchableCombobox({
           aria-label={ariaLabel || placeholder}
           placeholder={searchPlaceholder || placeholder}
           disabled={disabled}
-          showTrigger
+          aria-invalid={invalid || undefined}
+          showTrigger={!(showClear && clearable && Boolean(selected))}
           showClear={showClear && clearable && Boolean(selected)}
           className={cn("w-full", className)}
         />
