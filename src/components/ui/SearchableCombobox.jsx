@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -11,13 +10,14 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
 } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 
 /**
- * Shared searchable single-select built on the shadcn/Base UI Combobox primitive.
+ * Shared searchable single-select.
+ *
+ * The input is the selector and search control. The selected label is shown
+ * while closed; typing filters the options directly in the same input.
  */
 export default function SearchableCombobox({
   id,
@@ -26,13 +26,12 @@ export default function SearchableCombobox({
   options = [],
   placeholder = "Search...",
   emptyText = "No results found.",
-  searchPlaceholder = "Search...",
+  searchPlaceholder,
   disabled = false,
   ariaLabel,
   className,
   contentClassName,
   renderOption,
-  renderValue,
   onSearch,
   searchLoading = false,
   searchDebounceMs = 300,
@@ -43,6 +42,8 @@ export default function SearchableCombobox({
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [portalContainer, setPortalContainer] = useState(null);
+  const rootRef = useRef(null);
   const isOpen = controlledOpen ?? internalOpen;
 
   const normalizedOptions = useMemo(
@@ -58,18 +59,27 @@ export default function SearchableCombobox({
 
   const selected = normalizedOptions.find((option) => option.value === value) ?? null;
 
+  // Keep the popup inside a Radix Dialog/Sheet when this control is used there.
+  // This preserves the dialog's modal pointer-event and focus-layer behaviour.
+  useEffect(() => {
+    const dialog = rootRef.current?.closest('[role="dialog"]');
+    if (dialog) setPortalContainer(dialog);
+  }, []);
+
   useEffect(() => {
     if (!isOpen || !onSearch) return undefined;
+
     const timeout = setTimeout(
       () => onSearch(search.trim()),
       Math.max(0, searchDebounceMs),
     );
+
     return () => clearTimeout(timeout);
   }, [isOpen, search, onSearch, searchDebounceMs]);
 
   const handleOpenChange = (nextOpen) => {
     if (controlledOpen === undefined) setInternalOpen(nextOpen);
-    if (!nextOpen) setSearch("");
+    setSearch("");
     onOpenChange?.(nextOpen);
   };
 
@@ -78,16 +88,10 @@ export default function SearchableCombobox({
     handleOpenChange(false);
   };
 
-  const handleClear = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onValueChange?.("");
-    setSearch("");
-  };
-
   const localFilter = (option, query) => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) return true;
+
     return `${option.label} ${option.searchValue ?? ""}`
       .toLocaleLowerCase()
       .includes(normalizedQuery);
@@ -100,7 +104,7 @@ export default function SearchableCombobox({
       onValueChange={handleValueChange}
       open={isOpen}
       onOpenChange={handleOpenChange}
-      inputValue={search}
+      inputValue={isOpen ? search : selected?.inputLabel ?? selected?.label ?? ""}
       onInputValueChange={setSearch}
       itemToStringLabel={(option) => option?.inputLabel ?? option?.label ?? ""}
       itemToStringValue={(option) => String(option?.value ?? "")}
@@ -109,54 +113,24 @@ export default function SearchableCombobox({
       autoHighlight
       disabled={disabled}
     >
-      <div className="flex w-full items-center gap-1">
-        <ComboboxTrigger
+      <div ref={rootRef} className="w-full">
+        <ComboboxInput
           id={id}
           aria-label={ariaLabel || placeholder}
+          placeholder={searchPlaceholder || placeholder}
           disabled={disabled}
-          className={cn(
-            "h-9 min-w-0 flex-1 justify-between rounded-md border border-input bg-background px-3 text-left text-sm font-normal shadow-xs hover:bg-accent hover:text-accent-foreground",
-            className,
-          )}
-        >
-          <ComboboxValue placeholder={placeholder}>
-            {(option) =>
-              option
-                ? renderValue
-                  ? renderValue(option)
-                  : <span className="block min-w-0 truncate">{option.label}</span>
-                : placeholder
-            }
-          </ComboboxValue>
-        </ComboboxTrigger>
-        {clearable && selected && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            aria-label="Clear selection"
-            title="Clear selection"
-            disabled={disabled}
-            onClick={handleClear}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        )}
+          showTrigger
+          showClear={clearable && Boolean(selected)}
+          className={cn("w-full", className)}
+        />
       </div>
 
       <ComboboxContent
+        container={portalContainer}
         side="bottom"
         sideOffset={6}
         className={cn("w-[var(--anchor-width)]", contentClassName)}
       >
-        <ComboboxInput
-          showTrigger={false}
-          showClear={false}
-          placeholder={searchPlaceholder}
-          aria-label={ariaLabel ? `Search ${ariaLabel}` : searchPlaceholder}
-          className="mx-1 mt-1"
-        />
         {searchLoading ? (
           <div className="flex items-center justify-center gap-2 py-5 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -165,6 +139,7 @@ export default function SearchableCombobox({
         ) : (
           <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         )}
+
         <ComboboxList>
           {(option) => (
             <ComboboxItem key={String(option.value)} value={option}>
