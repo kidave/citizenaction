@@ -676,7 +676,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             ) : <span>{vacant || !item.started_at ? "—" : formatGovernanceDate(item.started_at)}</span>}
                           </TableCell>
                           <TableCell>
-                            {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} onDeleted={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
+                            {canEdit && item.appointment_id ? <GovernanceAppointmentDeleteButton appointmentId={item.appointment_id} personName={item.person_name} positionName={item.position_name} onAssignPerson={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onEdit={() => { setAppointmentRecord(item); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} onManageAddress={() => { setAppointmentLocationRecord(item); setAppointmentAddressOpen(true); }} hasAddress={Boolean(item.appointment_address)} onRemoveAddress={async () => { const { error } = await supabase.rpc("update_position_appointment_location", { p_appointment_id: item.appointment_id, p_address: null, p_lat: null, p_lng: null }); if (error) { toast.error(error.message || "Unable to remove appointment address"); return; } toast.success("Appointment address removed"); await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); await appointmentLocationsQuery.refetch({ throwOnError: true }); }} onManageGeography={() => { setAppointmentLocationRecord(item); setAppointmentGeographyOpen(true); }} hasGeography={Boolean(item.appointment_geography_id)} onRemoveGeography={async () => { const { error } = await supabase.rpc("set_position_appointment_geography", { p_appointment_id: item.appointment_id, p_geography_id: null }); if (error) { toast.error(error.message || "Unable to remove appointment boundary"); return; } toast.success("Appointment boundary removed"); await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); await appointmentLocationsQuery.refetch({ throwOnError: true }); }} onDeleted={async () => { await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); await appointmentLocationsQuery.refetch({ throwOnError: true }); }} /> : canEdit ? <GovernanceCardActions onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}
                           </TableCell>
                         </TableRow>
                       );
@@ -762,7 +762,7 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           onGeographyOpenChange={setOrganizationGeographyOpen}
           linksOpen={organizationLinksOpen}
           onLinksOpenChange={setOrganizationLinksOpen}
-          onSaved={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); await organizationResourcesQuery.refetch(); }}
+          onSaved={async () => { await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); await appointmentLocationsQuery.refetch({ throwOnError: true }); await organizationResourcesQuery.refetch({ throwOnError: true }); }}
         />
         <GovernanceResourceDialogs
           entity={positionLocationRecord}
@@ -778,9 +778,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
             if (!value && !positionAddressOpen) setPositionLocationRecord(null);
           }}
           onSaved={async () => {
-            await query.refetch();
-            await positionsQuery.refetch();
-            await appointmentLocationsQuery.refetch();
+            await query.refetch({ throwOnError: true });
+            await positionsQuery.refetch({ throwOnError: true });
+            await appointmentLocationsQuery.refetch({ throwOnError: true });
           }}
         />
         <GovernanceResourceDialogs
@@ -797,9 +797,9 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           onAddressOpenChange={setAppointmentAddressOpen}
           geographyOpen={appointmentGeographyOpen}
           onGeographyOpenChange={setAppointmentGeographyOpen}
-          onSaved={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); }}
+          onSaved={async () => { await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); await appointmentLocationsQuery.refetch({ throwOnError: true }); }}
         />
-        {canEdit && <GovernanceAppointmentDialog open={appointmentDialogOpen} onOpenChange={setAppointmentDialogOpen} mode="position" organizationId={governance?.id} positionId={appointmentPositionId} record={appointmentRecord} onSaved={async () => { await query.refetch(); await positionsQuery.refetch(); }} />}
+        {canEdit && <GovernanceAppointmentDialog open={appointmentDialogOpen} onOpenChange={setAppointmentDialogOpen} mode="position" organizationId={governance?.id} positionId={appointmentPositionId} record={appointmentRecord} onSaved={async () => { await query.refetch({ throwOnError: true }); await positionsQuery.refetch({ throwOnError: true }); }} />}
       </div>
     </div>
   );

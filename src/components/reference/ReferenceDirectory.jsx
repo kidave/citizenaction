@@ -157,7 +157,7 @@ export default function ReferenceDirectory({ kind }) {
         onOpenChange: setOpen,
         successMessage: "Record saved.",
         refreshWarningMessage: "Record saved, but the directory could not be refreshed.",
-        onSaved: () => qc.invalidateQueries({ queryKey: ["reference-directory", kind] }),
+        onSaved: () => qc.invalidateQueries({ queryKey: ["reference-directory", kind] }, { throwOnError: true }),
       });
       if (imageError) {
         toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);

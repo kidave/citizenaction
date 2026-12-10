@@ -116,8 +116,8 @@ export default function GovernancePersonPage() {
   const { person, career } = query.data;
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["governance", "person", personSlug] }),
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
+      queryClient.invalidateQueries({ queryKey: ["governance", "person", personSlug] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
     ]);
   };
 

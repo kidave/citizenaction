@@ -216,13 +216,15 @@ export default function OrganizationDirectory({
 
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
-      queryClient.invalidateQueries({
-        queryKey: ["governance-organizations"],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["governance-directory-resources"],
-      }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
+      queryClient.invalidateQueries(
+        { queryKey: ["governance-organizations"] },
+        { throwOnError: true },
+      ),
+      queryClient.invalidateQueries(
+        { queryKey: ["governance-directory-resources"] },
+        { throwOnError: true },
+      ),
     ]);
   };
 

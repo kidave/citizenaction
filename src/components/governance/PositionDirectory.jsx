@@ -164,7 +164,7 @@ export default function PositionDirectory({
                           onAddGeography={() => openGeography(entity)}
                           onRemoveGeography={entity.geography_id ? () => removePositionGeography(entity) : undefined}
                           onAddAddress={() => openResource(entity, "address")}
-                          onRemoveAddress={entity.address ? async () => { const { error } = await supabase.from("position").update({ address: null }).eq("id", entity.id); if (error) { toast.error(error.message); return; } await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }); } : undefined}
+                          onRemoveAddress={entity.address ? async () => { const { error } = await supabase.from("position").update({ address: null }).eq("id", entity.id); if (error) { toast.error(error.message); return; } await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }); } : undefined}
                           onManageLinks={() => openResource(entity, "links")}
                           onDelete={() => removePosition(entity)}
                           hasAddress={Boolean(entity.address)}
