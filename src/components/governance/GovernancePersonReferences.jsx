@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Trash2, Loader2 } from "lucide-react";
+import { GraduationCap, Landmark, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,29 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/lib/supabase/client";
+
+
+function PersonReferenceActions({ label, onEdit, onDelete, disabled = false }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`${label} actions`}>
+          <MoreVertical className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onEdit}>
+          <Pencil className="h-4 w-4" />
+          Edit {label}
+        </DropdownMenuItem>
+        <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={disabled} onSelect={onDelete}>
+          <Trash2 className="h-4 w-4" />
+          Delete {label}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export const PERSON_QUALIFICATION_LEVELS = [
   "School", "Higher Secondary", "Diploma", "Bachelor's Degree",
@@ -171,12 +195,12 @@ export default function GovernancePersonReferences({
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div><h2 className="text-sm font-semibold">Education</h2><p className="mt-1 text-xs text-muted-foreground">Qualifications and institutions attended.</p></div>
-          {canManage && <Button size="sm" variant="outline" onClick={() => openEducation()} aria-label="Add Education"><Plus className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Education</span></Button>}
+          {canManage && <Button size="sm" variant="outline" onClick={() => openEducation()} aria-label="Add Education"><GraduationCap className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Education</span></Button>}
         </div>
         {educationRows.length ? educationRows.map((row) => (
           <Card key={row.id}><CardContent className="flex items-start justify-between gap-3 p-3">
             <div className="min-w-0"><div className="text-sm font-medium">{row.institution?.name || "Institution"}</div><div className="mt-0.5 text-sm text-muted-foreground">{row.qualification_level}{row.course ? " · " + row.course : ""}</div></div>
-            {canManage && <div className="flex shrink-0 items-center gap-1"><Button size="icon" variant="ghost" aria-label="Edit education record" onClick={() => openEducation(row)}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="Delete education record" disabled={deletingId === row.id} onClick={() => deleteRecord("person_education", row, "Education")}><Trash2 className="h-4 w-4" /></Button></div>}
+            {canManage && <PersonReferenceActions label="education" onEdit={() => openEducation(row)} onDelete={() => deleteRecord("person_education", row, "Education")} disabled={deletingId === row.id} />}
           </CardContent></Card>
         )) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No education records added.</p>}
       </section>
@@ -184,12 +208,12 @@ export default function GovernancePersonReferences({
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div><h2 className="text-sm font-semibold">Service</h2><p className="mt-1 text-xs text-muted-foreground">Public service affiliations.</p></div>
-          {canManage && <Button size="sm" variant="outline" onClick={() => openService()} aria-label="Add Service"><Plus className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Service</span></Button>}
+          {canManage && <Button size="sm" variant="outline" onClick={() => openService()} aria-label="Add Service"><Landmark className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Service</span></Button>}
         </div>
         {serviceRows.length ? serviceRows.map((row) => (
           <Card key={row.id}><CardContent className="flex items-center justify-between gap-3 p-3">
             <div className="min-w-0 text-sm font-medium">{row.service?.name || "Service"}</div>
-            {canManage && <div className="flex shrink-0 items-center gap-1"><Button size="icon" variant="ghost" aria-label="Edit service affiliation" onClick={() => openService(row)}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="Delete service affiliation" disabled={deletingId === row.id} onClick={() => deleteRecord("person_service", row, "Service")}><Trash2 className="h-4 w-4" /></Button></div>}
+            {canManage && <PersonReferenceActions label="service affiliation" onEdit={() => openService(row)} onDelete={() => deleteRecord("person_service", row, "Service")} disabled={deletingId === row.id} />}
           </CardContent></Card>
         )) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No service affiliations added.</p>}
       </section>
@@ -205,7 +229,7 @@ export default function GovernancePersonReferences({
               <div className="space-y-2"><Label>Qualification level</Label><SearchableCombobox value={qualificationLevel} onValueChange={setQualificationLevel} options={PERSON_QUALIFICATION_LEVELS} placeholder="Select qualification level" searchPlaceholder="Search qualification levels..." disabled={saving} /></div>
               <div className="space-y-2"><Label>Course / Subject</Label><Input value={course} onChange={(event) => setCourse(event.target.value)} placeholder="e.g. Political Science, Economics" maxLength={200} disabled={saving} /></div>
             </div>
-            <SheetFooter className="border-t px-5 py-4"><Button type="button" variant="outline" onClick={() => onEducationOpenChange?.(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{educationRecord ? "Save changes" : "Add education"}</Button></SheetFooter>
+            <SheetFooter className="flex-row items-center justify-between gap-3 border-t px-5 py-4"><Button type="button" variant="outline" onClick={() => onEducationOpenChange?.(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{educationRecord ? "Save changes" : "Add education"}</Button></SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
