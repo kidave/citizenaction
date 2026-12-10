@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GraduationCap, Landmark, MoreVertical, Pencil, Trash2, Loader2, Link2 } from "lucide-react";
+import { GraduationCap, Landmark, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import ImageUpload from "@/components/ui/ImageUpload";
-import { useImportReferenceImage } from "@/hooks/governance/useImportReferenceImage";
-import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
@@ -51,85 +48,6 @@ function PersonReferenceActions({ label, onEdit, onDelete, disabled = false }) {
   );
 }
 
-
-function ReferenceImageField({ entityType, record, disabled = false, onUpdated }) {
-  const [imageUrl, setImageUrl] = useState(record?.image_url || "");
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [importing, setImporting] = useState(false);
-  const { importReferenceImage } = useImportReferenceImage();
-  const isEducation = entityType === "education";
-  const bucket = isEducation ? "education" : "service";
-  const label = isEducation ? "Institution logo" : "Service logo";
-  const sourceIsValid = !sourceUrl.trim() || isValidGovernanceImageUrl(sourceUrl.trim());
-
-  useEffect(() => {
-    setImageUrl(record?.image_url || "");
-    setSourceUrl("");
-  }, [record?.id, record?.image_url]);
-
-  const saveUploadedImage = async (nextUrl) => {
-    const { error } = await supabase.from(entityType).update({ image_url: nextUrl }).eq("id", record.id);
-    if (error) throw error;
-    setImageUrl(nextUrl || "");
-    onUpdated?.(nextUrl || null);
-  };
-
-  const importImage = async () => {
-    const url = sourceUrl.trim();
-    if (!url) return toast.error("Image URL is required");
-    if (!isValidGovernanceImageUrl(url)) return toast.error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
-
-    try {
-      setImporting(true);
-      const result = await importReferenceImage({ entityType, entityId: record.id, sourceUrl: url });
-      setImageUrl(result.imageUrl);
-      setSourceUrl("");
-      onUpdated?.(result.imageUrl);
-      toast.success(label + " imported");
-    } catch (error) {
-      toast.error(error?.message || "Unable to import image");
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  return (
-    <div className="space-y-3 rounded-lg border p-3">
-      <div>
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground">This logo belongs to the shared catalogue record and appears on every person profile that uses it.</p>
-      </div>
-      <ImageUpload
-        bucket={bucket}
-        path={isEducation ? `institution/${record.id}` : `service/${record.id}`}
-        value={imageUrl || null}
-        onChange={saveUploadedImage}
-        label={label}
-        helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB"
-        disabled={disabled || importing}
-      />
-      <div className="space-y-2">
-        <Label>Or import from URL</Label>
-        <div className="flex min-w-0 gap-2">
-          <Input
-            type="url"
-            value={sourceUrl}
-            onChange={(event) => setSourceUrl(event.target.value)}
-            placeholder="Paste direct image URL (LinkedIn supported)"
-            disabled={disabled || importing}
-          />
-          <Button type="button" variant="outline" onClick={importImage} disabled={disabled || importing || !sourceUrl.trim() || !sourceIsValid}>
-            {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-            <span className="hidden sm:inline">{importing ? "Importing..." : "Import"}</span>
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">Use a direct public image address, including a LinkedIn media image URL. Profile-page URLs are not image files.</p>
-        {!sourceIsValid && <p className="text-xs text-destructive">{GOVERNANCE_IMAGE_URL_HELPER_TEXT}</p>}
-      </div>
-    </div>
-  );
-}
-
 export const PERSON_QUALIFICATION_LEVELS = [
   "School", "Higher Secondary", "Diploma", "Bachelor's Degree",
   "Master's Degree", "Postgraduate Diploma", "Doctorate / PhD",
@@ -144,12 +62,10 @@ export default function GovernancePersonReferences({
   const [educationRows, setEducationRows] = useState([]);
   const [serviceRows, setServiceRows] = useState([]);
   const [educationOptions, setEducationOptions] = useState([]);
-  const [educationRecords, setEducationRecords] = useState([]);
   const [educationLocations, setEducationLocations] = useState({});
   const [educationStateId, setEducationStateId] = useState("");
   const [educationDistrictId, setEducationDistrictId] = useState("");
   const [serviceOptions, setServiceOptions] = useState([]);
-  const [serviceRecords, setServiceRecords] = useState([]);
   const [educationRecord, setEducationRecord] = useState(null);
   const [serviceRecord, setServiceRecord] = useState(null);
   const [institutionId, setInstitutionId] = useState("");
@@ -224,7 +140,6 @@ export default function GovernancePersonReferences({
     const serviceResult = await supabase.from("service").select("id,name,abbreviation,image_url,status").order("name");
     if (requestId !== loadRequest.current) return;
     if (serviceResult.error) toast.error(serviceResult.error.message);
-    setEducationRecords(institutions);
     setEducationOptions(institutions.filter((row) => row.is_active).map((row) => ({
       value: row.id,
       label: [row.name, row.institution_type, row.source_id ? "AISHE " + row.source_id : null].filter(Boolean).join(" · "),
@@ -233,7 +148,6 @@ export default function GovernancePersonReferences({
       ...row,
       institution: institutions.find((item) => item.id === row.education_id) || null,
     })));
-    setServiceRecords(serviceResult.data || []);
     setServiceOptions((serviceResult.data || []).filter((row) => row.status === "active").map((row) => ({
       value: row.id, label: row.abbreviation ? row.name + " (" + row.abbreviation + ")" : row.name,
     })));
@@ -351,22 +265,6 @@ export default function GovernancePersonReferences({
     if (educationDistrictId && location.districtId !== educationDistrictId) return false;
     return true;
   }), [educationOptions, educationLocations, educationStateId, educationDistrictId, institutionId]);
-  const selectedInstitution = educationRecords.find((row) => row.id === institutionId) || null;
-  const selectedService = serviceRecords.find((row) => row.id === serviceId) || null;
-
-  const updateEducationImage = (imageUrl) => {
-    setEducationRecords((rows) => rows.map((row) => row.id === institutionId ? { ...row, image_url: imageUrl } : row));
-    setEducationRows((rows) => rows.map((row) => row.education_id === institutionId
-      ? { ...row, institution: row.institution ? { ...row.institution, image_url: imageUrl } : row.institution }
-      : row));
-  };
-
-  const updateServiceImage = (imageUrl) => {
-    setServiceRecords((rows) => rows.map((row) => row.id === serviceId ? { ...row, image_url: imageUrl } : row));
-    setServiceRows((rows) => rows.map((row) => row.service_id === serviceId
-      ? { ...row, service: row.service ? { ...row.service, image_url: imageUrl } : row.service }
-      : row));
-  };
 
   if (loading) return <div className="space-y-3"><div className="h-5 w-32 animate-pulse rounded bg-muted" /><div className="h-16 animate-pulse rounded bg-muted" /></div>;
 
@@ -430,10 +328,7 @@ export default function GovernancePersonReferences({
                 <SearchableCombobox value={educationStateId} onValueChange={(value) => { setEducationStateId(value); setEducationDistrictId(""); }} options={educationStateOptions} placeholder="Filter by state" searchPlaceholder="Search states..." emptyText="No states found." disabled={saving} />
                 <SearchableCombobox value={educationDistrictId} onValueChange={setEducationDistrictId} options={educationDistrictOptions} placeholder="Filter by district" searchPlaceholder="Search districts..." emptyText="No districts found." disabled={saving} />
               </div>
-              <SearchableCombobox value={institutionId} onValueChange={setInstitutionId} options={filteredEducationOptions} placeholder="Select an institution" searchPlaceholder="Search institutions..." emptyText="No institutions found." disabled={saving} />
-              {canManage && selectedInstitution && (
-                <ReferenceImageField entityType="education" record={selectedInstitution} disabled={saving} onUpdated={updateEducationImage} />
-              )}</div>
+              <SearchableCombobox value={institutionId} onValueChange={setInstitutionId} options={filteredEducationOptions} placeholder="Select an institution" searchPlaceholder="Search institutions..." emptyText="No institutions found." disabled={saving} /></div>
               <div className="space-y-2"><Label>Qualification level</Label><SearchableCombobox value={qualificationLevel} onValueChange={setQualificationLevel} options={PERSON_QUALIFICATION_LEVELS} placeholder="Select qualification level" searchPlaceholder="Search qualification levels..." disabled={saving} /></div>
               <div className="space-y-2"><Label>Course / Subject</Label><Input value={course} onChange={(event) => setCourse(event.target.value)} placeholder="e.g. Political Science, Economics" maxLength={200} disabled={saving} /></div>
             </div>
@@ -446,10 +341,7 @@ export default function GovernancePersonReferences({
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="border-b px-5 py-4"><SheetTitle>{serviceRecord ? "Edit service" : "Add service"}</SheetTitle></SheetHeader>
           <form onSubmit={saveService} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto px-5 py-5"><div className="space-y-2"><Label>Service</Label><SearchableCombobox value={serviceId} onValueChange={setServiceId} options={serviceOptions} placeholder="Select a service" searchPlaceholder="Search services..." emptyText="No services found." disabled={saving} />
-              {canManage && selectedService && (
-                <ReferenceImageField entityType="service" record={selectedService} disabled={saving} onUpdated={updateServiceImage} />
-              )}</div></div>
+            <div className="flex-1 overflow-y-auto px-5 py-5"><div className="space-y-2"><Label>Service</Label><SearchableCombobox value={serviceId} onValueChange={setServiceId} options={serviceOptions} placeholder="Select a service" searchPlaceholder="Search services..." emptyText="No services found." disabled={saving} /></div></div>
             <SheetFooter className="flex-row flex-nowrap items-center justify-between gap-3 border-t px-5 py-4 sm:px-6"><Button className="min-w-0 flex-1 whitespace-nowrap sm:flex-none" type="button" variant="outline" onClick={() => onServiceOpenChange?.(false)} disabled={saving}>Cancel</Button><Button className="min-w-0 flex-1 whitespace-nowrap sm:flex-none" type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{serviceRecord ? "Save changes" : "Add service"}</Button></SheetFooter>
           </form>
         </SheetContent>
