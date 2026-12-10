@@ -98,7 +98,11 @@ export default function EntityListSheet({
               const key =
                 item.id ?? `${item.label ?? item.name ?? "unknown"}-${index}`;
               const href = getGovernanceHref(item);
-              const label = getGovernanceLabel(item);
+              const domainLabel = item.domain
+                ? item.domain.charAt(0).toUpperCase() + item.domain.slice(1)
+                : null;
+              const label =
+                item.short_name || item.name || item.label || domainLabel || "Governance";
               const governanceContent = (
                 <>
                   <Avatar className="h-10 w-10 shrink-0">

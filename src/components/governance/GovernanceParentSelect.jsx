@@ -1,19 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { formatGovernanceType } from "@/utils/governance";
+
+const NO_PARENT = "__no_parent__";
 
 export default function GovernanceParentSelect({
   value = null,
@@ -82,72 +74,69 @@ export default function GovernanceParentSelect({
     };
   }, [open, search, domain, excludeId]);
 
-  const selectedLabel = selected
-    ? `${selected.name} · ${formatGovernanceType(selected.type)}`
-    : "No parent organisation";
+  const comboboxOptions = [
+    {
+      value: NO_PARENT,
+      label: "No parent organisation",
+      searchValue: "no parent organisation root",
+      type: null,
+    },
+    ...(selected && !options.some((item) => item.id === selected.id)
+      ? [{
+          value: selected.id,
+          label: selected.name,
+          inputLabel: `${selected.name} · ${formatGovernanceType(selected.type)}`,
+          searchValue: `${selected.name} ${formatGovernanceType(selected.type)}`,
+          type: selected.type,
+        }]
+      : []),
+    ...options.map((item) => ({
+      value: item.id,
+      label: item.name,
+      inputLabel: `${item.name} · ${formatGovernanceType(item.type)}`,
+      searchValue: `${item.name} ${formatGovernanceType(item.type)}`,
+      type: item.type,
+    })),
+  ];
+
+  const renderOrganization = (item) => (
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+      <span className="truncate">{item.label}</span>
+      {item.type && (
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {formatGovernanceType(item.type)}
+        </span>
+      )}
+    </div>
+  );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className="h-10 w-full justify-between font-normal"
-        >
-          <span className="min-w-0 truncate text-left">{selectedLabel}</span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command shouldFilter={false}>
-          <CommandInput
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Search parent organisations..."
-          />
-          <CommandList>
-            {loading && (
-              <div className="flex items-center justify-center gap-2 py-5 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Searching organisations...
-              </div>
-            )}
-            {!loading && <CommandEmpty>No matching organisations found.</CommandEmpty>}
-            <CommandGroup>
-              <CommandItem
-                value="__no_parent__"
-                onSelect={() => {
-                  setSelected(null);
-                  onValueChange?.(null);
-                  setOpen(false);
-                }}
-              >
-                <Check className={`h-4 w-4 ${!value ? "opacity-100" : "opacity-0"}`} />
-                No parent organisation (root)
-              </CommandItem>
-              {options.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  value={item.id}
-                  onSelect={() => {
-                    setSelected(item);
-                    onValueChange?.(item.id);
-                    setOpen(false);
-                  }}
-                >
-                  <Check className={`h-4 w-4 ${value === item.id ? "opacity-100" : "opacity-0"}`} />
-                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                  <span className="ml-2 shrink-0 text-xs text-muted-foreground">
-                    {formatGovernanceType(item.type)}
-                  </span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <SearchableCombobox
+      value={value || NO_PARENT}
+      clearable={value != null}
+      onValueChange={(nextValue) => {
+        const next = nextValue === NO_PARENT
+          ? null
+          : options.find((item) => item.id === nextValue) ||
+            (selected?.id === nextValue ? selected : null);
+        setSelected(next);
+        onValueChange?.(nextValue === NO_PARENT || !nextValue ? null : nextValue);
+      }}
+      options={comboboxOptions}
+      placeholder="No parent organisation"
+      searchPlaceholder="Search parent organisations..."
+      emptyText="No matching organisations found."
+      disabled={disabled}
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setSearch("");
+      }}
+      onSearch={setSearch}
+      searchDebounceMs={0}
+      searchLoading={loading}
+      loadingText="Searching organisations..."
+      renderOption={renderOrganization}
+    />
   );
 }

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 
@@ -87,7 +87,7 @@ export default function GovernancePositionSheet({
           .maybeSingle(),
         supabase
           .from("position")
-          .select("id,name,slug,appointing_organization_id,image_url")
+          .select("id,name,department,slug,appointing_organization_id,image_url")
           .eq("appointing_organization_id", organizationId)
           .neq("id", record?.id || "00000000-0000-0000-0000-000000000000")
           .order("name"),
@@ -191,12 +191,12 @@ export default function GovernancePositionSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full max-w-none flex-col gap-0 overflow-x-hidden p-0 sm:max-w-xl">
+      <SheetContent side="right" className="flex w-full max-w-none flex-col gap-0 overflow-x-clip p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-5 py-3 sm:px-6">
           <GovernanceContextSheetHeader title={isEditing ? "Edit position" : "Add position"} organization={organization} />
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-clip px-5 py-5 sm:px-6">
 
         {loadingRecord ? (
           <div className="space-y-3 py-4">
@@ -237,10 +237,23 @@ export default function GovernancePositionSheet({
 
             <div className="space-y-2">
               <Label>Reports to</Label>
-              <SearchableSelect
+              <SearchableCombobox
                 value={form.reportsToPositionId}
                 onValueChange={(value) => setField("reportsToPositionId", value)}
-                options={reportingPositions.map((item) => ({ value: item.id, label: item.name, searchValue: item.name }))}
+                options={reportingPositions.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  searchValue: [item.name, item.department].filter(Boolean).join(" "),
+                  department: item.department || "",
+                }))}
+                renderOption={(option) => (
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm">{option.label}</span>
+                    {option.department && (
+                      <span className="truncate text-xs text-muted-foreground">{option.department}</span>
+                    )}
+                  </div>
+                )}
                 placeholder="No reporting position"
                 searchPlaceholder="Search positions..."
                 emptyText="No other positions in this organization."

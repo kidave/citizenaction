@@ -11,7 +11,7 @@ export function usePostGovernance(postId) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("post_governance")
-        .select(`governance (id, name, short_name, slug, image_url, type)`)
+        .select(`governance (id, name, short_name, slug, image_url, type, domain)`)
         .eq("post_id", postId);
 
       if (error) throw error;

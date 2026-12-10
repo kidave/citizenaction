@@ -171,9 +171,24 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
   const [appointmentLocationRecord, setAppointmentLocationRecord] = useState(null);
   const [appointmentAddressOpen, setAppointmentAddressOpen] = useState(false);
   const [appointmentGeographyOpen, setAppointmentGeographyOpen] = useState(false);
+  const [positionLocationRecord, setPositionLocationRecord] = useState(null);
+  const [positionAddressOpen, setPositionAddressOpen] = useState(false);
+  const [positionGeographyOpen, setPositionGeographyOpen] = useState(false);
   const [organizationAddressOpen, setOrganizationAddressOpen] = useState(false);
   const [organizationGeographyOpen, setOrganizationGeographyOpen] = useState(false);
   const [organizationLinksOpen, setOrganizationLinksOpen] = useState(false);
+  const openPositionResource = (item, resource) => {
+    setPositionLocationRecord({
+      id: item.position_id,
+      name: item.position_name || "Position",
+      address: item.address || "",
+      lat: item.lat ?? null,
+      lng: item.lng ?? null,
+      geography_id: item.geography_id || null,
+    });
+    setPositionAddressOpen(resource === "address");
+    setPositionGeographyOpen(resource === "geography");
+  };
   const positionsQuery = useQuery({
     queryKey: ["governance-organization-positions", governance?.id],
     enabled: Boolean(governance?.id),
@@ -688,8 +703,8 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
                             <PopoverContent align="start" className="w-80 space-y-3"><Input autoFocus type="email" value={contactDraft} aria-label="Edit position email" onChange={(event) => setContactDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setEditingContact(null); }} /><div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => setEditingContact(null)}>Cancel</Button><Button size="sm" onClick={async () => { await saveInlinePositionField(item, "official_email", contactDraft.trim(), "position"); setEditingContact(null); }}>Save</Button></div></PopoverContent>
                           </Popover> : <span className="text-sm text-muted-foreground">{item.official_email ? <a href={`mailto:${item.official_email}`} className="hover:underline">{item.official_email}</a> : "—"}</span>}
                         </TableCell>
-                        <TableCell className="hidden md:table-cell">{item.address ? <Tooltip><TooltipTrigger asChild>{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button> : <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open map for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a>}</TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}</TableCell>
-                        <TableCell className="hidden xl:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => onEditPosition?.(item)} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit boundary for ${item.position_name || "position"}`}>{boundaryName || "Add boundary"}</button> : <span className="block truncate text-sm text-muted-foreground">{boundaryName || "—"}</span>}</TableCell>
+                        <TableCell className="hidden md:table-cell">{item.address ? <Tooltip><TooltipTrigger asChild>{canEdit ? <button type="button" onClick={() => openPositionResource(item, "address")} aria-label={`Edit address for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></button> : <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} target="_blank" rel="noreferrer" aria-label={`Open map for ${item.position_name || "position"}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><MapPin className="h-4 w-4" /></a>}</TooltipTrigger><TooltipContent>{item.address}</TooltipContent></Tooltip> : <span className="text-sm text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="hidden xl:table-cell max-w-[190px]">{canEdit ? <button type="button" onClick={() => openPositionResource(item, "geography")} className="block max-w-full truncate text-left text-sm text-muted-foreground hover:text-foreground hover:underline" aria-label={`Edit boundary for ${item.position_name || "position"}`}>{boundaryName || "Add boundary"}</button> : <span className="block truncate text-sm text-muted-foreground">{boundaryName || "—"}</span>}</TableCell>
                         <TableCell className="w-12">{canEdit ? <GovernanceCardActions onEdit={() => onEditPosition?.(item)} editLabel="Edit position" onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentPositionId(item.position_id); setAppointmentDialogOpen(true); }} primaryActionLabel="Assign person" onDelete={item.appointment_history_count ? undefined : () => onDeletePosition?.(item)} entityLabel="position"><span className="block h-8 w-8" aria-hidden="true" /></GovernanceCardActions> : null}</TableCell>
                       </TableRow>;
                     })}
@@ -748,6 +763,25 @@ export default function GovernanceOrganizationOverview({ governance, asOf, canEd
           linksOpen={organizationLinksOpen}
           onLinksOpenChange={setOrganizationLinksOpen}
           onSaved={async () => { await query.refetch(); await positionsQuery.refetch(); await appointmentLocationsQuery.refetch(); await organizationResourcesQuery.refetch(); }}
+        />
+        <GovernanceResourceDialogs
+          entity={positionLocationRecord}
+          entityType="position"
+          addressOpen={positionAddressOpen}
+          onAddressOpenChange={(value) => {
+            setPositionAddressOpen(value);
+            if (!value && !positionGeographyOpen) setPositionLocationRecord(null);
+          }}
+          geographyOpen={positionGeographyOpen}
+          onGeographyOpenChange={(value) => {
+            setPositionGeographyOpen(value);
+            if (!value && !positionAddressOpen) setPositionLocationRecord(null);
+          }}
+          onSaved={async () => {
+            await query.refetch();
+            await positionsQuery.refetch();
+            await appointmentLocationsQuery.refetch();
+          }}
         />
         <GovernanceResourceDialogs
           entity={appointmentLocationRecord ? {

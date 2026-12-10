@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/lib/supabase/client";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 
 const CREATE_ROLE = "__create_role__";
 const CREATE_PERSON = "__create_person__";
@@ -131,7 +131,7 @@ export default function GovernanceOrganizationDialog({ open, onOpenChange, gover
       <DialogHeader><DialogTitle className="flex items-center gap-2"><UsersRound className="h-4 w-4" />{record ? "Edit appointment" : "Add appointment"}</DialogTitle></DialogHeader>
       <div className="space-y-4 py-2">
         <Field label="Position">
-          <SearchableSelect
+          <SearchableCombobox
             value={positionId || (positionName ? CREATE_ROLE : "")}
             onValueChange={(value) => {
               if (value === CREATE_ROLE) { setPositionId(""); setPositionName(""); return; }
@@ -149,7 +149,7 @@ export default function GovernanceOrganizationDialog({ open, onOpenChange, gover
         {!record?.id && !positionId && <Field label="New position name"><Input value={positionName} onChange={(event) => setPositionName(event.target.value)} placeholder="e.g. Commissioner" disabled={saving} /></Field>}
 
         <Field label="Person">
-          <SearchableSelect
+          <SearchableCombobox
             value={isVacant ? NONE : personId || (personName ? CREATE_PERSON : "")}
             onValueChange={(value) => {
               if (value === CREATE_PERSON) { setPersonId(""); setPersonName(""); return; }
@@ -168,7 +168,7 @@ export default function GovernanceOrganizationDialog({ open, onOpenChange, gover
         {!record?.id && !personId && !isVacant && <Field label="New person name"><Input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="e.g. Jane Doe" disabled={saving} /></Field>}
 
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Start date"><Input type="date" value={startedAt} onChange={(event) => setStartedAt(event.target.value)} disabled={saving} /></Field><Field label="End date"><Input type="date" value={endedAt} onChange={(event) => setEndedAt(event.target.value)} disabled={saving} /></Field></div>
-        <Field label="Reports to"><SearchableSelect value={reportsToId} onValueChange={setReportsToId} options={reportsToOptions} placeholder="No reporting position" searchPlaceholder="Search reporting positions..." emptyText="No reporting positions found." disabled={saving} /></Field>
+        <Field label="Reports to"><SearchableCombobox value={reportsToId} onValueChange={(value) => setReportsToId(value || NONE)} options={reportsToOptions} placeholder="No reporting position" searchPlaceholder="Search reporting positions..." emptyText="No reporting positions found." disabled={saving} /></Field>
 
         <div className="flex items-center justify-between rounded-lg border p-3"><div><div className="text-sm font-medium">Vacant position</div><div className="text-xs text-muted-foreground">No person is assigned to this appointment.</div></div><Checkbox checked={isVacant} disabled={saving} onCheckedChange={(checked) => { setIsVacant(!!checked); if (checked) { setPersonId(""); setPersonName(""); } }} /></div>
       </div>

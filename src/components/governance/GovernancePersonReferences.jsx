@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import SearchableSelect from "@/components/ui/SearchableSelect";
+import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 
 function MultiReferenceEditor({ title, values, options, onChange, emptyText, disabled }) {
@@ -14,7 +14,7 @@ function MultiReferenceEditor({ title, values, options, onChange, emptyText, dis
     <div className="flex items-center justify-between"><Label>{title}</Label><Button type="button" size="sm" variant="ghost" onClick={() => onChange([...values, ""])} disabled={disabled || !available.length}><Plus className="mr-1 h-3.5 w-3.5" />Add</Button></div>
     {values.map((value, index) => {
       const rowOptions = [...available, ...(value ? options.filter((item) => item.value === value) : [])];
-      return <div key={index} className="flex gap-2"><div className="min-w-0 flex-1"><SearchableSelect value={value} onValueChange={(next) => onChange(values.map((item, i) => i === index ? next : item))} options={rowOptions} placeholder={`Select ${title.toLowerCase()}`} searchPlaceholder={`Search ${title.toLowerCase()}...`} emptyText={emptyText} disabled={disabled || !rowOptions.length} /></div><Button type="button" size="icon" variant="ghost" onClick={() => onChange(values.filter((_, i) => i !== index))} disabled={disabled} aria-label={`Remove ${title.toLowerCase()}`}><X className="h-4 w-4" /></Button></div>;
+      return <div key={index} className="flex gap-2"><div className="min-w-0 flex-1"><SearchableCombobox value={value} onValueChange={(next) => onChange(values.map((item, i) => i === index ? next : item))} options={rowOptions} placeholder={`Select ${title.toLowerCase()}`} searchPlaceholder={`Search ${title.toLowerCase()}...`} emptyText={emptyText} disabled={disabled || !rowOptions.length} /></div><Button type="button" size="icon" variant="ghost" onClick={() => onChange(values.filter((_, i) => i !== index))} disabled={disabled} aria-label={`Remove ${title.toLowerCase()}`}><X className="h-4 w-4" /></Button></div>;
     })}
     {!options.length && <p className="text-xs text-muted-foreground">{emptyText}</p>}
   </div>;
@@ -101,7 +101,7 @@ export default function GovernancePersonReferences({ personId, canManage = false
     <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Education & Service</h2><p className="mt-1 text-xs text-muted-foreground">Institutions attended and public service affiliations.</p></div>{canManage && <Button type="button" size="sm" variant="outline" onClick={() => setEditing((value) => !value)}><Pencil className="mr-1 h-3.5 w-3.5" />{editing ? "Cancel editing" : "Manage"}</Button>}</div>
     {editing && canManage ? <div className="grid gap-4 sm:grid-cols-2">
       <Card><CardContent className="space-y-3 p-4"><h3 className="text-sm font-medium">Education</h3>
-        <div className="space-y-2"><Label>State / UT</Label><SearchableSelect value={stateId} onValueChange={(value) => { setStateId(value); setDistrictId(""); }} options={states.map((item) => ({ value: item.id, label: item.name }))} placeholder="All states / UTs" searchPlaceholder="Search states and UTs..." /><Label>District</Label><SearchableSelect value={districtId} onValueChange={setDistrictId} options={districts.filter((item) => !stateId || item.parent_id === stateId).map((item) => ({ value: item.id, label: item.name }))} placeholder={stateId ? "All districts" : "Select state first"} searchPlaceholder="Search districts..." disabled={!stateId} /></div>
+        <div className="space-y-2"><Label>State / UT</Label><SearchableCombobox value={stateId} onValueChange={(value) => { setStateId(value); setDistrictId(""); }} options={states.map((item) => ({ value: item.id, label: item.name }))} placeholder="All states / UTs" searchPlaceholder="Search states and UTs..." /><Label>District</Label><SearchableCombobox value={districtId} onValueChange={setDistrictId} options={districts.filter((item) => !stateId || item.parent_id === stateId).map((item) => ({ value: item.id, label: item.name }))} placeholder={stateId ? "All districts" : "Select state first"} searchPlaceholder="Search districts..." disabled={!stateId} /></div>
         <MultiReferenceEditor title="Institution" values={educationValues} options={filteredEducation} onChange={setEducationValues} emptyText="No institutions match this location. Clear filters to search the full catalogue." disabled={saving} />
       </CardContent></Card>
       <Card><CardContent className="space-y-3 p-4"><h3 className="text-sm font-medium">Service</h3><MultiReferenceEditor title="Service" values={serviceValues} options={serviceOptions} onChange={setServiceValues} emptyText="No services are currently available in the service catalogue." disabled={saving} /></CardContent></Card>
