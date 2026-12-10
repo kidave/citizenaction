@@ -28,7 +28,7 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-dvh w-full">
       <AdminPageHeader items={[]} />
-      <div className="mx-auto w-full max-w-6xl px-2 pb-2 sm:px-4 sm:pb-4">
+      <div className="mx-auto w-full max-w-4xl px-2 pb-2 sm:px-4 sm:pb-4">
         <Tabs value={activeTab} onValueChange={changeTab} className="min-w-0">
           <TabsList className="w-max max-w-full">
             <TabsTrigger value="users" className="px-3 sm:px-4">Users</TabsTrigger>
