@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
 
   const { bytes, contentType, extension } = image;
   const folder = entityType === "education" ? "institution" : "service";
-  const storagePath = \`\${folder}/\${entityId}.\${extension}\`;
+  const storagePath = `${folder}/${entityId}.${extension}`;
   const { error: uploadError } = await adminClient.storage.from(bucket).upload(storagePath, bytes, {
     contentType,
     cacheControl: "3600",
@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
   const { data: publicUrlData } = adminClient.storage.from(bucket).getPublicUrl(storagePath);
   const publicUrl = publicUrlData?.publicUrl;
   if (!publicUrl) return json({ error: "Image uploaded but public URL was unavailable." }, 500);
-  const imageUrl = \`\${publicUrl}?v=\${Date.now()}\`;
+  const imageUrl = `${publicUrl}?v=${Date.now()}`;
 
   const { error: updateError } = await adminClient
     .from(table)
@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
   }
 
   const previousUrl = String(entity.image_url || "");
-  const marker = \`/storage/v1/object/public/\${bucket}/\`;
+  const marker = `/storage/v1/object/public/${bucket}/`;
   const previousIndex = previousUrl.indexOf(marker);
   if (previousIndex >= 0) {
     const previousPath = decodeURIComponent(previousUrl.slice(previousIndex + marker.length).split("?")[0]);
