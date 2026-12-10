@@ -34,7 +34,7 @@ export default function AdminDashboard() {
             <TabsTrigger value="users" className="px-3 sm:px-4">Users</TabsTrigger>
             <TabsTrigger value="spaces" className="px-3 sm:px-4">Spaces</TabsTrigger>
             <TabsTrigger value="geography" className="px-3 sm:px-4">Geography</TabsTrigger>
-            <TabsTrigger value="education" className="px-3 sm:px-4">Education mapping</TabsTrigger>
+            <TabsTrigger value="education" className="px-3 sm:px-4">Education</TabsTrigger>
           </TabsList>
 
           <main className="pt-4">
