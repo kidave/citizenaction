@@ -120,6 +120,8 @@ export const queryKeys = {
     users: ["admin-users"],
     dashboard: ["admin-dashboard"],
     governanceEntities: ["admin-governance-entities"],
+    educationMapping: ["admin-education-district-mapping"],
+    educationMappingGeographies: ["admin-education-mapping-geographies"],
   },
   standards: {
     systems: ["classification-systems"],
