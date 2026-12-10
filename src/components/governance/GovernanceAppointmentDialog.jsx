@@ -79,7 +79,7 @@ export default function GovernanceAppointmentDialog({
       const [positionResult, peopleResult] = await Promise.all([
         supabase
           .from("position")
-          .select("id,name,slug,appointing_organization_id")
+          .select("id,name,slug,department,appointing_organization_id")
           .order("name")
           .limit(1000),
         supabase
@@ -200,7 +200,12 @@ export default function GovernanceAppointmentDialog({
   }, [peopleLoadingMore, peopleSearchLoading]);
 
   const domainOptions = useMemo(() => [...GOVERNANCE_DOMAINS].sort((a, b) => ["executive", "legislature", "politics", "judiciary"].indexOf(a.value) - ["executive", "legislature", "politics", "judiciary"].indexOf(b.value)).concat({ value: "other", label: "Other", description: "Organisations outside the four primary domains" }), []);
-  const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({ value: item.id, label: item.short_name ? `${item.name} (${item.short_name})` : item.name })), [organizations, selectedDomain]);
+  const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({
+      value: item.id,
+      label: item.short_name ? `${item.name} (${item.short_name})` : item.name,
+      organizationName: item.name,
+      imageUrl: item.image_url || null,
+    })), [organizations, selectedDomain]);
 
   const positionOptions = useMemo(
     () => positions.map((item) => {
@@ -212,6 +217,7 @@ export default function GovernanceAppointmentDialog({
         organizationId: item.appointing_organization_id,
         organizationName: organization?.name || "Organization",
         organizationImageUrl: organization?.image_url || null,
+        departmentName: item.department || "",
       };
     }),
     [positions, organizations],
@@ -386,7 +392,24 @@ export default function GovernanceAppointmentDialog({
                   </div>
                   <div className="space-y-2">
                     <Label>Organisation</Label>
-                    <SearchableCombobox value={selectedOrganizationId} onValueChange={(value) => { setSelectedOrganizationId(value); setSelectedPositionId(""); }} options={organizationOptions} placeholder={selectedDomain ? "Select an organisation" : "Select a domain first"} searchPlaceholder="Search organisations..." emptyText="No organisations found in this domain." disabled={saving || !selectedDomain} />
+                    <SearchableCombobox
+                      value={selectedOrganizationId}
+                      onValueChange={(value) => { setSelectedOrganizationId(value); setSelectedPositionId(""); }}
+                      options={organizationOptions}
+                      placeholder={selectedDomain ? "Select an organisation" : "Select a domain first"}
+                      searchPlaceholder="Search organisations..."
+                      emptyText="No organisations found in this domain."
+                      disabled={saving || !selectedDomain}
+                      renderOption={(option) => (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Avatar className="h-7 w-7 shrink-0 rounded-md">
+                            <AvatarImage src={option.imageUrl || undefined} alt="" />
+                            <AvatarFallback className="rounded-md text-[9px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback>
+                          </Avatar>
+                          <span className="min-w-0 truncate text-sm">{option.label}</span>
+                        </div>
+                      )}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label>Position</Label>
@@ -401,7 +424,7 @@ export default function GovernanceAppointmentDialog({
                       renderOption={(option) => (
                         <div className="flex min-w-0 items-center gap-2">
                           <Avatar className="h-7 w-7 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[9px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
-                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[11px] text-muted-foreground">{option.organizationName}</div></div>
+                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[11px] text-muted-foreground">{option.departmentName || "Department not specified"}</div></div>
                         </div>
                       )}
                       renderValue={(option) => (
