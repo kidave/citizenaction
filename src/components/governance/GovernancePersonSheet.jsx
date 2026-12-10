@@ -71,7 +71,7 @@ export default function GovernancePersonSheet({
               .select("id,name,website,image_url,metadata,birth_date,date_of_death,hometown_geography_id")
               .eq("id", record.id).single()
           : Promise.resolve({ data: null, error: null }),
-        supabase.from("geographies").select("id,name").eq("type", "state").eq("country_code", "IN").order("name"),
+        supabase.from("geographies").select("id,name").eq("type", "state").eq("country_code", "IN").eq("status", "active").order("name"),
       ]);
 
       if (cancelled) return;
@@ -101,7 +101,7 @@ export default function GovernancePersonSheet({
           hometownStateId = hometown.parent_id;
           const { data, error: districtsError } = await supabase
             .from("geographies").select("id,name")
-            .eq("type", "district").eq("parent_id", hometownStateId).order("name");
+            .eq("type", "district").eq("parent_id", hometownStateId).eq("status", "active").order("name");
           if (districtsError) {
             toast.error(districtsError.message);
             setLoadingRecord(false);
@@ -134,7 +134,7 @@ export default function GovernancePersonSheet({
     }
     let cancelled = false;
     supabase.from("geographies").select("id,name")
-      .eq("type", "district").eq("parent_id", form.hometownStateId)
+      .eq("type", "district").eq("parent_id", form.hometownStateId).eq("status", "active")
       .order("name")
       .then(({ data, error }) => {
         if (cancelled) return;

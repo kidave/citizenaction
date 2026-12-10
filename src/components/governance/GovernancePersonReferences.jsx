@@ -101,18 +101,18 @@ export default function GovernancePersonReferences({
     let geographyById = new Map();
     if (geographyIds.length) {
       const { data: locations, error: locationError } = await supabase
-        .from("geographies").select("id,name,type,parent_id").in("id", geographyIds);
+        .from("geographies").select("id,name,type,parent_id,status").in("id", geographyIds);
       if (requestId !== loadRequest.current) return;
       if (locationError) toast.error(locationError.message);
       const parentIds = [...new Set((locations || []).map((item) => item.parent_id).filter(Boolean))];
       const { data: parents, error: parentError } = parentIds.length
-        ? await supabase.from("geographies").select("id,name,type,parent_id").in("id", parentIds)
+        ? await supabase.from("geographies").select("id,name,type,parent_id,status").in("id", parentIds)
         : { data: [], error: null };
       if (requestId !== loadRequest.current) return;
       if (parentError) toast.error(parentError.message);
       const grandparentIds = [...new Set((parents || []).map((item) => item.parent_id).filter(Boolean))];
       const { data: grandparents, error: grandparentError } = grandparentIds.length
-        ? await supabase.from("geographies").select("id,name,type,parent_id").in("id", grandparentIds)
+        ? await supabase.from("geographies").select("id,name,type,parent_id,status").in("id", grandparentIds)
         : { data: [], error: null };
       if (requestId !== loadRequest.current) return;
       if (grandparentError) toast.error(grandparentError.message);
@@ -121,17 +121,21 @@ export default function GovernancePersonReferences({
     const locationByInstitution = {};
     institutions.forEach((institution) => {
       const current = geographyById.get(institution.geography_id);
-      let district = current?.type === "district" ? current : null;
-      let state = current?.type === "state" ? current : null;
+      let district = current?.type === "district" && current.status === "active" ? current : null;
+      let state = current?.type === "state" && current.status === "active" ? current : null;
       if (!state && current?.parent_id) {
         const parent = geographyById.get(current.parent_id);
-        if (parent?.type === "state") state = parent;
-        else if (parent?.type === "district") {
+        if (parent?.type === "state" && parent.status === "active") state = parent;
+        else if (parent?.type === "district" && parent.status === "active") {
           district = parent;
-          state = geographyById.get(parent.parent_id) || null;
+          const grandparent = geographyById.get(parent.parent_id);
+          state = grandparent?.type === "state" && grandparent.status === "active" ? grandparent : null;
         }
       }
-      if (!state && district?.parent_id) state = geographyById.get(district.parent_id) || null;
+      if (!state && district?.parent_id) {
+        const parent = geographyById.get(district.parent_id);
+        state = parent?.type === "state" && parent.status === "active" ? parent : null;
+      }
       locationByInstitution[institution.id] = {
         stateId: state?.id || "", stateName: state?.name || "",
         districtId: district?.id || "", districtName: district?.name || "",
