@@ -59,7 +59,7 @@ export default function GovernancePersonPage() {
           ? supabase.from("governance").select("id,image_url,slug,domain").in("id", organizationIds)
           : Promise.resolve({ data: [], error: null }),
         positionIds.length
-          ? supabase.from("position").select("id,slug,appointing_organization_id").in("id", positionIds)
+          ? supabase.from("position").select("id,slug,department,appointing_organization_id").in("id", positionIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (organizationResult.error) throw organizationResult.error;
@@ -74,6 +74,7 @@ export default function GovernancePersonPage() {
             organization_image_url: organization?.image_url || null,
             organization_slug: organization?.slug || null,
             position_slug: position?.slug || null,
+            position_department: position?.department || null,
             position_organization_slug: organizationsById.get(position?.appointing_organization_id)?.slug || organization?.slug || null,
             organization_domain: organization?.domain || null,
             position_organization_domain: organizationsById.get(position?.appointing_organization_id)?.domain || organization?.domain || null,
@@ -203,7 +204,7 @@ export default function GovernancePersonPage() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1 py-0.5">
-                      <div className="text-sm font-semibold">{item.position_slug && item.position_organization_slug ? <Link href={`${item.position_organization_domain ? `/${item.position_organization_domain}` : "/governance"}/${item.position_organization_slug}/${item.position_slug}`} className="hover:underline">{item.position_name}</Link> : item.position_name}</div>
+                      <div className="text-sm font-semibold">{item.position_slug && item.position_organization_slug ? <Link href={`${item.position_organization_domain ? `/${item.position_organization_domain}` : "/governance"}/${item.position_organization_slug}/${item.position_slug}`} className="hover:underline">{item.position_name}</Link> : item.position_name}{item.position_department ? <span className="ml-2 text-xs font-normal text-muted-foreground">· {item.position_department}</span> : null}</div>
                       <div className="mt-1 text-sm text-muted-foreground">
                         {item.organization_slug ? <Link href={`${item.organization_domain ? `/${item.organization_domain}` : "/governance"}/${item.organization_slug}`} className="hover:underline">{item.organization_name}</Link> : item.organization_name}
                       </div>
