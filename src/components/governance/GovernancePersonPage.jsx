@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { BriefcaseBusiness } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -116,8 +116,8 @@ export default function GovernancePersonPage() {
   const { person, career } = query.data;
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["governance", "person", personSlug] }),
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
+      queryClient.invalidateQueries({ queryKey: ["governance", "person", personSlug] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
     ]);
   };
 
@@ -190,7 +190,7 @@ export default function GovernancePersonPage() {
                 <h2 className="text-sm font-semibold">Career</h2>
                 <p className="mt-1 text-xs text-muted-foreground">Positions and organizations associated with this person.</p>
               </div>
-              {canManage && <Button type="button" size="sm" variant="outline" onClick={() => { setAppointmentRecord(null); setAppointmentOpen(true); }} aria-label="Add Experience"><Plus className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Experience</span></Button>}
+              {canManage && <Button type="button" size="sm" variant="outline" onClick={() => { setAppointmentRecord(null); setAppointmentOpen(true); }} aria-label="Add Experience"><BriefcaseBusiness className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Experience</span></Button>}
             </div>
 
             {career.length ? career.map((item) => (

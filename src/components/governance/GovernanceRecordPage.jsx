@@ -237,11 +237,11 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
   };
   const handleChanged = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.governance.family(slug) }),
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.governance.organization(governance?.id) }),
-      queryClient.invalidateQueries({ queryKey: ["governance-organization-context", governance?.id] }),
-      slug ? queryClient.invalidateQueries({ queryKey: queryKeys.governance.record(slug) }) : Promise.resolve(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.governance.family(slug) }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.governance.organization(governance?.id) }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance-organization-context", governance?.id] }, { throwOnError: true }),
+      slug ? queryClient.invalidateQueries({ queryKey: queryKeys.governance.record(slug) }, { throwOnError: true }) : Promise.resolve(),
     ]);
     setModalEntity(null);
     setOrganizationSheetEntity(null);

@@ -3,6 +3,8 @@
 import { useEffect, useId, useState } from "react";
 import { Building2, Landmark, Link2, Loader2, Scale, Vote } from "lucide-react";
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 
 import { Button } from "@/components/ui/button";
@@ -226,12 +228,16 @@ export default function GovernanceOrganizationSheet({
         imageError = error;
       }
 
-      toast.success(isEditing ? "Organization updated" : "Organization created");
+      await completeGovernanceSave({
+        onOpenChange,
+        onSaved,
+        result: finalRecord,
+        successMessage: isEditing ? "Organization updated" : "Organization created",
+        refreshWarningMessage: "Organization saved, but the directory could not be refreshed.",
+      });
       if (imageError) {
         toast.warning(`Organization saved, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
       }
-      await onSaved?.(finalRecord);
-      onOpenChange?.(false);
     } catch (error) {
       toast.error(error?.message || "Unable to save organization");
     } finally {
@@ -292,7 +298,7 @@ export default function GovernanceOrganizationSheet({
               value={form.imageUrl || null}
               onChange={(value) => setField("imageUrl", value || "")}
               label="Organization logo"
-              helperText="PNG, JPG or WebP · up to 5 MB"
+              helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB"
               disabled={busy}
             />
 

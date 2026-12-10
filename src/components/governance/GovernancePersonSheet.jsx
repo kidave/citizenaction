@@ -3,6 +3,8 @@
 import { useEffect, useId, useState } from "react";
 import { Loader2, Link2, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 
 import { Button } from "@/components/ui/button";
@@ -201,10 +203,22 @@ export default function GovernancePersonSheet({
           p_person_id: record.id,
           p_metadata: null,
         });
-        await saveProfileFields(record.id);
-        toast.success("Person updated");
-        await onSaved?.(updated);
-        onOpenChange?.(false);
+        let profileFieldsError = null;
+        try {
+          await saveProfileFields(record.id);
+        } catch (error) {
+          profileFieldsError = error;
+        }
+        await completeGovernanceSave({
+          onOpenChange,
+          onSaved,
+          result: updated,
+          successMessage: "Person updated",
+          refreshWarningMessage: "Person updated, but the directory or profile could not be refreshed.",
+        });
+        if (profileFieldsError) {
+          toast.warning(`Person updated, but additional profile fields could not be saved: ${profileFieldsError?.message || "Unable to save profile fields"}`);
+        }
         return;
       }
 
@@ -248,11 +262,23 @@ export default function GovernancePersonSheet({
         imageError = error;
       }
 
-      await saveProfileFields(created.id);
-      await onSaved?.(finalRecord);
-      toast.success("Person created");
+      let profileFieldsError = null;
+      try {
+        await saveProfileFields(created.id);
+      } catch (error) {
+        profileFieldsError = error;
+      }
+      await completeGovernanceSave({
+        onOpenChange,
+        onSaved,
+        result: finalRecord,
+        successMessage: "Person created",
+        refreshWarningMessage: "Person created, but the directory could not be refreshed.",
+      });
       if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
-      onOpenChange?.(false);
+      if (profileFieldsError) {
+        toast.warning(`Person created, but additional profile fields could not be saved: ${profileFieldsError?.message || "Unable to save profile fields"}`);
+      }
     } catch (error) {
       toast.error(error?.message || "Unable to save person");
     } finally {
@@ -291,7 +317,7 @@ export default function GovernancePersonSheet({
                 value={form.imageUrl || null}
                 onChange={(value) => setField("imageUrl", value || "")}
                 label="Person image"
-                helperText="PNG, JPG or WebP · up to 5 MB"
+                helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB"
                 disabled={busy}
               />
 

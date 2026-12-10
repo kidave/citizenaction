@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreVertical, Plus, Search, GraduationCap, BriefcaseBusiness, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal } from "lucide-react";
+import { MoreVertical, Plus, Search, GraduationCap, BriefcaseBusiness, Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal, Link2, Loader2 } from "lucide-react";
 import Topbar from "@/components/layout/Topbar";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,6 +19,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/lib/supabase/client";
 import { useMyProfile } from "@/hooks/user/useMyProfile";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
+import { useImportReferenceImage } from "@/hooks/governance/useImportReferenceImage";
+import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
+import { completeGovernanceSave } from "@/utils/governanceSave";
 
 const PAGE_SIZE = 25;
 const SORT_FIELDS = {
@@ -48,6 +51,9 @@ export default function ReferenceDirectory({ kind }) {
   const [form, setForm] = useState(cfg.defaults);
   const [saving, setSaving] = useState(false);
   const [stateId, setStateId] = useState("");
+  const [imageSourceUrl, setImageSourceUrl] = useState("");
+  const { importReferenceImage, isImportingReferenceImage } = useImportReferenceImage();
+  const imageSourceIsValid = !imageSourceUrl.trim() || isValidGovernanceImageUrl(imageSourceUrl.trim());
 
   const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).order("name"); if (error) throw error; return data || []; } });
   const states = geoOptions.filter((x) => x.type === "state"), districts = geoOptions.filter((x) => x.type === "district");
@@ -97,6 +103,7 @@ export default function ReferenceDirectory({ kind }) {
   }
   function edit(row) {
     setRecord(row || null);
+    setImageSourceUrl("");
     const selectedDistrict = districts.find((x) => x.id === row?.geography_id);
     setStateId(selectedDistrict?.parent_id || "");
     setForm(row ? { ...cfg.defaults, ...row, established_year: row.established_year ?? "", geography_id: row.geography_id || "", parent_service_id: row.parent_service_id || "" } : { ...cfg.defaults });
@@ -104,6 +111,9 @@ export default function ReferenceDirectory({ kind }) {
   }
   async function save() {
     if (!form.name.trim()) return toast.error("Name is required.");
+    if (imageSourceUrl.trim() && !isValidGovernanceImageUrl(imageSourceUrl.trim())) {
+      return toast.error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
+    }
     const payload = Object.fromEntries(cfg.fields.map((field) => {
       let value = form[field];
       if (value === "") value = null;
@@ -116,10 +126,42 @@ export default function ReferenceDirectory({ kind }) {
         ? await supabase.from(cfg.table).update({ ...payload, updated_at: new Date().toISOString() }).eq("id", record.id).select("*").single()
         : await supabase.from(cfg.table).insert(payload).select("*").single();
       if (result.error) throw result.error;
-      setRecord(result.data);
-      setForm({ ...cfg.defaults, ...result.data });
-      toast.success("Record saved.");
-      await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+      let savedRecord = result.data;
+      let imageError = null;
+      if (imageSourceUrl.trim()) {
+        try {
+          const imported = await importReferenceImage({
+            entityType: kind,
+            entityId: savedRecord.id,
+            sourceUrl: imageSourceUrl.trim(),
+          });
+          savedRecord = { ...savedRecord, image_url: imported.imageUrl };
+          setImageSourceUrl("");
+        } catch (error) {
+          imageError = error;
+        }
+      }
+      setRecord(savedRecord);
+      setForm({ ...cfg.defaults, ...savedRecord });
+      const wasCreate = !record;
+      if (wasCreate) {
+        setSearch(savedRecord.name || "");
+        setPage(0);
+        if (kind === "education") {
+          setFilterStateId("all");
+          setFilterDistrictId("all");
+          setFilterInstitutionType("all");
+        }
+      }
+      await completeGovernanceSave({
+        onOpenChange: setOpen,
+        successMessage: "Record saved.",
+        refreshWarningMessage: "Record saved, but the directory could not be refreshed.",
+        onSaved: () => qc.invalidateQueries({ queryKey: ["reference-directory", kind] }, { throwOnError: true }),
+      });
+      if (imageError) {
+        toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);
+      }
     } catch (e) {
       toast.error(e.message || "Unable to save record.");
     } finally {
@@ -132,6 +174,22 @@ export default function ReferenceDirectory({ kind }) {
     setRecord((x) => ({ ...x, image_url: url }));
     setForm((x) => ({ ...x, image_url: url }));
     await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+  }
+  async function importImage() {
+    const sourceUrl = imageSourceUrl.trim();
+    if (!sourceUrl) return toast.error("Image URL is required.");
+    if (!isValidGovernanceImageUrl(sourceUrl)) return toast.error(GOVERNANCE_IMAGE_URL_HELPER_TEXT);
+    if (!record?.id) return toast.info("Save the record first. The image URL will then be imported automatically.");
+    try {
+      const imported = await importReferenceImage({ entityType: kind, entityId: record.id, sourceUrl });
+      setRecord((x) => ({ ...x, image_url: imported.imageUrl }));
+      setForm((x) => ({ ...x, image_url: imported.imageUrl }));
+      setImageSourceUrl("");
+      toast.success("Logo imported.");
+      await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+    } catch (error) {
+      toast.error(error?.message || "Unable to import image.");
+    }
   }
   async function removeRecord() {
     if (!deleteRecord) return;
@@ -171,9 +229,21 @@ export default function ReferenceDirectory({ kind }) {
       <GovernanceDirectoryPagination page={page + 1} pageCount={Math.max(1, Math.ceil(data.count / PAGE_SIZE))} total={data.count} pageSize={PAGE_SIZE} onPageChange={(nextPage) => setPage(nextPage - 1)} />
     </div></main>
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="flex h-full w-[min(24rem,92vw)] flex-col gap-0 p-0 sm:max-w-sm"><SheetHeader className="border-b px-5 py-4 text-left"><SheetTitle>Education filters</SheetTitle><SheetDescription>Filter institutions by type, state and district.</SheetDescription></SheetHeader><div className="flex-1 space-y-5 overflow-y-auto p-5"><Field label="Institution type"><Select value={filterInstitutionType} onValueChange={setFilterInstitutionType}><SelectTrigger><SelectValue placeholder="All institution types" /></SelectTrigger><SelectContent><SelectItem value="all">All institution types</SelectItem><SelectItem value="University">University</SelectItem><SelectItem value="College">College</SelectItem><SelectItem value="School">School</SelectItem></SelectContent></Select></Field><Field label="State / UT"><Select value={filterStateId} onValueChange={(value) => { setFilterStateId(value); setFilterDistrictId("all"); }}><SelectTrigger><SelectValue placeholder="All states and UTs" /></SelectTrigger><SelectContent><SelectItem value="all">All states and UTs</SelectItem>{states.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></Field><Field label="District"><Select value={filterDistrictId} onValueChange={setFilterDistrictId}><SelectTrigger><SelectValue placeholder="All districts" /></SelectTrigger><SelectContent><SelectItem value="all">All districts</SelectItem>{districts.filter((item) => filterStateId === "all" || item.parent_id === filterStateId).map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></Field></div><SheetFooter className="flex-row justify-between border-t p-4"><Button type="button" variant="outline" className="w-auto" onClick={() => { setFilterInstitutionType("all"); setFilterStateId("all"); setFilterDistrictId("all"); }}>Clear filters</Button><Button type="button" className="w-auto" onClick={() => setFiltersOpen(false)}>Done</Button></SheetFooter></SheetContent></Sheet>
-    <Sheet open={open} onOpenChange={setOpen}><SheetContent side="right" className="flex h-full w-[min(36rem,100vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"><SheetHeader className="border-b px-5 py-4 text-left"><SheetTitle>{record ? "Edit" : "Add"} {kind === "education" ? "institution" : "service"}</SheetTitle><SheetDescription>Manage the reference record details.</SheetDescription></SheetHeader><div className="min-h-0 flex-1 overflow-y-auto px-5 py-4"><div className="space-y-4">{record?.id && <ImageUpload bucket={cfg.bucket} path={record.id + "/logo"} value={form.image_url || null} onChange={imageChanged} label="Logo" helperText="PNG, JPG or WebP · up to 5 MB" disabled={saving} />}<Field label="Name"><Input value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></Field>
+    <Sheet open={open} onOpenChange={setOpen}><SheetContent side="right" className="flex h-full w-[min(36rem,100vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"><SheetHeader className="border-b px-5 py-4 text-left"><SheetTitle>{record ? "Edit" : "Add"} {kind === "education" ? "institution" : "service"}</SheetTitle><SheetDescription>Manage the reference record details.</SheetDescription></SheetHeader><div className="min-h-0 flex-1 overflow-y-auto px-5 py-4"><div className="space-y-4">{record?.id ? <ImageUpload bucket={cfg.bucket} path={record.id + "/logo"} value={form.image_url || null} onChange={imageChanged} label="Logo" helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB" disabled={saving || isImportingReferenceImage} /> : <p className="text-xs text-muted-foreground">Save this record first to upload a logo file. A logo URL entered below will be imported automatically when you save.</p>}
+      <div className="space-y-2">
+        <Label htmlFor={kind + "-logo-url"}>Or import logo from URL</Label>
+        <div className="flex min-w-0 gap-2">
+          <Input id={kind + "-logo-url"} type="url" value={imageSourceUrl} onChange={(e) => setImageSourceUrl(e.target.value)} placeholder="Direct image URL (LinkedIn supported)" disabled={saving || isImportingReferenceImage} />
+          <Button type="button" variant="outline" onClick={importImage} disabled={saving || isImportingReferenceImage || !record?.id || !imageSourceUrl.trim() || !imageSourceIsValid}>
+            {isImportingReferenceImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+            <span className="hidden sm:inline">Import</span>
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Use a direct public HTTPS image address, including LinkedIn media image URLs. Profile-page links are not image files.</p>
+        {!imageSourceIsValid && <p className="text-xs text-destructive">{GOVERNANCE_IMAGE_URL_HELPER_TEXT}</p>}
+      </div><Field label="Name"><Input value={form.name} onChange={(e) => setForm((x) => ({ ...x, name: e.target.value }))} /></Field>
       {kind === "education" ? <><div className="grid grid-cols-2 gap-3"><Field label="Code"><Input value={form.source_id || ""} onChange={(e) => setForm((x) => ({ ...x, source_id: e.target.value }))} /></Field><Field label="Institution type"><Select value={form.institution_type || "none"} onValueChange={(v) => setForm((x) => ({ ...x, institution_type: v === "none" ? "" : v }))}><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="University">University</SelectItem><SelectItem value="College">College</SelectItem><SelectItem value="School">School</SelectItem></SelectContent></Select></Field></div><Field label="Website"><Input value={form.website || ""} onChange={(e) => setForm((x) => ({ ...x, website: e.target.value }))} /></Field><Field label="State / UT"><Select value={stateId || "all"} onValueChange={(v) => { setStateId(v === "all" ? "" : v); setForm((x) => ({ ...x, geography_id: "" })); }}><SelectTrigger><SelectValue placeholder="Select state / UT" /></SelectTrigger><SelectContent><SelectItem value="all">Not specified</SelectItem>{states.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></Field><Field label="District"><Select value={form.geography_id || "none"} onValueChange={(v) => setForm((x) => ({ ...x, geography_id: v === "none" ? "" : v }))}><SelectTrigger><SelectValue placeholder="Select district" /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem>{districts.filter((x) => !stateId || x.parent_id === stateId).map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></Field><div className="grid grid-cols-2 gap-3"><Field label="Status"><Select value={form.is_active ? "active" : "inactive"} onValueChange={(v) => setForm((x) => ({ ...x, is_active: v === "active" }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Active</SelectItem><SelectItem value="inactive">Inactive</SelectItem></SelectContent></Select></Field><Field label="Established year"><Input type="number" value={form.established_year || ""} onChange={(e) => setForm((x) => ({ ...x, established_year: e.target.value }))} /></Field></div></> : <><div className="grid gap-3 sm:grid-cols-2"><Field label="Abbreviation"><Input value={form.abbreviation || ""} onChange={(e) => setForm((x) => ({ ...x, abbreviation: e.target.value }))} /></Field><Field label="Service type"><Input value={form.service_type || ""} onChange={(e) => setForm((x) => ({ ...x, service_type: e.target.value }))} /></Field></div><Field label="Parent service"><Select value={form.parent_service_id || "none"} onValueChange={(v) => setForm((x) => ({ ...x, parent_service_id: v === "none" ? "" : v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No parent service</SelectItem>{parents.filter((p) => p.id !== record?.id).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></Field><Field label="Recruitment authority"><Input value={form.recruitment_authority || ""} onChange={(e) => setForm((x) => ({ ...x, recruitment_authority: e.target.value }))} /></Field><Field label="Recruitment examination"><Input value={form.recruitment_examination || ""} onChange={(e) => setForm((x) => ({ ...x, recruitment_examination: e.target.value }))} /></Field><Field label="Description"><Textarea rows={3} value={form.description || ""} onChange={(e) => setForm((x) => ({ ...x, description: e.target.value }))} /></Field><Field label="Status"><Select value={form.status || "active"} onValueChange={(v) => setForm((x) => ({ ...x, status: v }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Active</SelectItem><SelectItem value="inactive">Inactive</SelectItem><SelectItem value="discontinued">Discontinued</SelectItem></SelectContent></Select></Field></>}
-    </div></div><SheetFooter className="border-t p-4 sm:flex-row"><Button variant="outline" onClick={() => setOpen(false)}>Close</Button><Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button></SheetFooter></SheetContent></Sheet>
+    </div></div><SheetFooter className="flex-row flex-nowrap items-center justify-between gap-3 border-t p-4"><Button type="button" className="min-w-0 flex-1 whitespace-nowrap sm:flex-none" variant="outline" onClick={() => setOpen(false)}>Close</Button><Button type="button" className="min-w-0 flex-1 whitespace-nowrap sm:flex-none" onClick={save} disabled={saving || isImportingReferenceImage}>{saving ? "Saving…" : "Save"}</Button></SheetFooter></SheetContent></Sheet>
     <AlertDialog open={!!deleteRecord} onOpenChange={(value) => { if (!value && !deleting) setDeleteRecord(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {kind === "education" ? "institution" : "service"}?</AlertDialogTitle><AlertDialogDescription>This will permanently delete “{deleteRecord?.name}”. If this record is referenced by another record, the database may prevent deletion.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel><AlertDialogAction onClick={removeRecord} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{deleting ? "Deleting…" : "Delete"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }

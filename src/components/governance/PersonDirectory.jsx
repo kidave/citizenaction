@@ -88,7 +88,7 @@ export default function PersonDirectory({
       // The CRUD hook accepts the UUID, not the directory record object.
       await removePerson(entity.id);
       toast.success("Person deleted");
-      await queryClient.invalidateQueries({ queryKey: ["governance-directory"] });
+      await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true });
       await queryClient.invalidateQueries({ queryKey: ["governance"] });
     } catch (error) {
       const message = error?.message || "Unable to delete person.";
@@ -153,7 +153,12 @@ export default function PersonDirectory({
           open={dialogOpen}
           onOpenChange={setDialogOpen}
           record={editingRecord}
-          onSaved={() => queryClient.invalidateQueries({ queryKey: ["governance-directory"] })}
+          onSaved={async (savedRecord) => {
+            if (!editingRecord && externalSearch === undefined && savedRecord?.name) {
+              setInternalSearch(savedRecord.name);
+            }
+            await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true });
+          }}
         />
       )}
     </div>

@@ -216,13 +216,15 @@ export default function OrganizationDirectory({
 
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
-      queryClient.invalidateQueries({
-        queryKey: ["governance-organizations"],
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ["governance-directory-resources"],
-      }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
+      queryClient.invalidateQueries(
+        { queryKey: ["governance-organizations"] },
+        { throwOnError: true },
+      ),
+      queryClient.invalidateQueries(
+        { queryKey: ["governance-directory-resources"] },
+        { throwOnError: true },
+      ),
     ]);
   };
 
@@ -358,7 +360,14 @@ export default function OrganizationDirectory({
           categories={categories}
           record={editingRecord}
           defaultDomain={domain ?? null}
-          onSaved={refresh}
+          onSaved={async (savedRecord) => {
+            if (!editingRecord && externalSearch === undefined && savedRecord?.name) {
+              setInternalSearch(savedRecord.name);
+              setInternalType("all");
+              setInternalCategoryId("all");
+            }
+            await refresh();
+          }}
           onAddressAction={() => editingRecord && openResource(editingRecord, "address")}
           onGeographyAction={() => editingRecord && openResource(editingRecord, "geography")}
           onLinksAction={() => editingRecord && openResource(editingRecord, "links")}

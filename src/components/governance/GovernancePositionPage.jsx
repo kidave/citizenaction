@@ -93,9 +93,9 @@ export default function GovernancePositionPage() {
 
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["position-timeline", position.id] }),
-      queryClient.invalidateQueries({ queryKey: ["governance", "position", organizationSlug, positionSlug] }),
-      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }),
+      queryClient.invalidateQueries({ queryKey: ["position-timeline", position.id] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance", "position", organizationSlug, positionSlug] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
     ]);
   };
 
