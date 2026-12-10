@@ -154,10 +154,10 @@ export default function PersonDirectory({
           onOpenChange={setDialogOpen}
           record={editingRecord}
           onSaved={async (savedRecord) => {
-            await queryClient.invalidateQueries({ queryKey: ["governance-directory"] });
             if (!editingRecord && externalSearch === undefined && savedRecord?.name) {
               setInternalSearch(savedRecord.name);
             }
+            await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true });
           }}
         />
       )}

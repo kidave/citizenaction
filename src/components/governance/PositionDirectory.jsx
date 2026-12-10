@@ -222,10 +222,10 @@ export default function PositionDirectory({
           record={editingRecord}
           defaultOrganizationId={organizationId}
           onSaved={async (savedRecord) => {
-            await queryClient.invalidateQueries({ queryKey: ["governance-directory"] });
             if (!editingRecord && externalSearch === undefined && savedRecord?.name) {
               setInternalSearch(savedRecord.name);
             }
+            await queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true });
           }}
         />
       )}
