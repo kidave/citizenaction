@@ -45,7 +45,7 @@ export default function GovernancePositionPage() {
 
       const positionResult = await supabase
         .from("position")
-        .select("id,name,slug,description,appointing_organization_id,category_id,metadata,address,lat,lng,geography_id")
+        .select("id,name,slug,department,description,appointing_organization_id,category_id,metadata,address,lat,lng,geography_id")
         .eq("slug", positionSlug)
         .eq("appointing_organization_id", organizationResult.data.id)
         .maybeSingle();
