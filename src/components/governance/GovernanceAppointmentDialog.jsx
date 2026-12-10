@@ -76,25 +76,38 @@ export default function GovernanceAppointmentDialog({
     setOfficialEmail(record?.official_email || record?.metadata?.official_email || "");
 
     const load = async () => {
-      const [organizationResult, positionResult, peopleResult] =
-        await Promise.all([
-          supabase
-            .from("governance")
-            .select("id,name,short_name,slug,type,status,image_url,domain")
-            .neq("status", "deleted")
-            .order("name")
-            .limit(500),
-          supabase
-            .from("position")
-            .select("id,name,slug,appointing_organization_id")
-            .order("name")
-            .limit(1000),
-          supabase
-            .from("person")
-            .select("id,name,slug,image_url,profile_user_id")
-            .order("name")
-            .limit(20),
-        ]);
+      const [positionResult, peopleResult] = await Promise.all([
+        supabase
+          .from("position")
+          .select("id,name,slug,appointing_organization_id")
+          .order("name")
+          .limit(1000),
+        supabase
+          .from("person")
+          .select("id,name,slug,image_url,profile_user_id")
+          .order("name")
+          .limit(20),
+      ]);
+
+      const organizationRows = [];
+      let organizationOffset = 0;
+      let organizationError = null;
+      while (true) {
+        const organizationPage = await supabase
+          .from("governance")
+          .select("id,name,short_name,slug,type,status,image_url,domain")
+          .neq("status", "deleted")
+          .order("name")
+          .order("id")
+          .range(organizationOffset, organizationOffset + 499);
+        if (organizationPage.error) {
+          organizationError = organizationPage.error;
+          break;
+        }
+        organizationRows.push(...(organizationPage.data || []));
+        if (!organizationPage.data || organizationPage.data.length < 500) break;
+        organizationOffset += 500;
+      }
 
       const selectedPersonLookupId = record?.person_id || personId;
       const selectedPersonResult = selectedPersonLookupId
@@ -115,14 +128,14 @@ export default function GovernanceAppointmentDialog({
         setOfficialEmail(contactResult.data.official_email || contactResult.data.metadata?.official_email || "");
       }
 
-      if (organizationResult.error)
-        return toast.error(organizationResult.error.message);
+      if (organizationError)
+        return toast.error(organizationError.message);
       if (positionResult.error)
         return toast.error(positionResult.error.message);
       if (peopleResult.error) return toast.error(peopleResult.error.message);
       if (selectedPersonResult.error) return toast.error(selectedPersonResult.error.message);
 
-      setOrganizations(organizationResult.data || []);
+      setOrganizations(organizationRows);
       setPositions(positionResult.data || []);
       setPeople([...(selectedPersonResult.data ? [selectedPersonResult.data] : []), ...(peopleResult.data || []).filter((item) => item.id !== selectedPersonResult.data?.id)]);
     };

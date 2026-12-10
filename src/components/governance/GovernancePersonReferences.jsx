@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,15 +37,18 @@ export default function GovernancePersonReferences({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const loadRequest = useRef(0);
 
-  const load = async () => {
+  const load = async (requestedPersonId = personId) => {
+    const requestId = ++loadRequest.current;
     setLoading(true);
     const [educationLinks, services, eduA, eduB] = await Promise.all([
-      supabase.from("person_education").select("id,education_id,qualification_level,course,created_at").eq("person_id", personId).order("created_at"),
-      supabase.from("person_service").select("id,service_id").eq("person_id", personId),
+      supabase.from("person_education").select("id,education_id,qualification_level,course,created_at").eq("person_id", requestedPersonId).order("created_at"),
+      supabase.from("person_service").select("id,service_id").eq("person_id", requestedPersonId),
       supabase.from("education").select("id,name,institution_type,source_id").eq("is_active", true).order("name").range(0, 999),
       supabase.from("education").select("id,name,institution_type,source_id").eq("is_active", true).order("name").range(1000, 1999),
     ]);
+    if (requestId !== loadRequest.current) return;
     const failed = [educationLinks, services, eduA, eduB].find((result) => result.error);
     if (failed) {
       toast.error(failed.error.message || "Unable to load person affiliations");
@@ -55,6 +58,7 @@ export default function GovernancePersonReferences({
     const institutions = [...(eduA.data || []), ...(eduB.data || [])];
     const serviceIds = (services.data || []).map((row) => row.service_id);
     const serviceResult = await supabase.from("service").select("id,name,abbreviation").eq("status", "active").order("name");
+    if (requestId !== loadRequest.current) return;
     if (serviceResult.error) toast.error(serviceResult.error.message);
     setEducationOptions(institutions.map((row) => ({
       value: row.id,
@@ -74,7 +78,10 @@ export default function GovernancePersonReferences({
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [personId]);
+  useEffect(() => {
+    load(personId);
+    return () => { loadRequest.current += 1; };
+  }, [personId]);
 
   useEffect(() => {
     if (!educationOpen) return;
@@ -106,7 +113,7 @@ export default function GovernancePersonReferences({
       toast.success(educationRecord ? "Education record updated" : "Education record added");
       onEducationOpenChange?.(false);
       setEducationRecord(null);
-      await load();
+      await load(personId);
       await onSaved?.();
     } catch (error) {
       toast.error(error?.message || "Unable to save education record");
