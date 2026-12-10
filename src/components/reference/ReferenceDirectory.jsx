@@ -21,6 +21,7 @@ import { useMyProfile } from "@/hooks/user/useMyProfile";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import { useImportReferenceImage } from "@/hooks/governance/useImportReferenceImage";
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
+import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 
 const PAGE_SIZE = 25;
 const SORT_FIELDS = {
