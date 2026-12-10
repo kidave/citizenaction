@@ -127,6 +127,7 @@ export default function ReferenceDirectory({ kind }) {
         : await supabase.from(cfg.table).insert(payload).select("*").single();
       if (result.error) throw result.error;
       let savedRecord = result.data;
+      let imageError = null;
       if (imageSourceUrl.trim()) {
         try {
           const imported = await importReferenceImage({
@@ -136,8 +137,8 @@ export default function ReferenceDirectory({ kind }) {
           });
           savedRecord = { ...savedRecord, image_url: imported.imageUrl };
           setImageSourceUrl("");
-        } catch (imageError) {
-          toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);
+        } catch (error) {
+          imageError = error;
         }
       }
       setRecord(savedRecord);
@@ -158,6 +159,9 @@ export default function ReferenceDirectory({ kind }) {
         refreshWarningMessage: "Record saved, but the directory could not be refreshed.",
         onSaved: () => qc.invalidateQueries({ queryKey: ["reference-directory", kind] }),
       });
+      if (imageError) {
+        toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);
+      }
     } catch (e) {
       toast.error(e.message || "Unable to save record.");
     } finally {

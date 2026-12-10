@@ -228,9 +228,6 @@ export default function GovernanceOrganizationSheet({
         imageError = error;
       }
 
-      if (imageError) {
-        toast.warning(`Organization saved, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
-      }
       await completeGovernanceSave({
         onOpenChange,
         onSaved,
@@ -238,6 +235,9 @@ export default function GovernanceOrganizationSheet({
         successMessage: isEditing ? "Organization updated" : "Organization created",
         refreshWarningMessage: "Organization saved, but the directory could not be refreshed.",
       });
+      if (imageError) {
+        toast.warning(`Organization saved, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
+      }
     } catch (error) {
       toast.error(error?.message || "Unable to save organization");
     } finally {

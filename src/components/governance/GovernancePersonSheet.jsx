@@ -203,7 +203,12 @@ export default function GovernancePersonSheet({
           p_person_id: record.id,
           p_metadata: null,
         });
-        await saveProfileFields(record.id);
+        let profileFieldsError = null;
+        try {
+          await saveProfileFields(record.id);
+        } catch (error) {
+          profileFieldsError = error;
+        }
         await completeGovernanceSave({
           onOpenChange,
           onSaved,
@@ -211,6 +216,9 @@ export default function GovernancePersonSheet({
           successMessage: "Person updated",
           refreshWarningMessage: "Person updated, but the directory or profile could not be refreshed.",
         });
+        if (profileFieldsError) {
+          toast.warning(`Person updated, but additional profile fields could not be saved: ${profileFieldsError?.message || "Unable to save profile fields"}`);
+        }
         return;
       }
 
@@ -254,8 +262,12 @@ export default function GovernancePersonSheet({
         imageError = error;
       }
 
-      await saveProfileFields(created.id);
-      if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
+      let profileFieldsError = null;
+      try {
+        await saveProfileFields(created.id);
+      } catch (error) {
+        profileFieldsError = error;
+      }
       await completeGovernanceSave({
         onOpenChange,
         onSaved,
@@ -263,6 +275,10 @@ export default function GovernancePersonSheet({
         successMessage: "Person created",
         refreshWarningMessage: "Person created, but the directory could not be refreshed.",
       });
+      if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
+      if (profileFieldsError) {
+        toast.warning(`Person created, but additional profile fields could not be saved: ${profileFieldsError?.message || "Unable to save profile fields"}`);
+      }
     } catch (error) {
       toast.error(error?.message || "Unable to save person");
     } finally {

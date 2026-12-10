@@ -168,8 +168,9 @@ export default function GovernancePositionSheet({
 
       const result = isEditing ? await updatePosition(params) : await createPosition(params);
       const savedPositionId = record?.id || result?.id || result?.data?.id;
+      let supplementalSaveError = null;
       if (savedPositionId) {
-        const { error: positionError } = await supabase
+        const { error } = await supabase
           .from("position")
           .update({
             official_phone: form.officialPhone.trim() || null,
@@ -178,7 +179,7 @@ export default function GovernancePositionSheet({
             is_primary: Boolean(form.isPrimary),
           })
           .eq("id", savedPositionId);
-        if (positionError) throw positionError;
+        supplementalSaveError = error;
       }
 
       await completeGovernanceSave({
@@ -188,6 +189,9 @@ export default function GovernancePositionSheet({
         successMessage: isEditing ? "Position updated" : "Position created",
         refreshWarningMessage: "Position saved, but the directory could not be refreshed.",
       });
+      if (supplementalSaveError) {
+        toast.warning(`Position saved, but contact and department details could not be saved: ${supplementalSaveError.message}`);
+      }
     } catch (error) {
       toast.error(error?.message || "Unable to save position");
     } finally {

@@ -267,14 +267,22 @@ export default function GovernanceAppointmentDialog({
             official_email: officialEmail.trim() || null,
           })
           .eq("id", appointmentId);
-        if (contactError) throw contactError;
         await completeGovernanceSave({
           onOpenChange,
           onSaved,
-          result: { ...record, started_at: startedAt, ended_at: endedAt || null, official_phone: officialPhone.trim() || null, official_email: officialEmail.trim() || null },
+          result: {
+            ...record,
+            started_at: startedAt,
+            ended_at: endedAt || null,
+            official_phone: contactError ? record?.official_phone : officialPhone.trim() || null,
+            official_email: contactError ? record?.official_email : officialEmail.trim() || null,
+          },
           successMessage: "Appointment updated",
           refreshWarningMessage: "Appointment updated, but the profile could not be refreshed.",
         });
+        if (contactError) {
+          toast.warning(`Appointment dates were updated, but contact details could not be saved: ${contactError.message}`);
+        }
         return;
       }
 
