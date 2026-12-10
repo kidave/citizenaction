@@ -29,6 +29,41 @@ function getFileNameExtension(file) {
   return fromName && /^[a-z0-9]+$/.test(fromName) ? fromName : "jpg";
 }
 
+async function convertSvgToPng(file) {
+  const imageUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("Unable to read this SVG. Try exporting it as PNG."));
+      image.src = imageUrl;
+    });
+
+    const sourceWidth = image.naturalWidth || 1024;
+    const sourceHeight = image.naturalHeight || 1024;
+    const scale = Math.min(1, 2048 / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Unable to process this SVG.");
+    context.drawImage(image, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("Unable to convert this SVG to PNG.");
+    const baseName = file.name.toLowerCase().endsWith(".svg") ? file.name.slice(0, -4) : file.name;
+    return new File([blob], `${baseName}.png`, {
+      type: "image/png",
+      lastModified: Date.now(),
+    });
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
+}
+
 async function prepareProfileImage(file) {
   if (!file?.type?.startsWith("image/")) {
     throw new Error("Please choose an image file.");
@@ -82,8 +117,8 @@ export default function ImageUpload({
   value = null,
   onChange,
   label = "Upload image",
-  helperText = "PNG, JPG or WebP",
-  accept = "image/png,image/jpeg,image/webp",
+  helperText = "PNG, JPG, WebP or SVG (converted to PNG)",
+  accept = "image/png,image/jpeg,image/webp,image/svg+xml",
   disabled = false,
   className = "",
   profileImage = false,
@@ -110,7 +145,8 @@ export default function ImageUpload({
   async function handleFile(file) {
     if (!file) return;
 
-    if (!file.type?.startsWith("image/")) {
+    const isSvg = file.type === "image/svg+xml" || String(file.name || "").toLowerCase().endsWith(".svg");
+    if (!file.type?.startsWith("image/") && !isSvg) {
       setError("Please choose an image file.");
       return;
     }
@@ -132,9 +168,10 @@ export default function ImageUpload({
     const previousStoragePath = storagePathFromPublicUrl(previousValue);
 
     try {
+      const normalizedFile = isSvg ? await convertSvgToPng(file) : file;
       const uploadFile = profileImage
-        ? await prepareProfileImage(file)
-        : file;
+        ? await prepareProfileImage(normalizedFile)
+        : normalizedFile;
 
       const localPreview = URL.createObjectURL(uploadFile);
 

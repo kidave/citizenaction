@@ -291,7 +291,7 @@ export default function GovernancePersonSheet({
                 value={form.imageUrl || null}
                 onChange={(value) => setField("imageUrl", value || "")}
                 label="Person image"
-                helperText="PNG, JPG or WebP · up to 5 MB"
+                helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB"
                 disabled={busy}
               />
 
