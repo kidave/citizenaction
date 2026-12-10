@@ -292,7 +292,7 @@ export default function GovernanceOrganizationSheet({
               value={form.imageUrl || null}
               onChange={(value) => setField("imageUrl", value || "")}
               label="Organization logo"
-              helperText="PNG, JPG or WebP · up to 5 MB"
+              helperText="PNG, JPG, WebP or SVG (converted to PNG) · up to 5 MB"
               disabled={busy}
             />
 

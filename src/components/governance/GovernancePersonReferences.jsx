@@ -81,8 +81,8 @@ export default function GovernancePersonReferences({
     const [educationLinks, services, eduA, eduB] = await Promise.all([
       supabase.from("person_education").select("id,education_id,qualification_level,course,created_at").eq("person_id", requestedPersonId).order("created_at"),
       supabase.from("person_service").select("id,service_id").eq("person_id", requestedPersonId),
-      supabase.from("education").select("id,name,institution_type,source_id,website,image_url").eq("is_active", true).order("name").range(0, 999),
-      supabase.from("education").select("id,name,institution_type,source_id,website,image_url").eq("is_active", true).order("name").range(1000, 1999),
+      supabase.from("education").select("id,name,institution_type,source_id,website,image_url,is_active").order("name").range(0, 999),
+      supabase.from("education").select("id,name,institution_type,source_id,website,image_url,is_active").order("name").range(1000, 1999),
     ]);
     if (requestId !== loadRequest.current) return;
     const failed = [educationLinks, services, eduA, eduB].find((result) => result.error);
@@ -93,10 +93,10 @@ export default function GovernancePersonReferences({
     }
     const institutions = [...(eduA.data || []), ...(eduB.data || [])];
     const serviceIds = (services.data || []).map((row) => row.service_id);
-    const serviceResult = await supabase.from("service").select("id,name,abbreviation,image_url").eq("status", "active").order("name");
+    const serviceResult = await supabase.from("service").select("id,name,abbreviation,image_url,status").order("name");
     if (requestId !== loadRequest.current) return;
     if (serviceResult.error) toast.error(serviceResult.error.message);
-    setEducationOptions(institutions.map((row) => ({
+    setEducationOptions(institutions.filter((row) => row.is_active).map((row) => ({
       value: row.id,
       label: [row.name, row.institution_type, row.source_id ? "AISHE " + row.source_id : null].filter(Boolean).join(" · "),
     })));
@@ -104,7 +104,7 @@ export default function GovernancePersonReferences({
       ...row,
       institution: institutions.find((item) => item.id === row.education_id) || null,
     })));
-    setServiceOptions((serviceResult.data || []).map((row) => ({
+    setServiceOptions((serviceResult.data || []).filter((row) => row.status === "active").map((row) => ({
       value: row.id, label: row.abbreviation ? row.name + " (" + row.abbreviation + ")" : row.name,
     })));
     setServiceRows((services.data || []).map((row) => ({
