@@ -99,7 +99,14 @@ Deno.serve(async (req) => {
     .update({ image_url: imageUrl })
     .eq("id", entityId);
   if (updateError) {
-    await adminClient.storage.from(bucket).remove([storagePath]);
+    const previousPathMarker = `/storage/v1/object/public/${bucket}/`;
+    const previousPathIndex = String(entity.image_url || "").indexOf(previousPathMarker);
+    const previousPath = previousPathIndex >= 0
+      ? decodeURIComponent(String(entity.image_url).slice(previousPathIndex + previousPathMarker.length).split("?")[0])
+      : null;
+    if (previousPath !== storagePath) {
+      await adminClient.storage.from(bucket).remove([storagePath]);
+    }
     return json({ error: updateError.message }, 500);
   }
 
