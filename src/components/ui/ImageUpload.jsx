@@ -54,7 +54,7 @@ async function convertSvgToPng(file) {
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Unable to convert this SVG to PNG.");
-    const baseName = file.name.replace(/\\.svg$/i, "") || "image";
+    const baseName = file.name.toLowerCase().endsWith(".svg") ? file.name.slice(0, -4) : file.name;
     return new File([blob], `${baseName}.png`, {
       type: "image/png",
       lastModified: Date.now(),
@@ -145,7 +145,7 @@ export default function ImageUpload({
   async function handleFile(file) {
     if (!file) return;
 
-    const isSvg = file.type === "image/svg+xml" || /\\.svg$/i.test(file.name || "");
+    const isSvg = file.type === "image/svg+xml" || String(file.name || "").toLowerCase().endsWith(".svg");
     if (!file.type?.startsWith("image/") && !isSvg) {
       setError("Please choose an image file.");
       return;
