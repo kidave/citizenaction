@@ -200,12 +200,7 @@ export default function GovernanceAppointmentDialog({
   }, [peopleLoadingMore, peopleSearchLoading]);
 
   const domainOptions = useMemo(() => [...GOVERNANCE_DOMAINS].sort((a, b) => ["executive", "legislature", "politics", "judiciary"].indexOf(a.value) - ["executive", "legislature", "politics", "judiciary"].indexOf(b.value)).concat({ value: "other", label: "Other", description: "Organisations outside the four primary domains" }), []);
-  const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({
-      value: item.id,
-      label: item.short_name ? `${item.name} (${item.short_name})` : item.name,
-      organizationName: item.name,
-      imageUrl: item.image_url || null,
-    })), [organizations, selectedDomain]);
+  const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({ value: item.id, label: item.short_name ? `${item.name} (${item.short_name})` : item.name, organizationName: item.name, imageUrl: item.image_url || null })), [organizations, selectedDomain]);
 
   const positionOptions = useMemo(
     () => positions.map((item) => {
@@ -430,7 +425,7 @@ export default function GovernanceAppointmentDialog({
                       renderValue={(option) => (
                         <div className="flex min-w-0 items-center gap-2">
                           <Avatar className="h-6 w-6 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[8px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
-                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.organizationName}</div></div>
+                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.departmentName || "Department not specified"}</div></div>
                         </div>
                       )}
                     />
