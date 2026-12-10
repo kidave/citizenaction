@@ -62,6 +62,7 @@ export function useGeographyFocus({ value = null, search = "", open = false } = 
       let query = supabase
         .from("geographies")
         .select(GEOGRAPHY_SELECT)
+        .eq("status", "active")
         .order("type")
         .order("name")
         .range(pageParam * pageSize, pageParam * pageSize + pageSize - 1);

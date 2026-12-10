@@ -55,7 +55,7 @@ export default function ReferenceDirectory({ kind }) {
   const { importReferenceImage, isImportingReferenceImage } = useImportReferenceImage();
   const imageSourceIsValid = !imageSourceUrl.trim() || isValidGovernanceImageUrl(imageSourceUrl.trim());
 
-  const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).order("name"); if (error) throw error; return data || []; } });
+  const { data: geoOptions = [] } = useQuery({ queryKey: ["education-geography-options"], enabled: kind === "education", queryFn: async () => { const { data, error } = await supabase.from("geographies").select("id,name,type,parent_id").in("type", ["state", "district"]).eq("status", "active").order("name"); if (error) throw error; return data || []; } });
   const states = geoOptions.filter((x) => x.type === "state"), districts = geoOptions.filter((x) => x.type === "district");
 
   const { data = { rows: [], count: 0 }, isLoading, error } = useQuery({
@@ -121,6 +121,17 @@ export default function ReferenceDirectory({ kind }) {
       return [field, value];
     }));
     try {
+      if (kind === "education" && payload.geography_id) {
+        const { data: selectedDistrict, error: geographyError } = await supabase
+          .from("geographies")
+          .select("id")
+          .eq("id", payload.geography_id)
+          .eq("type", "district")
+          .eq("status", "active")
+          .maybeSingle();
+        if (geographyError) throw geographyError;
+        if (!selectedDistrict) return toast.error("Select an active district.");
+      }
       setSaving(true);
       const result = record
         ? await supabase.from(cfg.table).update({ ...payload, updated_at: new Date().toISOString() }).eq("id", record.id).select("*").single()

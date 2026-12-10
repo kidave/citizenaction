@@ -12,6 +12,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
       let query = supabase
         .from("geographies")
         .select("id,name,official_name,type,parent_id,country_code,source_type,source_id,admin_level,source,source_url,center,metadata")
+        .eq("status", "active")
         .order("name", { ascending: true })
         .limit(search.trim() ? 50 : 200);
 
@@ -38,6 +39,7 @@ export function useGeographyBrowser({ parentId = null, search = "", enabled = tr
         .from("geographies")
         .select("parent_id")
         .in("parent_id", ids)
+        .eq("status", "active")
         .limit(1000);
       if (childError) throw childError;
 
