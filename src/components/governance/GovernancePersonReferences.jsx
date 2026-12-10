@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Landmark, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -190,11 +192,16 @@ export default function GovernancePersonReferences({
         : supabase.from("person_education").insert(payload);
       const { error } = await query;
       if (error) throw error;
-      toast.success(educationRecord ? "Education record updated" : "Education record added");
-      onEducationOpenChange?.(false);
       setEducationRecord(null);
-      await load(personId);
-      await onSaved?.();
+      await completeGovernanceSave({
+        onOpenChange: onEducationOpenChange,
+        successMessage: educationRecord ? "Education record updated" : "Education record added",
+        refreshWarningMessage: "Education saved, but the profile could not be refreshed.",
+        onSaved: async () => {
+          await load(personId);
+          await onSaved?.();
+        },
+      });
     } catch (error) {
       toast.error(error?.message || "Unable to save education record");
     } finally { setSaving(false); }
@@ -211,11 +218,16 @@ export default function GovernancePersonReferences({
         : supabase.from("person_service").insert(payload);
       const { error } = await query;
       if (error) throw error;
-      toast.success(serviceRecord ? "Service affiliation updated" : "Service affiliation added");
-      onServiceOpenChange?.(false);
       setServiceRecord(null);
-      await load();
-      await onSaved?.();
+      await completeGovernanceSave({
+        onOpenChange: onServiceOpenChange,
+        successMessage: serviceRecord ? "Service affiliation updated" : "Service affiliation added",
+        refreshWarningMessage: "Service affiliation saved, but the profile could not be refreshed.",
+        onSaved: async () => {
+          await load();
+          await onSaved?.();
+        },
+      });
     } catch (error) {
       toast.error(error?.message || "Unable to save service affiliation");
     } finally { setSaving(false); }

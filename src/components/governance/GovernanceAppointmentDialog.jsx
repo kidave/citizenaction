@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 import GovernanceContextSheetHeader from "@/components/governance/GovernanceContextSheetHeader";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -266,9 +268,13 @@ export default function GovernanceAppointmentDialog({
           })
           .eq("id", appointmentId);
         if (contactError) throw contactError;
-        toast.success("Appointment updated");
-        await onSaved?.({ ...record, started_at: startedAt, ended_at: endedAt || null, official_phone: officialPhone.trim() || null, official_email: officialEmail.trim() || null });
-        onOpenChange?.(false);
+        await completeGovernanceSave({
+          onOpenChange,
+          onSaved,
+          result: { ...record, started_at: startedAt, ended_at: endedAt || null, official_phone: officialPhone.trim() || null, official_email: officialEmail.trim() || null },
+          successMessage: "Appointment updated",
+          refreshWarningMessage: "Appointment updated, but the profile could not be refreshed.",
+        });
         return;
       }
 
@@ -293,9 +299,13 @@ export default function GovernanceAppointmentDialog({
         p_notes: null,
       });
       if (result.error) throw result.error;
-      toast.success(positionMode ? "Person added to position" : "Experience added");
-      await onSaved?.(result.data);
-      onOpenChange?.(false);
+      await completeGovernanceSave({
+        onOpenChange,
+        onSaved,
+        result: result.data,
+        successMessage: positionMode ? "Person added to position" : "Experience added",
+        refreshWarningMessage: "Appointment saved, but the directory or profile could not be refreshed.",
+      });
     } catch (error) {
       toast.error(error?.message || "Unable to save appointment");
     } finally {

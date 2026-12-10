@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import GovernanceContextSheetHeader from "@/components/governance/GovernanceContextSheetHeader";
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetFooter, SheetHeader } from "@/components/ui/sheet";
@@ -179,9 +181,13 @@ export default function GovernancePositionSheet({
         if (positionError) throw positionError;
       }
 
-      toast.success(isEditing ? "Position updated" : "Position created");
-      await onSaved?.(result);
-      onOpenChange?.(false);
+      await completeGovernanceSave({
+        onOpenChange,
+        onSaved,
+        result,
+        successMessage: isEditing ? "Position updated" : "Position created",
+        refreshWarningMessage: "Position saved, but the directory could not be refreshed.",
+      });
     } catch (error) {
       toast.error(error?.message || "Unable to save position");
     } finally {

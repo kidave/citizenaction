@@ -358,7 +358,14 @@ export default function OrganizationDirectory({
           categories={categories}
           record={editingRecord}
           defaultDomain={domain ?? null}
-          onSaved={refresh}
+          onSaved={async (savedRecord) => {
+            await refresh();
+            if (!editingRecord && externalSearch === undefined && savedRecord?.name) {
+              setInternalSearch(savedRecord.name);
+              setInternalType("all");
+              setInternalCategoryId("all");
+            }
+          }}
           onAddressAction={() => editingRecord && openResource(editingRecord, "address")}
           onGeographyAction={() => editingRecord && openResource(editingRecord, "geography")}
           onLinksAction={() => editingRecord && openResource(editingRecord, "links")}

@@ -3,6 +3,8 @@
 import { useEffect, useId, useState } from "react";
 import { Loader2, Link2, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { completeGovernanceSave } from "@/utils/governanceSave";
+
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
 
 import { Button } from "@/components/ui/button";
@@ -202,9 +204,13 @@ export default function GovernancePersonSheet({
           p_metadata: null,
         });
         await saveProfileFields(record.id);
-        toast.success("Person updated");
-        await onSaved?.(updated);
-        onOpenChange?.(false);
+        await completeGovernanceSave({
+          onOpenChange,
+          onSaved,
+          result: updated,
+          successMessage: "Person updated",
+          refreshWarningMessage: "Person updated, but the directory or profile could not be refreshed.",
+        });
         return;
       }
 
@@ -249,10 +255,14 @@ export default function GovernancePersonSheet({
       }
 
       await saveProfileFields(created.id);
-      await onSaved?.(finalRecord);
-      toast.success("Person created");
       if (imageError) toast.warning(`Person created, but the image could not be saved: ${imageError?.message || "Image import failed"}`);
-      onOpenChange?.(false);
+      await completeGovernanceSave({
+        onOpenChange,
+        onSaved,
+        result: finalRecord,
+        successMessage: "Person created",
+        refreshWarningMessage: "Person created, but the directory could not be refreshed.",
+      });
     } catch (error) {
       toast.error(error?.message || "Unable to save person");
     } finally {

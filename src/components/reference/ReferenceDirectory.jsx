@@ -21,6 +21,7 @@ import { useMyProfile } from "@/hooks/user/useMyProfile";
 import GovernanceDirectoryPagination from "@/components/governance/GovernanceDirectoryPagination";
 import { useImportReferenceImage } from "@/hooks/governance/useImportReferenceImage";
 import { isValidGovernanceImageUrl, GOVERNANCE_IMAGE_URL_HELPER_TEXT } from "@/utils/governanceImageUrl";
+import { completeGovernanceSave } from "@/utils/governanceSave";
 
 const PAGE_SIZE = 25;
 const SORT_FIELDS = {
@@ -135,16 +136,31 @@ export default function ReferenceDirectory({ kind }) {
           });
           savedRecord = { ...savedRecord, image_url: imported.imageUrl };
           setImageSourceUrl("");
-          toast.success("Record and logo saved.");
+
         } catch (imageError) {
           toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);
         }
       } else {
-        toast.success("Record saved.");
+
       }
       setRecord(savedRecord);
       setForm({ ...cfg.defaults, ...savedRecord });
-      await qc.invalidateQueries({ queryKey: ["reference-directory", kind] });
+      const wasCreate = !record;
+      if (wasCreate) {
+        setSearch(savedRecord.name || "");
+        setPage(0);
+        if (kind === "education") {
+          setFilterStateId("all");
+          setFilterDistrictId("all");
+          setFilterInstitutionType("all");
+        }
+      }
+      await completeGovernanceSave({
+        onOpenChange: setOpen,
+        successMessage: "Record saved.",
+        refreshWarningMessage: "Record saved, but the directory could not be refreshed.",
+        onSaved: () => qc.invalidateQueries({ queryKey: ["reference-directory", kind] }),
+      });
     } catch (e) {
       toast.error(e.message || "Unable to save record.");
     } finally {
