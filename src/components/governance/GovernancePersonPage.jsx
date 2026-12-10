@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +21,7 @@ import GovernanceResourceDialogs from "@/components/governance/GovernanceResourc
 import { useMyProfile } from "@/hooks/user/useMyProfile";
 import { useGovernanceCrud } from "@/hooks/governance/useGovernanceCrud";
 import { supabase } from "@/lib/supabase/client";
-import { formatGovernanceDate, getGovernanceInitials } from "@/utils/governance";
+import { formatGovernanceDate, getGovernanceInitials, getGovernanceHref } from "@/utils/governance";
 
 function getValue(value) {
   if (Array.isArray(value)) return value[0] || null;
@@ -34,6 +36,8 @@ export default function GovernancePersonPage() {
   const canManage = profile?.role === "admin";
   const { deletePerson } = useGovernanceCrud();
   const [appointmentOpen, setAppointmentOpen] = useState(false);
+  const [educationOpen, setEducationOpen] = useState(false);
+  const [serviceOpen, setServiceOpen] = useState(false);
   const [appointmentRecord, setAppointmentRecord] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
   const [addressOpen, setAddressOpen] = useState(false);
@@ -144,6 +148,7 @@ export default function GovernancePersonPage() {
               }}
               onPrimaryAction={() => { setAppointmentRecord(null); setAppointmentOpen(true); }}
               primaryActionLabel="Add Experience"
+              additionalActions={[{ label: "Add Education", onSelect: () => setEducationOpen(true) }, { label: "Add Service", onSelect: () => setServiceOpen(true) }]}
               onAddAddress={() => setAddressOpen(true)}
               onRemoveAddress={person.address ? async () => { const { error } = await supabase.from("person").update({ address: null }).eq("id", person.id); if (error) { const { toast } = await import("sonner"); toast.error(error.message); return; } await refresh(); } : undefined}
               hasAddress={Boolean(person.address)}
@@ -177,7 +182,7 @@ export default function GovernancePersonPage() {
             </div>
           </div>
 
-          <GovernancePersonReferences personId={person.id} canManage={canManage} onSaved={refresh} />
+          <GovernancePersonReferences personId={person.id} canManage={canManage} onSaved={refresh} educationOpen={educationOpen} onEducationOpenChange={setEducationOpen} serviceOpen={serviceOpen} onServiceOpenChange={setServiceOpen} />
 
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -185,6 +190,7 @@ export default function GovernancePersonPage() {
                 <h2 className="text-sm font-semibold">Career</h2>
                 <p className="mt-1 text-xs text-muted-foreground">Positions and organizations associated with this person.</p>
               </div>
+              {canManage && <Button type="button" size="sm" variant="outline" onClick={() => { setAppointmentRecord(null); setAppointmentOpen(true); }} aria-label="Add Experience"><Plus className="mr-1 h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Add Experience</span></Button>}
             </div>
 
             {career.length ? career.map((item) => (
@@ -193,7 +199,7 @@ export default function GovernancePersonPage() {
                   <div className="flex items-stretch gap-4 sm:gap-5">
                     <div className="flex w-16 shrink-0 items-center sm:w-20">
                       {item.organization_image_url ? (
-                        <Link href={item.organization_slug ? `${item.organization_domain ? `/${item.organization_domain}` : "/governance"}/${item.organization_slug}` : "/governance"} aria-label={item.organization_name || "Organization"} className="flex min-h-20 w-full items-center justify-center rounded-md">
+                        <Link href={getGovernanceHref({ slug: item.organization_slug, domain: item.organization_domain, organization_domain: item.organization_domain }) || "/governance"} aria-label={item.organization_name || "Organization"} className="flex min-h-20 w-full items-center justify-center rounded-md">
                           <Avatar className="h-20 w-16 rounded-md sm:h-24 sm:w-20">
                             <AvatarImage src={item.organization_image_url} alt={item.organization_name || ""} className="object-contain" />
                             <AvatarFallback className="rounded-md text-xs">{getGovernanceInitials(item.organization_name)}</AvatarFallback>
@@ -204,7 +210,7 @@ export default function GovernancePersonPage() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1 py-0.5">
-                      <div className="text-sm font-semibold">{item.position_slug && item.position_organization_slug ? <Link href={`${item.position_organization_domain ? `/${item.position_organization_domain}` : "/governance"}/${item.position_organization_slug}/${item.position_slug}`} className="hover:underline">{item.position_name}</Link> : item.position_name}{item.position_department ? <span className="ml-2 text-xs font-normal text-muted-foreground">· {item.position_department}</span> : null}</div>
+                      <div className="text-sm font-semibold">{item.position_slug && item.position_organization_slug ? <Link href={getGovernanceHref({ type: "position", slug: item.position_slug, parent_slug: item.position_organization_slug, domain: item.position_organization_domain, organization_domain: item.position_organization_domain })} className="hover:underline">{item.position_name}</Link> : item.position_name}{item.position_department ? <span> · {item.position_department}</span> : null}</div>
                       <div className="mt-1 text-sm text-muted-foreground">
                         {item.organization_slug ? <Link href={`${item.organization_domain ? `/${item.organization_domain}` : "/governance"}/${item.organization_slug}`} className="hover:underline">{item.organization_name}</Link> : item.organization_name}
                       </div>

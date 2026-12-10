@@ -68,7 +68,7 @@ export default function GovernancePositionTimeline({ position, organization, tim
               <TooltipContent>{organizationLabel || "Organization"}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight">{position?.name || "Position"}</h1>{position?.department && <p className="mt-0.5 text-sm text-muted-foreground">{position.department}</p>}</div>
+          <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight">{position?.name || "Position"}{position?.department ? ` · ${position.department}` : ""}</h1></div>
         </div>
         {(boundary?.geom || position?.address || hasCoordinates) && (
           <div className="mt-4 overflow-hidden rounded-xl border">

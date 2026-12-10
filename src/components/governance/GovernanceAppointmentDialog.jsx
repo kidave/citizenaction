@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
-import { getGovernanceInitials, getGovernanceRoute } from "@/utils/governance";
+import { getGovernanceInitials, getGovernanceRoute, GOVERNANCE_DOMAINS } from "@/utils/governance";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -47,9 +47,9 @@ export default function GovernanceAppointmentDialog({
   const peoplePage = useRef(1);
   const peopleHasMore = useRef(true);
   const peopleSearchTerm = useRef("");
-  const [selectedPositionId, setSelectedPositionId] = useState(
-    positionId || "",
-  );
+  const [selectedDomain, setSelectedDomain] = useState("");
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState(organizationId || "");
+  const [selectedPositionId, setSelectedPositionId] = useState(positionId || "");
   const [selectedPersonId, setSelectedPersonId] = useState(personId || "");
   const [startedAt, setStartedAt] = useState(today());
   const [endedAt, setEndedAt] = useState("");
@@ -65,6 +65,8 @@ export default function GovernanceAppointmentDialog({
     let cancelled = false;
     setLoading(true);
     setSelectedPositionId(record?.position_id || positionId || "");
+    setSelectedOrganizationId(record?.organization_id || organizationId || "");
+    setSelectedDomain("");
     setSelectedPersonId(record?.person_id || personId || "");
     setStartedAt(
       record?.started_at ? String(record.started_at).slice(0, 10) : today(),
@@ -184,6 +186,9 @@ export default function GovernanceAppointmentDialog({
     }
   }, [peopleLoadingMore, peopleSearchLoading]);
 
+  const domainOptions = useMemo(() => [...GOVERNANCE_DOMAINS, { value: "other", label: "Other", description: "Organisations outside the four primary domains" }], []);
+  const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({ value: item.id, label: item.short_name ? `${item.name} (${item.short_name})` : item.name })), [organizations, selectedDomain]);
+
   const positionOptions = useMemo(
     () => positions.map((item) => {
       const organization = organizations.find((org) => org.id === item.appointing_organization_id);
@@ -213,11 +218,13 @@ export default function GovernanceAppointmentDialog({
   const selectedPosition = positions.find(
     (item) => item.id === selectedPositionId,
   );
-  const selectedOrganization = selectedPosition
-    ? organizations.find((item) => item.id === selectedPosition.appointing_organization_id)
-    : organizationId
-      ? organizations.find((item) => item.id === organizationId)
-      : null;
+  const selectedOrganization = personMode
+    ? organizations.find((item) => item.id === selectedOrganizationId) || null
+    : selectedPosition
+      ? organizations.find((item) => item.id === selectedPosition.appointing_organization_id)
+      : organizationId
+        ? organizations.find((item) => item.id === organizationId)
+        : null;
   const selectedPerson = people.find((item) => item.id === selectedPersonId);
 
   const isEditing = Boolean(record?.appointment_id || record?.id);
@@ -251,7 +258,7 @@ export default function GovernanceAppointmentDialog({
         return;
       }
 
-      const finalOrganizationId = positionMode ? organizationId : selectedPosition?.appointing_organization_id;
+      const finalOrganizationId = positionMode ? organizationId : selectedOrganizationId;
       const finalPositionId = positionMode ? positionId || selectedPositionId : selectedPositionId;
       if (!finalOrganizationId) return toast.error("Organization is required");
       if (!finalPositionId) return toast.error("Position is required");
@@ -359,29 +366,39 @@ export default function GovernanceAppointmentDialog({
                 </div>
               )}
               {!isEditing && personMode && (
-                <div className="space-y-2">
-                  <Label>Position</Label>
-                  <SearchableCombobox
-                    value={selectedPositionId}
-                    onValueChange={setSelectedPositionId}
-                    options={positionOptions}
-                    placeholder="Choose a position"
-                    searchPlaceholder="Search positions or organizations..."
-                    emptyText="No positions found."
-                    disabled={saving}
-                    renderOption={(option) => (
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Avatar className="h-7 w-7 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[9px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
-                        <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[11px] text-muted-foreground">{option.organizationName}</div></div>
-                      </div>
-                    )}
-                    renderValue={(option) => (
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Avatar className="h-6 w-6 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[8px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
-                        <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.organizationName}</div></div>
-                      </div>
-                    )}
-                  />
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Governance domain</Label>
+                    <SearchableCombobox value={selectedDomain} onValueChange={(value) => { setSelectedDomain(value); setSelectedOrganizationId(""); setSelectedPositionId(""); }} options={domainOptions} placeholder="Select a domain" searchPlaceholder="Search domains..." disabled={saving} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Organisation</Label>
+                    <SearchableCombobox value={selectedOrganizationId} onValueChange={(value) => { setSelectedOrganizationId(value); setSelectedPositionId(""); }} options={organizationOptions} placeholder={selectedDomain ? "Select an organisation" : "Select a domain first"} searchPlaceholder="Search organisations..." emptyText="No organisations found in this domain." disabled={saving || !selectedDomain} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Position</Label>
+                    <SearchableCombobox
+                      value={selectedPositionId}
+                      onValueChange={setSelectedPositionId}
+                      options={positionOptions.filter((option) => option.organizationId === selectedOrganizationId)}
+                      placeholder={selectedOrganizationId ? "Choose a position" : "Select an organisation first"}
+                      searchPlaceholder="Search positions..."
+                      emptyText="No positions found for this organisation."
+                      disabled={saving || !selectedOrganizationId}
+                      renderOption={(option) => (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Avatar className="h-7 w-7 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[9px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
+                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[11px] text-muted-foreground">{option.organizationName}</div></div>
+                        </div>
+                      )}
+                      renderValue={(option) => (
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Avatar className="h-6 w-6 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[8px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
+                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.organizationName}</div></div>
+                        </div>
+                      )}
+                    />
+                  </div>
                 </div>
               )}
               {!isEditing && positionMode && (
