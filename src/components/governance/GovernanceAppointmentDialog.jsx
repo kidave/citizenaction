@@ -186,7 +186,7 @@ export default function GovernanceAppointmentDialog({
     }
   }, [peopleLoadingMore, peopleSearchLoading]);
 
-  const domainOptions = useMemo(() => [...GOVERNANCE_DOMAINS, { value: "other", label: "Other", description: "Organisations outside the four primary domains" }], []);
+  const domainOptions = useMemo(() => [...GOVERNANCE_DOMAINS].sort((a, b) => ["executive", "legislature", "politics", "judiciary"].indexOf(a.value) - ["executive", "legislature", "politics", "judiciary"].indexOf(b.value)).concat({ value: "other", label: "Other", description: "Organisations outside the four primary domains" }), []);
   const organizationOptions = useMemo(() => organizations.filter((item) => selectedDomain === "other" ? (!item.domain || item.domain === "other") : item.domain === selectedDomain).map((item) => ({ value: item.id, label: item.short_name ? `${item.name} (${item.short_name})` : item.name })), [organizations, selectedDomain]);
 
   const positionOptions = useMemo(

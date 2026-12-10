@@ -212,7 +212,7 @@ export default function GovernancePersonPage() {
                     <div className="min-w-0 flex-1 py-0.5">
                       <div className="text-sm font-semibold">{item.position_slug && item.position_organization_slug ? <Link href={getGovernanceHref({ type: "position", slug: item.position_slug, parent_slug: item.position_organization_slug, domain: item.position_organization_domain, organization_domain: item.position_organization_domain })} className="hover:underline">{item.position_name}</Link> : item.position_name}{item.position_department ? <span> · {item.position_department}</span> : null}</div>
                       <div className="mt-1 text-sm text-muted-foreground">
-                        {item.organization_slug ? <Link href={`${item.organization_domain ? `/${item.organization_domain}` : "/governance"}/${item.organization_slug}`} className="hover:underline">{item.organization_name}</Link> : item.organization_name}
+                        {item.organization_slug ? <Link href={getGovernanceHref({ slug: item.organization_slug, domain: item.organization_domain, organization_domain: item.organization_domain }) || "/governance"} className="hover:underline">{item.organization_name}</Link> : item.organization_name}
                       </div>
                       <div className="mt-1 text-xs text-muted-foreground">{formatGovernanceDate(item.started_at)}{item.ended_at ? ` – ${formatGovernanceDate(item.ended_at)}` : " – Present"}</div>
                     </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/lib/supabase/client";
@@ -35,6 +36,7 @@ export default function GovernancePersonReferences({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -133,7 +135,12 @@ export default function GovernancePersonReferences({
   };
 
   const deleteRecord = async (table, row, label) => {
-    if (!window.confirm("Delete this " + label + " record?")) return;
+    setDeleteTarget({ table, row, label });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const { table, row, label } = deleteTarget;
     setDeletingId(row.id);
     const { error } = await supabase.from(table).delete().eq("id", row.id).eq("person_id", personId);
     if (error) toast.error(error.message || "Unable to delete record");
@@ -143,6 +150,7 @@ export default function GovernancePersonReferences({
       await onSaved?.();
     }
     setDeletingId(null);
+    setDeleteTarget(null);
   };
 
   const openEducation = (row = null) => { setEducationRecord(row); onEducationOpenChange?.(true); };
@@ -178,6 +186,8 @@ export default function GovernancePersonReferences({
           </CardContent></Card>
         )) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No service affiliations added.</p>}
       </section>
+
+      <ConfirmDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} title={"Delete this " + (deleteTarget?.label || "record") + " record?"} description="This action cannot be undone." confirmText={deletingId ? "Deleting..." : "Delete"} onConfirm={confirmDelete} />
 
       <Sheet open={educationOpen} onOpenChange={(open) => { onEducationOpenChange?.(open); if (!open) setEducationRecord(null); }}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
