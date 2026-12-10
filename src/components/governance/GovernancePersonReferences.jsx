@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, Landmark, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,17 @@ import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/lib/supabase/client";
 
+
+function getExternalWebsiteUrl(value) {
+  const website = String(value || "").trim();
+  if (!website) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 function PersonReferenceActions({ label, onEdit, onDelete, disabled = false }) {
   return (
@@ -69,8 +81,8 @@ export default function GovernancePersonReferences({
     const [educationLinks, services, eduA, eduB] = await Promise.all([
       supabase.from("person_education").select("id,education_id,qualification_level,course,created_at").eq("person_id", requestedPersonId).order("created_at"),
       supabase.from("person_service").select("id,service_id").eq("person_id", requestedPersonId),
-      supabase.from("education").select("id,name,institution_type,source_id").eq("is_active", true).order("name").range(0, 999),
-      supabase.from("education").select("id,name,institution_type,source_id").eq("is_active", true).order("name").range(1000, 1999),
+      supabase.from("education").select("id,name,institution_type,source_id,website,image_url").eq("is_active", true).order("name").range(0, 999),
+      supabase.from("education").select("id,name,institution_type,source_id,website,image_url").eq("is_active", true).order("name").range(1000, 1999),
     ]);
     if (requestId !== loadRequest.current) return;
     const failed = [educationLinks, services, eduA, eduB].find((result) => result.error);
@@ -81,7 +93,7 @@ export default function GovernancePersonReferences({
     }
     const institutions = [...(eduA.data || []), ...(eduB.data || [])];
     const serviceIds = (services.data || []).map((row) => row.service_id);
-    const serviceResult = await supabase.from("service").select("id,name,abbreviation").eq("status", "active").order("name");
+    const serviceResult = await supabase.from("service").select("id,name,abbreviation,image_url").eq("status", "active").order("name");
     if (requestId !== loadRequest.current) return;
     if (serviceResult.error) toast.error(serviceResult.error.message);
     setEducationOptions(institutions.map((row) => ({
@@ -199,7 +211,22 @@ export default function GovernancePersonReferences({
         </div>
         {educationRows.length ? educationRows.map((row) => (
           <Card key={row.id}><CardContent className="flex items-start justify-between gap-3 p-3">
-            <div className="min-w-0"><div className="text-sm font-medium">{row.institution?.name || "Institution"}</div><div className="mt-0.5 text-sm text-muted-foreground">{row.qualification_level}{row.course ? " · " + row.course : ""}</div></div>
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar className="h-9 w-9 shrink-0 rounded-md border">
+                <AvatarImage src={row.institution?.image_url || undefined} alt="" className="object-contain p-1" />
+                <AvatarFallback className="rounded-md"><GraduationCap className="h-4 w-4 text-muted-foreground" /></AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">
+                  {getExternalWebsiteUrl(row.institution?.website) ? (
+                    <a href={getExternalWebsiteUrl(row.institution.website)} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {row.institution?.name || "Institution"}
+                    </a>
+                  ) : (row.institution?.name || "Institution")}
+                </div>
+                <div className="mt-0.5 text-sm text-muted-foreground">{row.qualification_level}{row.course ? " · " + row.course : ""}</div>
+              </div>
+            </div>
             {canManage && <PersonReferenceActions label="education" onEdit={() => openEducation(row)} onDelete={() => deleteRecord("person_education", row, "Education")} disabled={deletingId === row.id} />}
           </CardContent></Card>
         )) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No education records added.</p>}
@@ -212,7 +239,13 @@ export default function GovernancePersonReferences({
         </div>
         {serviceRows.length ? serviceRows.map((row) => (
           <Card key={row.id}><CardContent className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0 text-sm font-medium">{row.service?.name || "Service"}</div>
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar className="h-9 w-9 shrink-0 rounded-md border">
+                <AvatarImage src={row.service?.image_url || undefined} alt="" className="object-contain p-1" />
+                <AvatarFallback className="rounded-md"><Landmark className="h-4 w-4 text-muted-foreground" /></AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 truncate text-sm font-medium">{row.service?.name || "Service"}</div>
+            </div>
             {canManage && <PersonReferenceActions label="service affiliation" onEdit={() => openService(row)} onDelete={() => deleteRecord("person_service", row, "Service")} disabled={deletingId === row.id} />}
           </CardContent></Card>
         )) : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No service affiliations added.</p>}
@@ -239,7 +272,7 @@ export default function GovernancePersonReferences({
           <SheetHeader className="border-b px-5 py-4"><SheetTitle>{serviceRecord ? "Edit service" : "Add service"}</SheetTitle></SheetHeader>
           <form onSubmit={saveService} className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 overflow-y-auto px-5 py-5"><div className="space-y-2"><Label>Service</Label><SearchableCombobox value={serviceId} onValueChange={setServiceId} options={serviceOptions} placeholder="Select a service" searchPlaceholder="Search services..." emptyText="No services found." disabled={saving} /></div></div>
-            <SheetFooter className="border-t px-5 py-4"><Button type="button" variant="outline" onClick={() => onServiceOpenChange?.(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{serviceRecord ? "Save changes" : "Add service"}</Button></SheetFooter>
+            <SheetFooter className="flex-row items-center justify-between gap-3 border-t px-5 py-4"><Button type="button" variant="outline" onClick={() => onServiceOpenChange?.(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{serviceRecord ? "Save changes" : "Add service"}</Button></SheetFooter>
           </form>
         </SheetContent>
       </Sheet>
