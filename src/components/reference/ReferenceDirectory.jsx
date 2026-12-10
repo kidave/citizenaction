@@ -136,12 +136,9 @@ export default function ReferenceDirectory({ kind }) {
           });
           savedRecord = { ...savedRecord, image_url: imported.imageUrl };
           setImageSourceUrl("");
-
         } catch (imageError) {
           toast.warning(`Record saved, but the logo could not be imported: ${imageError?.message || "Image import failed"}`);
         }
-      } else {
-
       }
       setRecord(savedRecord);
       setForm({ ...cfg.defaults, ...savedRecord });
