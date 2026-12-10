@@ -425,7 +425,7 @@ export default function GovernanceAppointmentDialog({
                       renderValue={(option) => (
                         <div className="flex min-w-0 items-center gap-2">
                           <Avatar className="h-6 w-6 shrink-0 rounded-md"><AvatarImage src={option.organizationImageUrl || undefined} alt="" /><AvatarFallback className="rounded-md text-[8px]">{getGovernanceInitials(option.organizationName)}</AvatarFallback></Avatar>
-                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.organizationName}</div></div>
+                          <div className="min-w-0"><div className="truncate text-sm">{option.label}</div><div className="truncate text-[10px] text-muted-foreground">{option.departmentName || "Department not specified"}</div></div>
                         </div>
                       )}
                     />
