@@ -9,11 +9,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const LeafletMap = dynamic(() => import("@/components/geography/LeafletMap"), { ssr: false, loading: () => <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">Loading map…</div> });
 import GovernanceAppointmentDeleteButton from "@/components/governance/GovernanceAppointmentDeleteButton";
-import { formatGovernanceDate, getGovernanceInitials } from "@/utils/governance";
+import { formatGovernanceDate, getGovernanceInitials, getGovernanceHref } from "@/utils/governance";
 
 export default function GovernancePositionTimeline({ position, organization, timeline = [], canManage = false, onEdit, onDeleted }) {
   const organizationLabel = organization?.name || "";
-  const domainBase = organization?.domain ? `/${organization.domain}` : "/governance";
+  const organizationHref = getGovernanceHref(organization) || "/governance";
   const boundary = position?.geographies;
   const links = position?.links || [];
   const today = new Date().toISOString().slice(0, 10);
@@ -58,7 +58,7 @@ export default function GovernancePositionTimeline({ position, organization, tim
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Link href={organization?.slug ? `${domainBase}/${organization.slug}` : domainBase} aria-label={organizationLabel || "Organization"} className="shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Link href={organizationHref} aria-label={organizationLabel || "Organization"} className="shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <Avatar className="h-10 w-10 rounded-lg">
                     <AvatarImage src={organization?.image_url || undefined} alt={organizationLabel} />
                     <AvatarFallback className="rounded-lg text-xs">{getGovernanceInitials(organizationLabel)}</AvatarFallback>
@@ -68,7 +68,7 @@ export default function GovernancePositionTimeline({ position, organization, tim
               <TooltipContent>{organizationLabel || "Organization"}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight">{position?.name || "Position"}</h1>{position?.department && <p className="mt-0.5 text-sm text-muted-foreground">{position.department}</p>}</div>
+          <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight">{position?.name || "Position"}{position?.department ? ` · ${position.department}` : ""}</h1></div>
         </div>
         {(boundary?.geom || position?.address || hasCoordinates) && (
           <div className="mt-4 overflow-hidden rounded-xl border">

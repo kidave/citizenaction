@@ -47,10 +47,14 @@ export const GOVERNANCE_DIRECTORY_TABS = [
 
 export const GOVERNANCE_ROOT_TYPES = ["all", ...GOVERNANCE_TYPES];
 
+export function getGovernanceDomain(entity) {
+  return [entity?.domain, entity?.organization_domain, entity?.parent_domain]
+    .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
+}
+
 export function getGovernanceHref(entity) {
   if (!entity) return null;
-  const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
-    .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
+  const domain = getGovernanceDomain(entity);
   if (entity.tab === "people" || entity.type === "person") {
     return entity.slug ? `/person/${entity.slug}` : null;
   }
@@ -60,10 +64,7 @@ export function getGovernanceHref(entity) {
     return null;
   }
   if (entity.slug) {
-    const entityDomain = entity.domain || null;
-    return GOVERNANCE_DOMAIN_VALUES.includes(entityDomain)
-      ? `/${entityDomain}/${entity.slug}`
-      : `/governance/${entity.slug}`;
+    return domain ? `/${domain}/${entity.slug}` : `/governance/${entity.slug}`;
   }
   return null;
 }
@@ -71,8 +72,7 @@ export function getGovernanceHref(entity) {
 export function getGovernanceRoute(entity, view = null) {
   const href = getGovernanceHref(entity);
   if (!href) return null;
-  const domain = [entity.domain, entity.organization_domain, entity.parent_domain]
-    .find((value) => GOVERNANCE_DOMAIN_VALUES.includes(value)) || null;
+  const domain = getGovernanceDomain(entity);
   if (entity.tab === "people" || entity.type === "person") {
     return { pathname: "/person/[personSlug]", query: { personSlug: entity.slug } };
   }

@@ -34,6 +34,7 @@ export function GovernanceActionMenuItems({
   onEdit,
   onPrimaryAction,
   primaryActionLabel = "Add",
+  additionalActions = [],
   onManageRelations,
   onAddParent,
   onAddChild,
@@ -88,6 +89,12 @@ export function GovernanceActionMenuItems({
           {primaryActionLabel}
         </MenuItem>
       )}
+      {additionalActions.map((action) => (
+        <MenuItem key={action.label} onSelect={(event) => run(action.onSelect, event)}>
+          <Plus className="mr-2 h-4 w-4" />
+          {action.label}
+        </MenuItem>
+      ))}
       {onManageRelations && (
         <>
           {(onView || onEdit) && <MenuSeparator />}
@@ -177,6 +184,7 @@ export function GovernanceActionDropdown({
   onEdit,
   onPrimaryAction,
   primaryActionLabel = "Add",
+  additionalActions = [],
   onManageRelations,
   onAddParent,
   onAddChild,
@@ -225,6 +233,7 @@ export function GovernanceActionDropdown({
             editLabel={editLabel}
             onPrimaryAction={onPrimaryAction}
             primaryActionLabel={primaryActionLabel}
+            additionalActions={additionalActions}
             onManageRelations={onManageRelations}
             onAddParent={onAddParent}
             onAddChild={onAddChild}
@@ -266,6 +275,7 @@ export function GovernanceActionContextMenu({
   onEdit,
   onPrimaryAction,
   primaryActionLabel = "Add",
+  additionalActions = [],
   onManageRelations,
   onAddParent,
   onAddChild,
@@ -300,6 +310,7 @@ export function GovernanceActionContextMenu({
             entityLabel={entityLabel}
             onPrimaryAction={onPrimaryAction}
             primaryActionLabel={primaryActionLabel}
+            additionalActions={additionalActions}
             onManageRelations={onManageRelations}
             onAddParent={onAddParent}
             onAddChild={onAddChild}
