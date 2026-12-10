@@ -13,8 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMyProfile } from "@/hooks/user/useMyProfile";
 import { supabase } from "@/lib/supabase/client";
-
-const QUERY_KEY = ["admin-education-district-mapping"];
+import { queryKeys } from "@/lib/queryKeys";
 
 function normalize(value) {
   return String(value || "")
@@ -66,7 +65,7 @@ export default function AdminEducationMapping() {
     error,
     refetch,
   } = useQuery({
-    queryKey: QUERY_KEY,
+    queryKey: queryKeys.admin.educationMapping,
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -82,7 +81,7 @@ export default function AdminEducationMapping() {
   });
 
   const { data: geographyRows = [], isLoading: geographyLoading } = useQuery({
-    queryKey: ["admin-education-mapping-geographies"],
+    queryKey: queryKeys.admin.educationMappingGeographies,
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -167,7 +166,10 @@ export default function AdminEducationMapping() {
         delete next[row.id];
         return next;
       });
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.educationMapping }),
+        queryClient.invalidateQueries({ queryKey: ["reference-directory", "education"] }),
+      ]);
     } catch (saveError) {
       toast.error(saveError?.message || "Unable to save district mapping.");
     } finally {
