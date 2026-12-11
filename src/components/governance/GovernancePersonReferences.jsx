@@ -146,10 +146,19 @@ export default function GovernancePersonReferences({
     const serviceResult = await supabase.from("service").select("id,name,abbreviation,image_url,status").order("name");
     if (requestId !== loadRequest.current) return;
     if (serviceResult.error) toast.error(serviceResult.error.message);
-    setEducationOptions(institutions.filter((row) => row.is_active).map((row) => ({
-      value: row.id,
-      label: [row.name, row.institution_type, row.source_id ? "AISHE " + row.source_id : null].filter(Boolean).join(" · "),
-    })));
+    setEducationOptions(institutions.filter((row) => row.is_active).map((row) => {
+      const districtName = locationByInstitution[row.id]?.districtName || "";
+      const label = [row.name, districtName].filter(Boolean).join(" · ");
+      return {
+        value: row.id,
+        label,
+        inputLabel: label,
+        name: row.name,
+        districtName,
+        imageUrl: row.image_url,
+        searchValue: districtName,
+      };
+    }));
     setEducationRows((educationLinks.data || []).map((row) => ({
       ...row,
       institution: institutions.find((item) => item.id === row.education_id) || null,
@@ -344,7 +353,27 @@ export default function GovernancePersonReferences({
                 <SearchableCombobox value={educationStateId} onValueChange={(value) => { setEducationStateId(value); setEducationDistrictId(""); }} options={educationStateOptions} placeholder="Filter by state" searchPlaceholder="Search states..." emptyText="No states found." disabled={saving} />
                 <SearchableCombobox value={educationDistrictId} onValueChange={setEducationDistrictId} options={educationDistrictOptions} placeholder="Filter by district" searchPlaceholder="Search districts..." emptyText="No districts found." disabled={saving} />
               </div>
-              <SearchableCombobox value={institutionId} onValueChange={setInstitutionId} options={filteredEducationOptions} placeholder="Select an institution" searchPlaceholder="Search institutions..." emptyText="No institutions found." disabled={saving} /></div>
+              <SearchableCombobox
+                value={institutionId}
+                onValueChange={setInstitutionId}
+                options={filteredEducationOptions}
+                placeholder="Select an institution"
+                searchPlaceholder="Search institutions..."
+                emptyText="No institutions found."
+                disabled={saving}
+                renderOption={(option) => (
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar className="h-9 w-9 shrink-0 rounded-md border">
+                      <AvatarImage src={option.imageUrl || undefined} alt="" className="object-contain p-1" />
+                      <AvatarFallback className="rounded-md"><GraduationCap className="h-4 w-4 text-muted-foreground" /></AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">{option.name}</div>
+                      {option.districtName && <div className="truncate text-xs text-muted-foreground">{option.districtName}</div>}
+                    </div>
+                  </div>
+                )}
+              /></div>
               <div className="space-y-2"><Label>Qualification level</Label><SearchableCombobox value={qualificationLevel} onValueChange={setQualificationLevel} options={PERSON_QUALIFICATION_LEVELS} placeholder="Select qualification level" searchPlaceholder="Search qualification levels..." disabled={saving} /></div>
               <div className="space-y-2"><Label>Course / Subject</Label><Input value={course} onChange={(event) => setCourse(event.target.value)} placeholder="e.g. Political Science, Economics" maxLength={200} disabled={saving} /></div>
             </div>
