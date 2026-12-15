@@ -21,7 +21,12 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+try:
+    from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+except ModuleNotFoundError:
+    # Support direct execution from scripts/digital_sansad as documented.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 
 API_URL = "https://sansad.in/api_ls/member"
 SOURCE_URL = "https://sansad.in/ls/members"
@@ -960,7 +965,7 @@ def main() -> int:
                 "ERROR reading Supabase prerequisites: verify the schema and apply "
                 "20261030183000_position_appointment_term.sql and "
                 "20261030190000_position_governance_id_and_scoped_slug.sql before running "
-                "the importer (including dry-run). Details: " + str(exc),
+                "the importer (including dry-run), and verify the person_name table migration 20261216090000_person_source_names.sql before --apply. Details: " + str(exc),
                 file=sys.stderr,
             )
             return 1
@@ -1189,7 +1194,7 @@ def main() -> int:
         "advertised_source_total": advertised_total,
         "unique_members_with_source_id": len(source_people),
         "source_names_preserved": sum(1 for row in source_record_by_id.values() if source_person_name(row)),
-        "canonical_names_normalized": sum(1 for person in source_people.values() if normalize_person_name(person.get("name")) == person.get("name")),
+        "names_changed_by_normalization": sum(1 for row in source_record_by_id.values() if source_person_name(row) != normalize_person_name(source_person_name(row))),
         "field_validation": field_validation,
         "photo_import": {"source_photo_available": source_photo_available, "planned_uploads": planned_photo_uploads, "uploaded": 0, "failed": 0, "failures": [], "mode": "pending" if args.apply else "dry-run-not-uploaded"},
         "rows_without_name_or_stable_id": rejected_rows,
