@@ -177,7 +177,7 @@ def parse_rs_term(record: dict[str, Any], roster_member: dict[str, Any] | None =
     state = clean(first(record, "state", "stateName", "state_name"))
     party = clean(first(record, "party", "partyName", "party_name"))
     reason = clean(first(record, "reasonAndVacation", "reason_and_vacation", "vacationReason", "reason"))
-    vacation_date = parse_date(first(record, "vacationDate", "vacation_date"))
+    vacation_date = parse_rs_date(first(record, "vacationDate", "vacation_date"))
     raw_number = first(record, "termNumber", "term_number", "termNo")
     try:
         term_number = int(raw_number) if raw_number is not None else None
@@ -441,9 +441,11 @@ def main() -> int:
             elif tenure["membership_type"] == "elected":
                 unresolved_states.append({"mpCode": code, "state": None})
             party = None
+            party_ambiguous = False
             if tenure["party_name"]:
                 party, is_ambiguous = resolve_party(tenure["party_name"], parties)
                 if is_ambiguous:
+                    party_ambiguous = True
                     ambiguous_parties.append({"mpCode": code, "party": tenure["party_name"]})
                 elif not party:
                     key = normalize_name(tenure["party_name"])
@@ -460,7 +462,7 @@ def main() -> int:
                 "ended_at": tenure["ended_at"], "status": tenure["status"],
                 "state_name": state_name, "geography_id": geography_id,
                 "membership_type": tenure["membership_type"], "party_name": tenure["party_name"],
-                "party": party, "reason_and_vacation": tenure["reason_and_vacation"],
+                "party": party, "party_ambiguous": party_ambiguous, "reason_and_vacation": tenure["reason_and_vacation"],
                 "vacation_date": tenure["vacation_date"],
             })
 
@@ -481,7 +483,7 @@ def main() -> int:
     report.update({
         "planned_person_inserts": len(inserts), "planned_person_updates": len(updates),
         "ambiguous_people": ambiguous_people, "planned_membership_appointments": len(planned),
-        "planned_party_appointments": sum(1 for item in planned if item.get("party")),
+        "planned_party_appointments": sum(1 for item in planned if item.get("party") and not item.get("party_ambiguous")),
         "unresolved_states": unresolved_states, "ambiguous_states": ambiguous_states,
         "ambiguous_parties": ambiguous_parties, "planned_party_entities": len(party_to_create),
         "position_resolution": {"parliament": len(parliament_rows), "rajya_sabha": len(rs_orgs), "member_position": len(member_positions)},
@@ -596,6 +598,8 @@ def main() -> int:
                 existing_keys.add(key)
                 report["results"]["appointments_created"] += 1
 
+            if candidate.get("party_ambiguous"):
+                continue
             party_id = party_ids.get(normalize_name(candidate.get("party_name") or ""))
             if not party_id:
                 continue

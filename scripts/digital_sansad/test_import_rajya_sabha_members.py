@@ -2,7 +2,7 @@
 import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
-    parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list,
+    parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person,
 )
 
 
@@ -11,6 +11,13 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         row = {"mpCode": 2502, "memberName": "Abdulla, Shri M. Mohamed"}
         self.assertEqual(rs_identity(row), "2502")
         self.assertEqual(rs_member_name(row), "Abdulla, Shri M. Mohamed")
+
+    def test_person_uses_namespaced_rs_identity_and_clean_display_name(self):
+        person, source_name, photo = make_person({"mpCode": 2502, "memberName": "Shri Mohamed Abdulla"}, "2502")
+        self.assertEqual(person["name"], "Mohamed Abdulla")
+        self.assertEqual(person["source_id"], "RS:2502")
+        self.assertEqual(source_name, "Shri Mohamed Abdulla")
+        self.assertIsNone(photo)
 
     def test_term_period(self):
         self.assertEqual(parse_term_period("06/09/2021-24/07/2025"), ("2021-09-06", "2025-07-24"))

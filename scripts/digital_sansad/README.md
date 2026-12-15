@@ -1,6 +1,6 @@
 # Digital Sansad member importer
 
-Imports identifiable Lok Sabha member records from the official Digital Sansad directory into `public.person`, then plans one appointment per explicit Lok Sabha term, including comma-separated historical terms such as `7,10,11`.
+Contains two House-specific importers for the official Digital Sansad directory: the existing Lok Sabha importer and the Rajya Sabha sitting-member/tenure importer. They share canonical person-name handling and the existing governance appointment model.
 
 Source:
 - Directory: https://sansad.in/ls/members
