@@ -10,12 +10,12 @@ on:
   workflow_dispatch:
     inputs:
       apply:
-        description: "Apply one member in the selected House (requires member_id)"
+        description: "Apply the selected House dataset; optionally limit to one member"
         required: true
         default: false
         type: boolean
       house:
-        description: "House to run; apply requires one specific House"
+        description: "House dataset(s) to run"
         required: true
         default: both
         type: choice
@@ -24,7 +24,7 @@ on:
           - lok_sabha
           - rajya_sabha
       member_id:
-        description: "Digital Sansad mpsno (Lok Sabha) or mpCode (Rajya Sabha)"
+        description: "Optional: limit apply to one Digital Sansad mpsno/mpCode"
         required: false
         default: ""
         type: string
@@ -79,22 +79,24 @@ jobs:
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.apply }}" == "true" ]]; then
             MEMBER_ID="${{ inputs.member_id }}"
             HOUSE="${{ inputs.house }}"
-            if [[ -z "$MEMBER_ID" ]]; then
-              echo "ERROR: member_id is required for an apply run."
-              exit 2
-            fi
-            case "$HOUSE" in
-              lok_sabha)
-                python scripts/digital_sansad/import_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-lok-sabha-report.json
-                ;;
-              rajya_sabha)
-                python scripts/digital_sansad/import_rajya_sabha_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-rajya-sabha-report.json
-                ;;
-              *)
-                echo "ERROR: apply requires house=lok_sabha or house=rajya_sabha; both is not allowed for a single-member test."
+            LS_ARGS=(--apply --report digital-sansad-lok-sabha-report.json)
+            RS_ARGS=(--apply --report digital-sansad-rajya-sabha-report.json)
+            if [[ -n "$MEMBER_ID" ]]; then
+              if [[ "$HOUSE" == "lok_sabha" ]]; then
+                LS_ARGS+=(--member-id "$MEMBER_ID")
+              elif [[ "$HOUSE" == "rajya_sabha" ]]; then
+                RS_ARGS+=(--member-id "$MEMBER_ID")
+              else
+                echo "ERROR: member_id requires exactly one House (lok_sabha or rajya_sabha)."
                 exit 2
-                ;;
-            esac
+              fi
+            fi
+            if [[ "$HOUSE" == "both" || "$HOUSE" == "lok_sabha" ]]; then
+              python scripts/digital_sansad/import_members.py "${LS_ARGS[@]}"
+            fi
+            if [[ "$HOUSE" == "both" || "$HOUSE" == "rajya_sabha" ]]; then
+              python scripts/digital_sansad/import_rajya_sabha_members.py "${RS_ARGS[@]}"
+            fi
           else
             HOUSE="${{ inputs.house || 'both' }}"
             if [[ "${{ github.event_name }}" != "workflow_dispatch" || "$HOUSE" == "both" || "$HOUSE" == "lok_sabha" ]]; then
