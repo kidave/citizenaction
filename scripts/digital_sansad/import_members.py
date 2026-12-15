@@ -1368,6 +1368,13 @@ def main() -> int:
         "lok_sabha_organization_matches": len(lok_sabha_orgs),
         "member_of_parliament_position_matches": len(mp_positions),
         "planned_appointments": len(planned_appointments),
+        "planned_membership_without_geography": sum(
+            1 for candidate in planned_appointments
+            if candidate.get("constituency")
+            and not candidate.get("geography_id")
+            and not candidate.get("historical_constituency_id")
+        ),
+        "constituency_policy": "Unresolved or ambiguous constituency does not block the MP appointment; geography_id and historical_constituency_id remain null until Admin → Geography review resolves it.",
         "planned_geography_updates": len(planned_geography_updates),
         "geography_updates": planned_geography_updates,
         "planned_historical_appointments": sum(1 for candidate in planned_appointments if candidate.get("term") != CURRENT_LOK_SABHA_TERM),
