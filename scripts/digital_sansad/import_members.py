@@ -908,7 +908,7 @@ def _identity_contact_values(person: dict[str, Any], field: str) -> set[str]:
         if field == "email":
             item = value.casefold().strip()
         else:
-            digits = re.sub(r"\\D", "", value)
+            digits = re.sub(r"\D", "", value)
             item = digits[-10:] if len(digits) >= 10 else digits
         if item:
             normalized.add(item)
