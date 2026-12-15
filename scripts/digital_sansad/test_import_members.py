@@ -1,6 +1,8 @@
 """Regression tests for the Digital Sansad importer; no network or database required."""
 import unittest
 
+from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+
 from scripts.digital_sansad.import_members import (
     find_lok_sabha_governance,
     resolve_party,
@@ -26,6 +28,21 @@ from scripts.digital_sansad.import_members import (
 
 
 class DigitalSansadImporterTests(unittest.TestCase):
+    def test_public_official_names_remove_honorifics_without_removing_name_parts(self):
+        self.assertEqual(normalize_person_name("Shri Amar Singh"), "Amar Singh")
+        self.assertEqual(normalize_person_name("Dr. Amar Singh"), "Amar Singh")
+        self.assertEqual(normalize_person_name("Smt. Aparajita Sarangi"), "Aparajita Sarangi")
+        self.assertEqual(normalize_person_name("Shri Dr. Kumar"), "Kumar")
+        self.assertEqual(normalize_person_name("Kumar Singh"), "Kumar Singh")
+        self.assertEqual(normalize_person_name("  PROF.  R. K. Sharma  "), "R. K. Sharma")
+        self.assertEqual(normalize_person_name("Śrī Amar Singh"), "Śrī Amar Singh")
+        self.assertIsNone(normalize_person_name("  "))
+
+    def test_person_name_key_is_stable_for_honorific_and_punctuation_variants(self):
+        self.assertEqual(person_name_key("Shri Amar Singh"), person_name_key("Dr. Amar Singh"))
+        self.assertEqual(person_name_key("Aparajita-Sarangi"), person_name_key("Smt Aparajita Sarangi"))
+        self.assertEqual(person_name_key("R. K. Sharma"), person_name_key("r k sharma"))
+
     def test_bulk_insert_rows_are_grouped_by_populated_column_shape(self):
         rows = [
             {"name": "A", "slug": "a", "metadata": {}},
