@@ -660,6 +660,12 @@ def main() -> int:
                 for label in (party.get("name"), party.get("short_name"), str(party.get("slug") or "").replace("-", " ")):
                     if clean(label):
                         party_ids[normalize_name(str(label))] = str(party["id"])
+        # Keep each tenure's source full name as an alias for the resolved party,
+        # including when the match was established through an abbreviation.
+        for candidate in candidates:
+            resolved_party = candidate.get("party")
+            if isinstance(resolved_party, dict) and resolved_party.get("id") and clean(candidate.get("party_name")):
+                party_ids[normalize_name(candidate["party_name"])] = str(resolved_party["id"])
 
         for batch in group_rows_by_insert_shape(inserts):
             for offset in range(0, len(batch), 100):
