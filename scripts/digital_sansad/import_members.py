@@ -1454,7 +1454,7 @@ def main() -> int:
                 if name_rows:
                     supabase_request(
                         "POST", supabase_url.rstrip("/") + "/rest/v1/person_name", supabase_key,
-                        params={"on_conflict": "source,source_id,normalized_key"},
+                        params={"on_conflict": "source,source_id,source_name"},
                         json=name_rows,
                         headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
                     )
