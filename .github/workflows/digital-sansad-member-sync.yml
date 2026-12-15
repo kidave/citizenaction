@@ -6,17 +6,25 @@ on:
       - "scripts/digital_sansad/**"
       - ".github/workflows/digital-sansad-member-sync.yml"
   schedule:
-    # Weekly on Sunday at 07:00 UTC (12:30 IST).
     - cron: "0 7 * * 0"
   workflow_dispatch:
     inputs:
       apply:
-        description: "Apply a single-member live test (requires member_id; otherwise dry-run)"
+        description: "Apply one member in the selected House (requires member_id)"
         required: true
         default: false
         type: boolean
+      house:
+        description: "House to run; apply requires one specific House"
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - lok_sabha
+          - rajya_sabha
       member_id:
-        description: "Digital Sansad MPS number for the single-member live test"
+        description: "Digital Sansad mpsno (Lok Sabha) or mpCode (Rajya Sabha)"
         required: false
         default: ""
         type: string
@@ -48,12 +56,19 @@ jobs:
         run: python -m pip install -r scripts/digital_sansad/requirements.txt
 
       - name: Validate importer syntax
-        run: python -m py_compile scripts/digital_sansad/import_members.py scripts/digital_sansad/publish_report.py
+        run: |
+          python -m py_compile \
+            scripts/digital_sansad/import_members.py \
+            scripts/digital_sansad/import_rajya_sabha_members.py \
+            scripts/digital_sansad/publish_report.py
 
       - name: Run importer unit tests
-        run: python -m unittest scripts.digital_sansad.test_import_members -v
+        run: |
+          python -m unittest \
+            scripts.digital_sansad.test_import_members \
+            scripts.digital_sansad.test_import_rajya_sabha_members -v
 
-      - name: Run importer (read-only dry-run on same-repository PRs)
+      - name: Run House importer(s)
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -63,18 +78,34 @@ jobs:
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.apply }}" == "true" ]]; then
             MEMBER_ID="${{ inputs.member_id }}"
+            HOUSE="${{ inputs.house }}"
             if [[ -z "$MEMBER_ID" ]]; then
-              echo "ERROR: member_id is required for a live test. No writes were performed."
+              echo "ERROR: member_id is required for an apply run."
               exit 2
             fi
-            python scripts/digital_sansad/import_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-import-report.json
+            case "$HOUSE" in
+              lok_sabha)
+                python scripts/digital_sansad/import_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-lok-sabha-report.json
+                ;;
+              rajya_sabha)
+                python scripts/digital_sansad/import_rajya_sabha_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-rajya-sabha-report.json
+                ;;
+              *)
+                echo "ERROR: apply requires house=lok_sabha or house=rajya_sabha; both is not allowed for a single-member test."
+                exit 2
+                ;;
+            esac
           else
-            # Pull requests and scheduled runs are read-only previews unless an operator
-            # explicitly opts into apply on a manual workflow dispatch.
-            python scripts/digital_sansad/import_members.py --report digital-sansad-import-report.json
+            HOUSE="${{ inputs.house || 'both' }}"
+            if [[ "${{ github.event_name }}" != "workflow_dispatch" || "$HOUSE" == "both" || "$HOUSE" == "lok_sabha" ]]; then
+              python scripts/digital_sansad/import_members.py --report digital-sansad-lok-sabha-report.json
+            fi
+            if [[ "${{ github.event_name }}" != "workflow_dispatch" || "$HOUSE" == "both" || "$HOUSE" == "rajya_sabha" ]]; then
+              python scripts/digital_sansad/import_rajya_sabha_members.py --report digital-sansad-rajya-sabha-report.json
+            fi
           fi
 
-      - name: Publish report to Supabase
+      - name: Publish reports to Supabase
         if: success() && github.event_name != 'pull_request'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -82,13 +113,22 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-        run: python scripts/digital_sansad/publish_report.py digital-sansad-import-report.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          for report in digital-sansad-lok-sabha-report.json digital-sansad-rajya-sabha-report.json; do
+            if [[ -f "$report" ]]; then
+              python scripts/digital_sansad/publish_report.py "$report"
+            fi
+          done
 
-      - name: Upload import report artifact
+      - name: Upload import report artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: digital-sansad-import-report-${{ github.run_id }}
-          path: digital-sansad-import-report.json
+          name: digital-sansad-import-reports-${{ github.run_id }}
+          path: |
+            digital-sansad-lok-sabha-report.json
+            digital-sansad-rajya-sabha-report.json
           if-no-files-found: warn
           retention-days: 90
