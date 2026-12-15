@@ -15,7 +15,7 @@ _HONORIFICS = (
     "mr", "mrs", "ms", "dr", "prof", "professor",
 )
 _HONORIFIC_PREFIX = re.compile(
-    r"^(?:(?:" + "|".join(_HONORIFICS) + r")\\.?\\s+)+",
+    r"^(?:(?:" + "|".join(_HONORIFICS) + r")\.?\s+)+",
     flags=re.IGNORECASE,
 )
 
@@ -33,7 +33,7 @@ def normalize_person_name(value: object) -> str | None:
         previous = name
         name = _HONORIFIC_PREFIX.sub("", name).strip()
 
-    name = re.sub(r"\\s+", " ", name)
+    name = re.sub(r"\s+", " ", name)
     name = re.sub(r"^[,.;:–—-]+|[,.;:–—-]+$", "", name).strip()
     return name or None
 
@@ -45,5 +45,5 @@ def person_name_key(value: object) -> str:
         return ""
     name = unicodedata.normalize("NFKD", name).casefold()
     name = "".join(char for char in name if not unicodedata.combining(char))
-    name = re.sub(r"[^\\w]+", " ", name, flags=re.UNICODE)
-    return re.sub(r"\\s+", " ", name).strip()
+    name = re.sub(r"[^\w]+", " ", name, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", name).strip()
