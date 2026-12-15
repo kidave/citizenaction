@@ -614,7 +614,7 @@ def main() -> int:
             if not person_id:
                 report["results"]["errors"].append({"operation": "resolve_person", "mpCode": candidate["mpCode"]})
                 continue
-            if member_position:
+            if not position_ambiguous and member_position:
                 key = (str(member_position["id"]), person_id, candidate["term"])
                 if key not in existing_keys:
                     payload = {
