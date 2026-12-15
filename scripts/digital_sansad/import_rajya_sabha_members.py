@@ -501,7 +501,6 @@ def main() -> int:
                     # evidence. Preserve the named State instead of mapping it to a successor.
                     state_key = normalize_name(state_name)
                     historical_states_to_create.setdefault(state_key, historical_state_payload(state_name))
-                    unresolved_states.append({"mpCode": code, "state": state_name, "resolution": "planned_historical_state"})
             elif tenure["membership_type"] == "elected":
                 unresolved_states.append({"mpCode": code, "state": None})
             party = None
@@ -577,7 +576,9 @@ def main() -> int:
         "planned_party_appointments": sum(1 for item in planned if item.get("party") and not item.get("party_ambiguous")),
         "membership_appointments_without_geography": sum(
             1 for item in planned
-            if not position_ambiguous and item.get("membership_type") == "elected" and not item.get("geography_id")
+            if not position_ambiguous and item.get("membership_type") == "elected"
+            and not item.get("geography_id")
+            and normalize_name(item.get("state_name") or "") not in historical_states_to_create
         ),
         "membership_position_pending": position_ambiguous,
         "planned_geography_backfills": len(planned_geography_backfills),
