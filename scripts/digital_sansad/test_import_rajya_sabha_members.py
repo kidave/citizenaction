@@ -13,6 +13,23 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         self.assertEqual(rs_identity(row), "2502")
         self.assertEqual(rs_member_name(row), "Abdulla, Shri M. Mohamed")
 
+    def test_current_sitting_roster_uses_mpsno_and_name(self):
+        row = {
+            "mpsno": 2717,
+            "name": "Shri Example Member",
+            "firstName": "Example",
+            "lastName": "Member",
+            "gender": "M",
+            "state": "Rajasthan",
+            "party": "Example Party",
+            "term": "2020-2026",
+        }
+        self.assertEqual(rs_identity(row), "2717")
+        self.assertEqual(rs_member_name(row), "Shri Example Member")
+
+    def test_mpsno_takes_precedence_over_generic_id(self):
+        self.assertEqual(rs_identity({"id": 99, "mpsno": 2717, "name": "Example"}), "2717")
+
     def test_rs_governance_matches_live_legislative_house_type(self):
         parliament = {"id": "parliament", "name": "Parliament of India", "type": "parliament"}
         house = {"id": "rajya-sabha", "name": "Rajya Sabha", "type": "legislative_house", "parent_entity_id": "parliament"}
