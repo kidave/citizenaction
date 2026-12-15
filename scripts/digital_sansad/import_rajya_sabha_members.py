@@ -26,7 +26,7 @@ try:
         clean, first, normalize_name, parse_date, to_person, slugify, unique_slug,
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
-        should_upload_source_photo, resolve_geography, resolve_person_match,
+        should_upload_source_photo, resolve_geography,
     )
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 except ModuleNotFoundError:
@@ -35,7 +35,7 @@ except ModuleNotFoundError:
         clean, first, normalize_name, parse_date, to_person, slugify, unique_slug,
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
-        should_upload_source_photo, resolve_geography, resolve_person_match,
+        should_upload_source_photo, resolve_geography,
     )
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 
@@ -440,29 +440,23 @@ def main() -> int:
         print(f"ERROR reading Supabase prerequisites: {exc}", file=sys.stderr)
         return 1
 
-    by_source = {}
-    by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    # House datasets intentionally remain separate until the later person-merge
+    # exercise. Resolve only this Rajya Sabha source identity; never fall back to
+    # a same-name Lok Sabha or manually curated person record.
+    by_source = {
+        clean(row.get("source_id")): row
+        for row in existing_people
+        if row.get("source") == "sansad"
+        and clean(row.get("source_id"))
+        and clean(row.get("source_id")).startswith(PERSON_SOURCE_PREFIX)
+    }
     reserved_slugs = {clean(row.get("slug")) for row in existing_people if clean(row.get("slug"))}
-    for row in existing_people:
-        if row.get("source") == "sansad" and clean(row.get("source_id")):
-            by_source[clean(row["source_id"])] = row
-        if clean(row.get("name")):
-            by_name[person_name_key(row["name"])].append(row)
 
     inserts, updates = [], []
     person_id_by_code = {}
     ambiguous_people = []
     for code, incoming in people.items():
         existing = by_source.get(PERSON_SOURCE_PREFIX + code)
-        if existing is None:
-            matches = by_name.get(person_name_key(incoming["name"]), [])
-            existing, match_status, matching_ids = resolve_person_match(incoming, matches)
-            if match_status in {"ambiguous_name", "identity_conflict"}:
-                ambiguous_people.append({
-                    "mpCode": code, "name": incoming["name"],
-                    "match_status": match_status, "person_ids": matching_ids,
-                })
-                continue
         if existing:
             person_id_by_code[code] = str(existing["id"])
             patch = merge_missing(existing, incoming)
@@ -679,17 +673,15 @@ def main() -> int:
             report["results"]["updated_people"] += 1
 
         refreshed = fetch_existing_people(supabase_url, supabase_key)
-        people_by_source = {clean(row.get("source_id")): row for row in refreshed
-                            if row.get("source") == "sansad" and clean(row.get("source_id"))}
-        people_by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for row in refreshed:
-            if clean(row.get("name")):
-                people_by_name[person_name_key(row["name"])].append(row)
-        for code, incoming in people.items():
+        people_by_source = {
+            clean(row.get("source_id")): row
+            for row in refreshed
+            if row.get("source") == "sansad"
+            and clean(row.get("source_id"))
+            and clean(row.get("source_id")).startswith(PERSON_SOURCE_PREFIX)
+        }
+        for code in people:
             person = people_by_source.get(PERSON_SOURCE_PREFIX + code)
-            if person is None:
-                matches = people_by_name.get(person_name_key(incoming["name"]), [])
-                person, _, _ = resolve_person_match(incoming, matches)
             if person:
                 person_id_by_code[code] = str(person["id"])
 
