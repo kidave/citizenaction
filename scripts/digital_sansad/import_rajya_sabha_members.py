@@ -255,6 +255,15 @@ def find_rs_member_positions(positions: list[dict[str, Any]], rs_governance_id: 
     ]
 
 
+def rs_geography_backfill(existing_appointment: dict[str, Any] | None, resolved_geography_id: str | None) -> dict[str, Any] | None:
+    """Backfill only a previously empty State geography; never replace an existing choice."""
+    if not existing_appointment or not existing_appointment.get("id") or not resolved_geography_id:
+        return None
+    if existing_appointment.get("geography_id"):
+        return None
+    return {"id": existing_appointment["id"], "geography_id": resolved_geography_id}
+
+
 def make_person(member: dict[str, Any], code: str) -> tuple[dict[str, Any] | None, str | None, str | None]:
     original_name = rs_member_name(member)
     if not original_name:
@@ -493,7 +502,11 @@ def main() -> int:
                 "source_record": tenure.get("source_record"),
             })
 
-    existing_keys = {(str(row.get("position_id")), str(row.get("person_id")), str(row.get("term") or "")) for row in appointments}
+    existing_appointment_by_key = {
+        (str(row.get("position_id")), str(row.get("person_id")), str(row.get("term") or "")): row
+        for row in appointments
+    }
+    existing_keys = set(existing_appointment_by_key)
     # Person and party affiliation imports are independent of the House position.
     # A missing/ambiguous Rajya Sabha position must not block those relationships.
     planned = []
@@ -508,6 +521,17 @@ def main() -> int:
             continue
         planned.append(candidate)
 
+    planned_geography_backfills = []
+    if not position_ambiguous and member_position:
+        for candidate in planned:
+            person_id = person_id_by_code.get(candidate["mpCode"])
+            key = (str(member_position["id"]), str(person_id or ""), str(candidate["term"] or ""))
+            patch = rs_geography_backfill(
+                existing_appointment_by_key.get(key), candidate.get("geography_id")
+            )
+            if patch:
+                planned_geography_backfills.append({**patch, "mpCode": candidate["mpCode"], "term": candidate["term"]})
+
     report.update({
         "planned_person_inserts": len(inserts), "planned_person_updates": len(updates),
         "ambiguous_people": ambiguous_people,
@@ -518,6 +542,8 @@ def main() -> int:
             if not position_ambiguous and item.get("membership_type") == "elected" and not item.get("geography_id")
         ),
         "membership_position_pending": position_ambiguous,
+        "planned_geography_backfills": len(planned_geography_backfills),
+        "geography_backfills": planned_geography_backfills,
         "unresolved_states": unresolved_states, "ambiguous_states": ambiguous_states,
         "ambiguous_parties": ambiguous_parties, "planned_party_entities": len(party_to_create),
         "position_resolution": {"parliament": len(parliament_rows), "rajya_sabha": len(rs_orgs), "member_position": len(member_positions)},
@@ -633,6 +659,19 @@ def main() -> int:
                     supabase_request("POST", appointment_url, supabase_key, json=payload, headers={"Prefer": "return=minimal"})
                     existing_keys.add(key)
                     report["results"]["appointments_created"] += 1
+                else:
+                    existing_appointment = existing_appointment_by_key.get(key)
+                    geography_patch = rs_geography_backfill(existing_appointment, candidate.get("geography_id"))
+                    if geography_patch:
+                        supabase_request(
+                            "PATCH", appointment_url, supabase_key,
+                            params={"id": f"eq.{geography_patch['id']}"},
+                            json={"geography_id": geography_patch["geography_id"]},
+                            headers={"Prefer": "return=minimal"},
+                        )
+                        existing_appointment["geography_id"] = geography_patch["geography_id"]
+                        report["results"].setdefault("geography_backfills", 0)
+                        report["results"]["geography_backfills"] += 1
 
             if candidate.get("party_ambiguous"):
                 continue
