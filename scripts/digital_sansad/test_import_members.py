@@ -202,6 +202,14 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertEqual(person["metadata"]["emails"], ["one@example.in", "two@example.in"])
         self.assertNotIn("gender", person["metadata"])
 
+    def test_merge_missing_cleans_only_legacy_honorifics_on_matching_names(self):
+        incoming = to_person({"mpsno": 7002, "fullName": "Amar Singh"})
+        patch = merge_missing({"name": "Shri Amar Singh", "metadata": {}}, incoming)
+        self.assertEqual(patch["name"], "Amar Singh")
+
+        different = merge_missing({"name": "A. Kumar", "metadata": {}}, incoming)
+        self.assertNotIn("name", different)
+
     def test_merge_missing_migrates_legacy_mpsno_to_canonical_identity(self):
         existing = {
             "source": None, "source_id": None,
