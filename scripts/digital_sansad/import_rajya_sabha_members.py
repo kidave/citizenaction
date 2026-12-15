@@ -506,7 +506,17 @@ def main() -> int:
             party = None
             party_ambiguous = False
             if tenure["party_name"]:
-                party_code = clean(first(member, "partyCode", "party_code"))
+                tenure_party_code = clean(first(tenure.get("source_record") or {}, "partyCode", "party_code"))
+                roster_party_name = clean(first(member, "party", "partyName"))
+                roster_party_code = clean(first(member, "partyCode", "party_code"))
+                # The roster abbreviation is current-only. Reuse it for a historical
+                # tenure only when its full party name agrees with that tenure.
+                party_code = tenure_party_code or (
+                    roster_party_code
+                    if roster_party_name
+                    and normalize_name(roster_party_name) == normalize_name(tenure["party_name"])
+                    else None
+                )
                 party, is_ambiguous = resolve_party([tenure["party_name"], party_code], parties)
                 if is_ambiguous:
                     party_ambiguous = True
