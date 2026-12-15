@@ -67,6 +67,17 @@ def rs_member_name(row: dict[str, Any]) -> str | None:
     return clean(first(row, "memberName", "member_name", "fullName", "full_name", "name", "mpName", "displayName"))
 
 
+def index_rs_people_by_source(existing_people: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Index only Rajya Sabha source identities; never match across Houses by name."""
+    return {
+        clean(row.get("source_id")): row
+        for row in existing_people
+        if row.get("source") == "sansad"
+        and clean(row.get("source_id"))
+        and clean(row.get("source_id")).startswith(PERSON_SOURCE_PREFIX)
+    }
+
+
 def unwrap_list(payload: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, dict)], {}
@@ -443,13 +454,7 @@ def main() -> int:
     # House datasets intentionally remain separate until the later person-merge
     # exercise. Resolve only this Rajya Sabha source identity; never fall back to
     # a same-name Lok Sabha or manually curated person record.
-    by_source = {
-        clean(row.get("source_id")): row
-        for row in existing_people
-        if row.get("source") == "sansad"
-        and clean(row.get("source_id"))
-        and clean(row.get("source_id")).startswith(PERSON_SOURCE_PREFIX)
-    }
+    by_source = index_rs_people_by_source(existing_people)
     reserved_slugs = {clean(row.get("slug")) for row in existing_people if clean(row.get("slug"))}
 
     inserts, updates = [], []
@@ -673,13 +678,7 @@ def main() -> int:
             report["results"]["updated_people"] += 1
 
         refreshed = fetch_existing_people(supabase_url, supabase_key)
-        people_by_source = {
-            clean(row.get("source_id")): row
-            for row in refreshed
-            if row.get("source") == "sansad"
-            and clean(row.get("source_id"))
-            and clean(row.get("source_id")).startswith(PERSON_SOURCE_PREFIX)
-        }
+        people_by_source = index_rs_people_by_source(refreshed)
         for code in people:
             person = people_by_source.get(PERSON_SOURCE_PREFIX + code)
             if person:
