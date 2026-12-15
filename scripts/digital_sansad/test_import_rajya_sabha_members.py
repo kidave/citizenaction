@@ -3,6 +3,7 @@ import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
+    find_rs_member_positions,
 )
 
 
@@ -18,6 +19,17 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         parliaments, houses = find_rs_governance([parliament, house])
         self.assertEqual(parliaments, [parliament])
         self.assertEqual(houses, [house])
+
+    def test_rs_position_reuses_legacy_member_of_parliament_name(self):
+        positions = [
+            {"id": "legacy", "name": "Member of Parliament", "governance_id": "rs"},
+            {"id": "wrong-house", "name": "Member of Parliament", "governance_id": "ls"},
+            {"id": "canonical", "name": "Member of Rajya Sabha", "governance_id": "rs"},
+        ]
+        self.assertEqual(
+            [row["id"] for row in find_rs_member_positions(positions, "rs")],
+            ["legacy", "canonical"],
+        )
 
     def test_person_uses_namespaced_rs_identity_and_clean_display_name(self):
         person, source_name, photo = make_person({"mpCode": 2502, "memberName": "Shri Mohamed Abdulla"}, "2502")
