@@ -30,8 +30,8 @@ def main() -> int:
     unresolved = report.get("unresolved_constituencies") or report.get("unresolved_states") or []
     ambiguous = report.get("ambiguous_constituencies") or report.get("ambiguous_states") or []
     unresolved_names = {
-        str(item.get("constituency") or "").strip().casefold()
-        for item in unresolved if item.get("constituency")
+        str(item.get("constituency") or item.get("state") or "").strip().casefold()
+        for item in unresolved if item.get("constituency") or item.get("state")
     }
     row = {
         "source": report.get("source") or "https://sansad.in/ls/members",
