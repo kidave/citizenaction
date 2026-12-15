@@ -19,6 +19,7 @@ from scripts.digital_sansad.import_members import (
     should_upload_source_photo,
     resolve_geography,
     resolve_historical_constituency,
+    resolve_approved_sansad_mapping,
     to_person,
     normalize_gender,
     normalize_marital_status,
@@ -330,6 +331,30 @@ class DigitalSansadImporterTests(unittest.TestCase):
         geography_id, ambiguous, _ = resolve_geography("Example", rows)
         self.assertIsNone(geography_id)
         self.assertTrue(ambiguous)
+
+    def test_approved_admin_constituency_mapping_is_used_with_state_context(self):
+        mappings = [
+            {"id": "m1", "source_name": "Bombay North", "source_state": "Maharashtra",
+             "geography_id": "g1", "resolution_type": "other_name", "review_status": "approved"},
+            {"id": "m2", "source_name": "Bombay North", "source_state": "Gujarat",
+             "geography_id": "g2", "resolution_type": "other_name", "review_status": "approved"},
+            {"id": "m3", "source_name": "Pending Name", "source_state": "Maharashtra",
+             "geography_id": "g3", "resolution_type": "other_name", "review_status": "pending"},
+        ]
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Bombay North", "Maharashtra", mappings)
+        self.assertEqual(row["id"], "m1")
+        self.assertFalse(ambiguous)
+        self.assertTrue(matched)
+
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Bombay North", None, mappings)
+        self.assertIsNone(row)
+        self.assertTrue(ambiguous)
+        self.assertTrue(matched)
+
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Pending Name", "Maharashtra", mappings)
+        self.assertIsNone(row)
+        self.assertFalse(ambiguous)
+        self.assertFalse(matched)
 
     def test_historical_constituency_resolution_requires_unique_name_or_state(self):
         rows = [

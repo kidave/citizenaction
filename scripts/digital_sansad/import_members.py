@@ -660,6 +660,40 @@ def resolve_historical_constituency(
     return None, len(matches) > 1
 
 
+def resolve_approved_sansad_mapping(
+    name: str | None,
+    state_name: str | None,
+    mappings: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, bool, bool]:
+    """Resolve only an approved admin mapping; return (row, ambiguous, matched-label)."""
+    if not name:
+        return None, False, False
+
+    def key(value: Any) -> str:
+        return normalize_name(str(value or "").replace("&", " and "))
+
+    candidates = [
+        row for row in mappings
+        if clean(row.get("review_status")) == "approved"
+        and key(row.get("source_name")) == key(name)
+    ]
+    if not candidates:
+        return None, False, False
+
+    state_key = key(state_name)
+    if state_key:
+        state_matches = [row for row in candidates if key(row.get("source_state")) == state_key]
+        if state_matches:
+            candidates = state_matches
+        elif any(clean(row.get("source_state")) for row in candidates):
+            # An approved mapping for another State must not be applied by name alone.
+            return None, True, True
+
+    if len(candidates) == 1:
+        return candidates[0], False, True
+    return None, True, True
+
+
 def extract_lok_sabha_terms(record: dict[str, Any]) -> list[str]:
     """Parse every explicit Lok Sabha term in a source field such as '7,10,11'."""
     value = clean(first(record, "term", "lokSabhaTerm", "loksabhaTerm", "loksabha", "lsExpr", "ls_expr", "lokSabhaExperience"))
@@ -954,7 +988,7 @@ def main() -> int:
                 # Fail before any writes if the reviewed source-name migration is absent.
                 fetch_rest_rows(supabase_url, supabase_key, "person_name", "id", {"limit": "1"})
             existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
-            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
+            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,source_mapping_id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
             existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")
             existing_positions = fetch_rest_rows(supabase_url, supabase_key, "position", "id,name,slug,governance_id,appointing_organization_id,geography_id,metadata")
@@ -1006,16 +1040,52 @@ def main() -> int:
     ambiguous: list[dict[str, Any]] = []
     matched_existing = 0
     resolved_constituencies: dict[str, str] = {}
+    approved_mapping_matches: list[dict[str, Any]] = []
     appointment_candidates: list[dict[str, Any]] = []
 
     for source_id, incoming in source_people.items():
         source_record = source_record_by_id.get(source_id, {})
         source_meta = incoming.get("metadata") or {}
         constituency_name = source_constituencies.get(source_id)
-        geography_id, geography_ambiguous, geography_status = resolve_geography(constituency_name, existing_geographies)
-        historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
-            constituency_name, clean(source_meta.get("state")), existing_historical_constituencies
+        state_name = clean(source_meta.get("state"))
+        approved_mapping, mapping_ambiguous, mapping_matched = resolve_approved_sansad_mapping(
+            constituency_name, state_name, existing_mappings
         )
+        geography_id = None
+        geography_status = None
+        geography_ambiguous = mapping_ambiguous
+        historical_constituency_id = None
+        historical_ambiguous = False
+        mapping_blocked = mapping_matched
+
+        if approved_mapping:
+            approved_mapping_matches.append({"mpsno": source_id, "source_name": approved_mapping.get("source_name"), "resolution_type": approved_mapping.get("resolution_type"), "geography_id": approved_mapping.get("geography_id")})
+            resolution_type = normalize_name(str(approved_mapping.get("resolution_type") or ""))
+            if resolution_type in {"former", "successor"}:
+                historical_matches = [
+                    row for row in existing_historical_constituencies
+                    if str(row.get("source_mapping_id") or "") == str(approved_mapping.get("id") or "")
+                ]
+                if len(historical_matches) == 1:
+                    historical_constituency_id = str(historical_matches[0]["id"])
+                else:
+                    historical_ambiguous = len(historical_matches) > 1
+            elif approved_mapping.get("geography_id"):
+                mapped_geographies = [
+                    row for row in existing_geographies
+                    if str(row.get("id") or "") == str(approved_mapping.get("geography_id"))
+                ]
+                if len(mapped_geographies) == 1:
+                    geography_id = str(mapped_geographies[0]["id"])
+                    geography_status = clean(mapped_geographies[0].get("status")) or "active"
+                else:
+                    geography_ambiguous = len(mapped_geographies) > 1
+
+        if not mapping_blocked:
+            geography_id, geography_ambiguous, geography_status = resolve_geography(constituency_name, existing_geographies)
+            historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
+                constituency_name, state_name, existing_historical_constituencies
+            )
         if geography_id:
             resolved_constituencies[source_id] = geography_id
             if geography_status == "former":
@@ -1204,6 +1274,8 @@ def main() -> int:
         "planned_updates": len(updates),
         "ambiguous_name_matches_skipped": ambiguous,
         "unresolved_constituencies": unresolved_constituencies,
+        "approved_sansad_mapping_matches": approved_mapping_matches,
+        "approved_sansad_mapping_ambiguities": sum(1 for item in ambiguous_constituencies if item.get("constituency")),
         "members_without_constituency_count": sum(1 for source_id in source_people if not source_constituencies.get(source_id)),
         "ambiguous_constituencies": ambiguous_constituencies,
         "matched_historical_constituencies": [c for c in appointment_candidates if c.get("historical_constituency_id")],
