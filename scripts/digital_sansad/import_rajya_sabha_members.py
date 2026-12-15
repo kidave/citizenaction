@@ -26,8 +26,8 @@ try:
         clean, first, normalize_name, parse_date, to_person, slugify, unique_slug,
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
-        should_upload_source_photo, resolve_geography,
-    )
+        should_upload_source_photo, resolve_geography, resolve_person_match,
+    
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 except ModuleNotFoundError:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -35,8 +35,8 @@ except ModuleNotFoundError:
         clean, first, normalize_name, parse_date, to_person, slugify, unique_slug,
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
-        should_upload_source_photo, resolve_geography,
-    )
+        should_upload_source_photo, resolve_geography, resolve_person_match,
+    
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 
 SOURCE_URL = "https://sansad.in/rs/members"
@@ -238,7 +238,7 @@ def find_rs_governance(governance: list[dict[str, Any]]) -> tuple[list[dict[str,
     houses = [
         row for row in governance
         if normalize_name(str(row.get("name") or "")) == "rajya sabha"
-        and row.get("type") in {"legislature", "legislature_house"}
+        and row.get("type") in {"legislature", "legislature_house", "legislative_house"}
         and parliament is not None
         and str(row.get("parent_entity_id") or "") == str(parliament.get("id") or "")
     ]
@@ -254,15 +254,15 @@ def make_person(member: dict[str, Any], code: str) -> tuple[dict[str, Any] | Non
         photo = "https://sansad.in" + photo
     adapted = {
         "mpsno": PERSON_SOURCE_PREFIX + code, "fullName": original_name, "photoUrl": photo,
-        "birthDate": first(member, "birthDate", "dateOfBirth", "dob"),
+        "birthDate": first(member, "birthDate", "birthdate", "dateOfBirth", "dob"),
         "dateOfDeath": first(member, "dateOfDeath", "deathDate"),
         "gender": first(member, "gender", "sex"),
         "maritalStatus": first(member, "maritalStatus", "marital_status"),
         "qualification": first(member, "qualification", "education"),
         "profession": first(member, "profession", "occupation"),
         "profession2": first(member, "profession2", "otherProfession"),
-        "personalPhone": first(member, "personalPhone", "mobile", "mobileNumber"),
-        "personalEmail": first(member, "personalEmail", "email", "emailAddress"),
+        "personalPhone": first(member, "personalPhone", "phone", "phoneNumber", "mobile", "mobileNumber", "mobileNo", "contactNumber"),
+        "personalEmail": first(member, "personalEmail", "email", "emailAddress", "emailId", "emailID"),
         "state": first(member, "state", "stateName"),
         "party": first(member, "party", "partyName"),
     }
@@ -312,7 +312,21 @@ def main() -> int:
     members = {rs_identity(row): row for row in roster if rs_identity(row) and rs_member_name(row)}
     rejected = len(roster) - len(members)
     if not members:
-        print("ERROR: no roster rows with both mpCode and member name.", file=sys.stderr)
+        first_row = roster[0] if roster else {}
+        structure = {
+            key: (sorted(value.keys()) if isinstance(value, dict) else
+                  f"list[{len(value)}]" if isinstance(value, list) else type(value).__name__)
+            for key, value in first_row.items()
+        } if isinstance(first_row, dict) else {"row_type": type(first_row).__name__}
+        print(
+            "ERROR: no roster rows with both mpCode and member name. "
+            + json.dumps({
+                "roster_rows": len(roster),
+                "first_row_keys": sorted(first_row.keys()) if isinstance(first_row, dict) else [],
+                "first_row_nested_structure": structure,
+            }, ensure_ascii=False),
+            file=sys.stderr,
+        )
         return 1
 
     terms_by_code: dict[str, list[dict[str, Any]]] = {}
@@ -399,10 +413,12 @@ def main() -> int:
         existing = by_source.get(PERSON_SOURCE_PREFIX + code)
         if existing is None:
             matches = by_name.get(person_name_key(incoming["name"]), [])
-            if len(matches) == 1:
-                existing = matches[0]
-            elif len(matches) > 1:
-                ambiguous_people.append({"mpCode": code, "name": incoming["name"], "person_ids": [row["id"] for row in matches]})
+            existing, match_status, matching_ids = resolve_person_match(incoming, matches)
+            if match_status in {"ambiguous_name", "identity_conflict"}:
+                ambiguous_people.append({
+                    "mpCode": code, "name": incoming["name"],
+                    "match_status": match_status, "person_ids": matching_ids,
+                })
                 continue
         if existing:
             person_id_by_code[code] = str(existing["id"])
@@ -548,7 +564,7 @@ def main() -> int:
             person = people_by_source.get(PERSON_SOURCE_PREFIX + code)
             if person is None:
                 matches = people_by_name.get(person_name_key(incoming["name"]), [])
-                person = matches[0] if len(matches) == 1 else None
+                person, _, _ = resolve_person_match(incoming, matches)
             if person:
                 person_id_by_code[code] = str(person["id"])
 

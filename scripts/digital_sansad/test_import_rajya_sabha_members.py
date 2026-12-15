@@ -2,7 +2,7 @@
 import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
-    parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person,
+    parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
 )
 
 
@@ -12,6 +12,13 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         self.assertEqual(rs_identity(row), "2502")
         self.assertEqual(rs_member_name(row), "Abdulla, Shri M. Mohamed")
 
+    def test_rs_governance_matches_live_legislative_house_type(self):
+        parliament = {"id": "parliament", "name": "Parliament of India", "type": "parliament"}
+        house = {"id": "rajya-sabha", "name": "Rajya Sabha", "type": "legislative_house", "parent_entity_id": "parliament"}
+        parliaments, houses = find_rs_governance([parliament, house])
+        self.assertEqual(parliaments, [parliament])
+        self.assertEqual(houses, [house])
+
     def test_person_uses_namespaced_rs_identity_and_clean_display_name(self):
         person, source_name, photo = make_person({"mpCode": 2502, "memberName": "Shri Mohamed Abdulla"}, "2502")
         self.assertEqual(person["name"], "Mohamed Abdulla")
@@ -20,9 +27,13 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         self.assertIsNone(photo)
 
     def test_complete_member_and_tenure_payloads_are_preserved(self):
-        member = {"mpCode": 2502, "memberName": "Shri Mohamed Abdulla", "educationLevelCode": "EL3", "professionCode1": "P2", "phoneNumber": "011-12345678", "emailAddress": "member@example.in", "unknownFutureField": {"nested": True}}
+        member = {"mpCode": 2502, "memberName": "Shri Mohamed Abdulla", "educationLevelCode": "EL3", "professionCode1": "P2", "birthDate": "1980-01-02", "gender": "F", "phoneNumber": "011-12345678", "emailAddress": "member@example.in", "unknownFutureField": {"nested": True}}
         person, _, _ = make_person(member, "2502")
         self.assertEqual(person["metadata"]["source_payloads"]["rajya_sabha_member"], member)
+        self.assertEqual(person["birth_date"], "1980-01-02")
+        self.assertEqual(person["gender"], "female")
+        self.assertEqual(person["phone"], "011-12345678")
+        self.assertEqual(person["email"], "member@example.in")
         tenure = {"termNumber": 1, "termPeriod": "01/01/2020-01/01/2026", "extra": "retained"}
         parsed = parse_rs_term(tenure)
         self.assertEqual(parsed["source_record"], tenure)

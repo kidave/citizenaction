@@ -85,12 +85,13 @@ def normalize_marital_status(value: Any) -> str | None:
     return aliases.get(value)
 
 def normalize_gender(value: Any) -> str | None:
-    """Normalize only supported gender values; unknown stays null."""
+    """Normalize known source abbreviations to the database enum; unknown stays null."""
     normalized = clean(value)
     if not normalized:
         return None
-    normalized = normalized.casefold()
-    return normalized if normalized in {"male", "female", "other"} else None
+    normalized = normalized.casefold().strip()
+    aliases = {"m": "male", "f": "female", "male": "male", "female": "female", "other": "other"}
+    return aliases.get(normalized)
 
 
 def normalize_contact_values(*values: Any) -> list[str]:
@@ -407,8 +408,8 @@ def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
     birth_date = parse_date(first(record, "birthdate", "birthDate", "dateOfBirth", "dob"))
     date_of_death = parse_date(first(record, "dateOfDeath", "deathDate", "date_of_death"))
     # Person-level contacts must not be inferred from official office contacts.
-    phones = normalize_contact_values(first(record, "personalPhone", "phone", "mobile", "mobileNumber", "phoneNumbers", "mobileNumbers"))
-    emails = normalize_contact_values(first(record, "personalEmail", "email", "emailAddress", "emailAddresses", "emails"))
+    phones = normalize_contact_values(first(record, "personalPhone", "phone", "phoneNumber", "mobile", "mobileNumber", "mobileNo", "contactNumber", "phoneNumbers", "mobileNumbers"))
+    emails = normalize_contact_values(first(record, "personalEmail", "email", "emailAddress", "emailId", "emailID", "emailAddresses", "emails"))
     # Scalar columns remain the primary contact for legacy UI; metadata preserves all values.
     phone = phones[0] if phones else None
     email = emails[0] if emails else None
@@ -787,7 +788,7 @@ def find_lok_sabha_governance(
     parliament = parliaments[0] if len(parliaments) == 1 else None
     houses = [
         row for row in governance
-        if row.get("type") in {"legislature", "legislature_house"}
+        if row.get("type") in {"legislature", "legislature_house", "legislative_house"}
         and normalize_name(str(row.get("name") or "")) == "lok sabha"
         and parliament is not None
         and str(row.get("parent_entity_id") or "") == str(parliament.get("id") or "")
@@ -897,6 +898,70 @@ def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[st
     if merged != old_metadata:
         patch["metadata"] = merged
     return patch
+
+
+def _identity_contact_values(person: dict[str, Any], field: str) -> set[str]:
+    metadata = person.get("metadata") if isinstance(person.get("metadata"), dict) else {}
+    values = normalize_contact_values(person.get(field), metadata.get("phones" if field == "phone" else "emails"))
+    normalized = set()
+    for value in values:
+        if field == "email":
+            item = value.casefold().strip()
+        else:
+            digits = re.sub(r"\\D", "", value)
+            item = digits[-10:] if len(digits) >= 10 else digits
+        if item:
+            normalized.add(item)
+    return normalized
+
+
+def resolve_person_match(
+    incoming: dict[str, Any],
+    candidates: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str, list[str]]:
+    """Match a same-name person using corroborating identity attributes.
+
+    Source IDs are resolved by each adapter before calling this helper. A DOB or
+    gender contradiction blocks a candidate. Phone/email corroborate a same-name
+    candidate but never identify someone on their own.
+    """
+    incoming_key = person_name_key(incoming.get("name"))
+    named = [row for row in candidates if person_name_key(row.get("name")) == incoming_key] if incoming_key else []
+    if not named:
+        return None, "no_name_match", []
+
+    viable: list[tuple[int, dict[str, Any]]] = []
+    conflicts: list[str] = []
+    for row in named:
+        person_id = str(row.get("id") or "")
+        incoming_dob, existing_dob = clean(incoming.get("birth_date")), clean(row.get("birth_date"))
+        incoming_gender, existing_gender = normalize_gender(incoming.get("gender")), normalize_gender(row.get("gender"))
+        if incoming_dob and existing_dob and incoming_dob != existing_dob:
+            conflicts.append(person_id)
+            continue
+        if incoming_gender and existing_gender and incoming_gender != existing_gender:
+            conflicts.append(person_id)
+            continue
+
+        score = 0
+        if incoming_dob and existing_dob and incoming_dob == existing_dob:
+            score += 10
+        if incoming_gender and existing_gender and incoming_gender == existing_gender:
+            score += 4
+        for field, points in (("phone", 5), ("email", 6)):
+            if _identity_contact_values(incoming, field).intersection(_identity_contact_values(row, field)):
+                score += points
+        viable.append((score, row))
+
+    if not viable:
+        return None, "identity_conflict", conflicts
+    if len(viable) == 1:
+        score, row = viable[0]
+        return row, "corroborated" if score else "unique_name", []
+    viable.sort(key=lambda item: item[0], reverse=True)
+    if viable[0][0] > viable[1][0]:
+        return viable[0][1], "best_identity_match", []
+    return None, "ambiguous_name", [str(row.get("id") or "") for _, row in viable]
 
 
 def main() -> int:
@@ -1147,12 +1212,13 @@ def main() -> int:
 
         existing = by_source_id.get(source_id)
         if existing is None:
-            name_key = person_name_key(incoming["name"])
-            name_matches = by_name.get(name_key, [])
-            if len(name_matches) == 1:
-                existing = name_matches[0]
-            elif len(name_matches) > 1:
-                ambiguous.append({"mpsno": source_id, "name": incoming["name"], "matching_person_ids": [p.get("id") for p in name_matches]})
+            name_matches = by_name.get(person_name_key(incoming["name"]), [])
+            existing, match_status, matching_ids = resolve_person_match(incoming, name_matches)
+            if match_status in {"ambiguous_name", "identity_conflict"}:
+                ambiguous.append({
+                    "mpsno": source_id, "name": incoming["name"],
+                    "match_status": match_status, "matching_person_ids": matching_ids,
+                })
                 continue
 
         source_terms = extract_lok_sabha_terms(source_record)

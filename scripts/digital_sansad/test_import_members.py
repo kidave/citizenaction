@@ -5,6 +5,7 @@ from scripts.public_officials.name_normalization import normalize_person_name, p
 
 from scripts.digital_sansad.import_members import (
     find_lok_sabha_governance,
+    resolve_person_match,
     resolve_party,
     appointment_fields_from_source,
     appointment_status_from_source,
@@ -135,6 +136,45 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertEqual(unique_slug("asha-patel", reserved), "asha-patel-3")
         self.assertEqual(unique_slug("different-name", reserved), "different-name")
 
+    def test_identity_match_uses_dob_gender_and_contacts(self):
+        incoming = to_person({
+            "mpsno": 7003, "fullName": "Shri Asha Patel",
+            "birthDate": "1980-01-02", "gender": "F",
+            "phoneNumber": "+91 98765 43210", "emailAddress": "ASHA@example.in",
+        })
+        wrong = {"id": "wrong", "name": "Asha Patel", "birth_date": "1979-01-02", "gender": "female"}
+        right = {
+            "id": "right", "name": "Asha Patel", "birth_date": "1980-01-02", "gender": "female",
+            "phone": "9876543210", "email": "asha@example.in",
+        }
+        match, reason, ids = resolve_person_match(incoming, [wrong, right])
+        self.assertEqual(match["id"], "right")
+        self.assertEqual(reason, "corroborated")
+        self.assertEqual(ids, [])
+
+    def test_identity_match_rejects_conflicting_dob(self):
+        incoming = to_person({"mpsno": 7004, "fullName": "Asha Patel", "birthDate": "1980-01-02"})
+        existing = {"id": "p1", "name": "Asha Patel", "birth_date": "1979-01-02"}
+        match, reason, ids = resolve_person_match(incoming, [existing])
+        self.assertIsNone(match)
+        self.assertEqual(reason, "identity_conflict")
+        self.assertEqual(ids, ["p1"])
+
+    def test_identity_match_does_not_choose_between_unverified_duplicate_names(self):
+        incoming = to_person({"mpsno": 7005, "fullName": "Asha Patel"})
+        candidates = [{"id": "p1", "name": "Asha Patel"}, {"id": "p2", "name": "Asha Patel"}]
+        match, reason, ids = resolve_person_match(incoming, candidates)
+        self.assertIsNone(match)
+        self.assertEqual(reason, "ambiguous_name")
+        self.assertEqual(ids, ["p1", "p2"])
+
+    def test_lok_sabha_governance_matches_live_legislative_house_type(self):
+        parliament = {"id": "parliament", "name": "Parliament of India", "type": "parliament"}
+        house = {"id": "lok-sabha", "name": "Lok Sabha", "type": "legislative_house", "parent_entity_id": "parliament"}
+        parliaments, houses = find_lok_sabha_governance([parliament, house])
+        self.assertEqual(parliaments, [parliament])
+        self.assertEqual(houses, [house])
+
     def test_person_uses_clean_name_as_canonical_display_name(self):
         person = to_person({"mpsno": 7001, "fullName": "Shri Dr. Amar Singh"})
         self.assertEqual(person["name"], "Amar Singh")
@@ -177,9 +217,22 @@ class DigitalSansadImporterTests(unittest.TestCase):
         person = to_person(source)
         self.assertEqual(person["metadata"]["source_payloads"]["lok_sabha_member"], source)
 
+    def test_person_maps_identity_contact_aliases_and_short_gender_codes(self):
+        person = to_person({
+            "mpsno": 7006, "fullName": "Contact Example",
+            "birthdate": "02/01/1980", "gender": "F",
+            "phoneNumber": "+91 98765 43210", "emailId": "person@example.in",
+        })
+        self.assertEqual(person["birth_date"], "1980-01-02")
+        self.assertEqual(person["gender"], "female")
+        self.assertEqual(person["phone"], "+91 98765 43210")
+        self.assertEqual(person["email"], "person@example.in")
+
     def test_gender_is_normalized_to_supported_enum_values(self):
         self.assertEqual(normalize_gender(" Male "), "male")
         self.assertEqual(normalize_gender("FEMALE"), "female")
+        self.assertEqual(normalize_gender("M"), "male")
+        self.assertEqual(normalize_gender("F"), "female")
         self.assertEqual(normalize_gender("Other"), "other")
         self.assertIsNone(normalize_gender("transgender"))
         self.assertIsNone(normalize_gender(None))
