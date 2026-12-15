@@ -55,7 +55,12 @@ HEADERS = {
 
 
 def rs_identity(row: dict[str, Any]) -> str | None:
-    return clean(first(row, "mpCode", "mpcode", "memberCode", "memberId", "member_id", "id"))
+    """Return the stable roster identifier (mpsno in the current API response).
+
+    The term-years endpoint names its query parameter mpCode; the roster's
+    mpsno value is passed through as that endpoint's mpCode value.
+    """
+    return clean(first(row, "mpsno", "mpCode", "mpcode", "memberCode", "memberId", "member_id", "id"))
 
 
 def rs_member_name(row: dict[str, Any]) -> str | None:
@@ -299,7 +304,7 @@ def main() -> int:
     parser.add_argument("--page-size", type=int, default=DEFAULT_PAGE_SIZE)
     parser.add_argument("--max-pages", type=int, default=100)
     parser.add_argument("--limit-records", type=int, default=None)
-    parser.add_argument("--member-id", default=None, help="Select one mpCode from the sitting roster.")
+    parser.add_argument("--member-id", default=None, help="Select one roster member by mpsno (current API) or legacy mpCode.")
     parser.add_argument("--min-source-records", type=int, default=MIN_SOURCE_RECORDS)
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--report", default="rajya-sabha-import-report.json")
@@ -338,7 +343,7 @@ def main() -> int:
             for key, value in first_row.items()
         } if isinstance(first_row, dict) else {"row_type": type(first_row).__name__}
         print(
-            "ERROR: no roster rows with both mpCode and member name. "
+            "ERROR: no roster rows with a supported member identifier and member name. "
             + json.dumps({
                 "roster_rows": len(roster),
                 "first_row_keys": sorted(first_row.keys()) if isinstance(first_row, dict) else [],
@@ -375,8 +380,8 @@ def main() -> int:
         "source": SOURCE_URL, "members_api": MEMBERS_API, "term_api": TERM_API,
         "population_scope": "sitting-members roster and each returned member's term-years history",
         "fetched_roster_rows": len(roster), "advertised_roster_total": advertised,
-        "unique_members_with_mp_code": len(members), "people_with_usable_names": len(people),
-        "rows_without_name_or_mp_code": rejected,
+        "unique_members_with_member_id": len(members), "people_with_usable_names": len(people),
+        "rows_without_name_or_member_id": rejected,
         "individual_terms_returned": sum(len(value) for value in terms_by_code.values()),
         "members_without_term_records": [code for code, value in terms_by_code.items() if not value],
         "term_lookup_errors": term_errors,
