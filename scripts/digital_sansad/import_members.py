@@ -1428,9 +1428,12 @@ def main() -> int:
             try:
                 refreshed_for_names = fetch_existing_people(supabase_url, supabase_key)
                 source_to_person_id = {}
+                for candidate in appointment_candidates:
+                    if candidate.get("person_id") and clean(candidate.get("mpsno")):
+                        source_to_person_id[clean(candidate.get("mpsno"))] = candidate["person_id"]
                 for person in refreshed_for_names:
                     if person.get("source") == "sansad" and clean(person.get("source_id")):
-                        source_to_person_id[clean(person.get("source_id"))] = person.get("id")
+                        source_to_person_id.setdefault(clean(person.get("source_id")), person.get("id"))
                     elif isinstance(person.get("metadata"), dict) and person["metadata"].get("official_source") == "Digital Sansad":
                         legacy_id = clean(person["metadata"].get("mpsno"))
                         if legacy_id:
