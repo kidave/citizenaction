@@ -27,7 +27,7 @@ try:
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
         should_upload_source_photo, resolve_geography, resolve_person_match,
-    
+    )
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 except ModuleNotFoundError:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -36,7 +36,7 @@ except ModuleNotFoundError:
         fetch_existing_people, fetch_rest_rows, supabase_request, resolve_party,
         merge_missing, group_rows_by_insert_shape, upload_member_photo,
         should_upload_source_photo, resolve_geography, resolve_person_match,
-    
+    )
     from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
 
 SOURCE_URL = "https://sansad.in/rs/members"
