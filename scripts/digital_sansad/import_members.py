@@ -797,7 +797,7 @@ def find_lok_sabha_governance(
 
 
 def resolve_party(
-    name: str | None,
+    name: str | list[str] | tuple[str, ...] | set[str] | None,
     parties: list[dict[str, Any]],
     source_id: str | None = None,
 ) -> tuple[dict[str, Any] | None, bool]:
