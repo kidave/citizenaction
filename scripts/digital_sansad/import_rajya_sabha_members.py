@@ -271,6 +271,11 @@ def find_rs_member_positions(positions: list[dict[str, Any]], rs_governance_id: 
     ]
 
 
+def is_aggregate_state_label(name: str | None) -> bool:
+    """Return true for source buckets that are not actual historical geographies."""
+    return normalize_name(name or "") in {"other", "others"}
+
+
 def historical_state_payload(name: str) -> dict[str, Any]:
     """Build a former administrative State record for an unmatched official RS tenure label."""
     return {
@@ -499,7 +504,13 @@ def main() -> int:
                     # Rajya Sabha tenure records are authoritative historical State
                     # evidence. Preserve the named State instead of mapping it to a successor.
                     state_key = normalize_name(state_name)
-                    historical_states_to_create.setdefault(state_key, historical_state_payload(state_name))
+                    if is_aggregate_state_label(state_name):
+                        unresolved_states.append({
+                            "mpCode": code, "state": state_name,
+                            "reason": "aggregate_source_label_not_a_geography",
+                        })
+                    else:
+                        historical_states_to_create.setdefault(state_key, historical_state_payload(state_name))
             elif tenure["membership_type"] == "elected":
                 unresolved_states.append({"mpCode": code, "state": None})
             party = None
