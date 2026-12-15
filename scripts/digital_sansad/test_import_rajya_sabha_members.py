@@ -3,7 +3,7 @@ import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
-    find_rs_member_positions, rs_geography_backfill, resolve_geography, historical_state_payload,
+    find_rs_member_positions, rs_geography_backfill, resolve_geography, historical_state_payload, resolve_party,
 )
 
 
@@ -47,6 +47,25 @@ class RajyaSabhaImporterTests(unittest.TestCase):
             [row["id"] for row in find_rs_member_positions(positions, "rs")],
             ["legacy", "canonical"],
         )
+
+    def test_party_resolver_matches_full_name_or_rs_abbreviation(self):
+        parties = [{
+            "id": "party-inc", "name": "Indian National Congress",
+            "short_name": "INC", "slug": "indian-national-congress",
+            "type": "political_party",
+        }]
+        match, ambiguous = resolve_party(["Indian National Congress", "INC"], parties)
+        self.assertEqual(match["id"], "party-inc")
+        self.assertFalse(ambiguous)
+
+    def test_party_resolver_reports_abbreviation_collision(self):
+        parties = [
+            {"id": "p1", "name": "Party One", "short_name": "ABC", "type": "political_party"},
+            {"id": "p2", "name": "Party Two", "short_name": "ABC", "type": "political_party"},
+        ]
+        match, ambiguous = resolve_party(["Unknown Party", "ABC"], parties)
+        self.assertIsNone(match)
+        self.assertTrue(ambiguous)
 
     def test_unmatched_historical_state_is_prepared_as_former_administrative_geography(self):
         payload = historical_state_payload("Madras State")
