@@ -1041,6 +1041,7 @@ def main() -> int:
     matched_existing = 0
     resolved_constituencies: dict[str, str] = {}
     approved_mapping_matches: list[dict[str, Any]] = []
+    approved_mapping_ambiguities = 0
     appointment_candidates: list[dict[str, Any]] = []
 
     for source_id, incoming in source_people.items():
@@ -1057,6 +1058,7 @@ def main() -> int:
         historical_constituency_id = None
         historical_ambiguous = False
         mapping_blocked = mapping_matched
+        approved_mapping_ambiguities += int(mapping_ambiguous)
 
         if approved_mapping:
             approved_mapping_matches.append({"mpsno": source_id, "source_name": approved_mapping.get("source_name"), "resolution_type": approved_mapping.get("resolution_type"), "geography_id": approved_mapping.get("geography_id")})
@@ -1275,7 +1277,7 @@ def main() -> int:
         "ambiguous_name_matches_skipped": ambiguous,
         "unresolved_constituencies": unresolved_constituencies,
         "approved_sansad_mapping_matches": approved_mapping_matches,
-        "approved_sansad_mapping_ambiguities": sum(1 for item in ambiguous_constituencies if item.get("constituency")),
+        "approved_sansad_mapping_ambiguities": approved_mapping_ambiguities,
         "members_without_constituency_count": sum(1 for source_id in source_people if not source_constituencies.get(source_id)),
         "ambiguous_constituencies": ambiguous_constituencies,
         "matched_historical_constituencies": [c for c in appointment_candidates if c.get("historical_constituency_id")],
