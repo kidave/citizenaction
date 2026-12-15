@@ -3,7 +3,7 @@ import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
-    find_rs_member_positions,
+    find_rs_member_positions, rs_geography_backfill,
 )
 
 
@@ -30,6 +30,16 @@ class RajyaSabhaImporterTests(unittest.TestCase):
             [row["id"] for row in find_rs_member_positions(positions, "rs")],
             ["legacy", "canonical"],
         )
+
+    def test_rs_geography_backfill_only_fills_an_empty_relationship(self):
+        self.assertEqual(
+            rs_geography_backfill({"id": "appointment-1", "geography_id": None}, "state-1"),
+            {"id": "appointment-1", "geography_id": "state-1"},
+        )
+        self.assertIsNone(
+            rs_geography_backfill({"id": "appointment-1", "geography_id": "curated-state"}, "state-2")
+        )
+        self.assertIsNone(rs_geography_backfill({"id": "appointment-1", "geography_id": None}, None))
 
     def test_person_uses_namespaced_rs_identity_and_clean_display_name(self):
         person, source_name, photo = make_person({"mpCode": 2502, "memberName": "Shri Mohamed Abdulla"}, "2502")
