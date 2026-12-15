@@ -212,6 +212,7 @@ def parse_rs_term(record: dict[str, Any], roster_member: dict[str, Any] | None =
         "vacation_date": vacation_date,
         "membership_type": "nominated" if nominated else "elected",
         "status": status,
+        "source_record": record,
     }
 
 
@@ -269,6 +270,7 @@ def make_person(member: dict[str, Any], code: str) -> tuple[dict[str, Any] | Non
     if person:
         person["metadata"]["official_source"] = "Digital Sansad Rajya Sabha"
         person["metadata"]["official_source_url"] = SOURCE_URL
+        person["metadata"].setdefault("source_payloads", {})["rajya_sabha_member"] = member
     return person, original_name, photo
 
 
@@ -464,6 +466,7 @@ def main() -> int:
                 "membership_type": tenure["membership_type"], "party_name": tenure["party_name"],
                 "party": party, "party_ambiguous": party_ambiguous, "reason_and_vacation": tenure["reason_and_vacation"],
                 "vacation_date": tenure["vacation_date"],
+                "source_record": tenure.get("source_record"),
             })
 
     existing_keys = {(str(row.get("position_id")), str(row.get("person_id")), str(row.get("term") or "")) for row in appointments}
@@ -592,6 +595,7 @@ def main() -> int:
                         "mpCode": candidate["mpCode"], "membership_type": candidate["membership_type"],
                         "term_number": candidate["term_number"], "reason_and_vacation": candidate["reason_and_vacation"],
                         "vacation_date": candidate["vacation_date"], "state_source_name": candidate["state_name"],
+                        "source_record": candidate.get("source_record"),
                     },
                 }
                 supabase_request("POST", appointment_url, supabase_key, json=payload, headers={"Prefer": "return=minimal"})
@@ -633,7 +637,8 @@ def main() -> int:
                 "started_at": candidate["started_at"], "ended_at": candidate["ended_at"],
                 "metadata": {"official_source": "Digital Sansad", "source_url": SOURCE_URL,
                              "mpCode": candidate["mpCode"], "relationship": "party affiliation",
-                             "membership_type": candidate["membership_type"], "term_number": candidate["term_number"]},
+                             "membership_type": candidate["membership_type"], "term_number": candidate["term_number"],
+                             "source_record": candidate.get("source_record")},
             }, headers={"Prefer": "return=minimal"})
             existing_keys.add(party_key)
             report["results"]["party_appointments_created"] += 1

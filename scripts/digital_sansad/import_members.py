@@ -420,6 +420,7 @@ def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
         metadata["education"] = education
     if professions:
         metadata["professions"] = professions
+    metadata.setdefault("source_payloads", {})["lok_sabha_member"] = record
     person["metadata"] = metadata
     if birth_date:
         person["birth_date"] = birth_date
@@ -874,6 +875,16 @@ def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[st
                 if entry not in combined:
                     combined.append(entry)
             merged[key] = combined
+        elif key == "source_payloads" and isinstance(value, dict):
+            payloads = merged.get("source_payloads")
+            payloads = dict(payloads) if isinstance(payloads, dict) else {}
+            for source_key, source_value in value.items():
+                if isinstance(source_value, dict):
+                    prior = payloads.get(source_key)
+                    payloads[source_key] = {**(prior if isinstance(prior, dict) else {}), **source_value}
+                elif source_value is not None:
+                    payloads[source_key] = source_value
+            merged["source_payloads"] = payloads
     # Convert recognized legacy gender metadata to the canonical column; never guess unsupported values.
     legacy_gender = normalize_gender(merged.get("gender"))
     if legacy_gender:

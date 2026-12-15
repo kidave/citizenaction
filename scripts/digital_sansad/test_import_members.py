@@ -172,6 +172,11 @@ class DigitalSansadImporterTests(unittest.TestCase):
 
 
 
+    def test_complete_source_payload_is_preserved_for_future_mapping(self):
+        source = {"mpsno": 344, "fullName": "Payload Example", "educationLevelCode": "EL2", "professionCode1": "P3", "unknownFutureField": {"nested": [1, 2, 3]}}
+        person = to_person(source)
+        self.assertEqual(person["metadata"]["source_payloads"]["lok_sabha_member"], source)
+
     def test_gender_is_normalized_to_supported_enum_values(self):
         self.assertEqual(normalize_gender(" Male "), "male")
         self.assertEqual(normalize_gender("FEMALE"), "female")

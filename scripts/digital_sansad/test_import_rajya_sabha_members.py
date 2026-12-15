@@ -19,6 +19,14 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         self.assertEqual(source_name, "Shri Mohamed Abdulla")
         self.assertIsNone(photo)
 
+    def test_complete_member_and_tenure_payloads_are_preserved(self):
+        member = {"mpCode": 2502, "memberName": "Shri Mohamed Abdulla", "educationLevelCode": "EL3", "professionCode1": "P2", "phoneNumber": "011-12345678", "emailAddress": "member@example.in", "unknownFutureField": {"nested": True}}
+        person, _, _ = make_person(member, "2502")
+        self.assertEqual(person["metadata"]["source_payloads"]["rajya_sabha_member"], member)
+        tenure = {"termNumber": 1, "termPeriod": "01/01/2020-01/01/2026", "extra": "retained"}
+        parsed = parse_rs_term(tenure)
+        self.assertEqual(parsed["source_record"], tenure)
+
     def test_term_period(self):
         self.assertEqual(parse_term_period("06/09/2021-24/07/2025"), ("2021-09-06", "2025-07-24"))
         self.assertEqual(parse_term_period("invalid"), (None, None))

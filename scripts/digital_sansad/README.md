@@ -24,6 +24,14 @@ Source:
 - The importer never deletes records.
 - The report records source totals, matches, planned writes, and errors.
 
+## Complete Digital Sansad source payload preservation
+
+Both House importers retain the complete member-profile object returned by their respective member-list APIs in `person.metadata.source_payloads` (`lok_sabha_member` or `rajya_sabha_member`). This includes known and currently unmapped fields such as education/qualification, profession codes, contact details, demographic fields, biography/profile attributes, photo references, and any additional fields the API adds later. Existing normalized fields continue to populate dedicated person columns and structured metadata where supported; the raw source object is retained alongside them for later mapping.
+
+The Rajya Sabha importer also retains each complete `term-years` record in the corresponding membership appointment metadata under `source_record`, including tenure, party, state, retirement/vacation fields, and any additional API fields. The party-affiliation appointment receives the same source tenure record. On reruns, source payloads are merged by endpoint key without replacing unrelated/user-curated metadata. Missing source values never overwrite populated person columns.
+
+The `education-level` and `profession` endpoints currently provide lookup/taxonomy values rather than a separate member-by-member profile. Their codes/labels are retained when present in the member payload; the importer does not infer a person's qualification or profession from a taxonomy list alone. Photos continue to be copied into the existing governance Storage bucket when a usable image URL is provided.
+
 ## Person-name normalization
 
 Apply `20261216090000_person_source_names.sql` before an apply run. This creates `public.person_name` to retain exact source spellings and normalized variants without overloading `person.name` or person metadata. The importer writes these records idempotently using `(source, source_id, normalized_key)`. Dry-run reports the number of source names and names changed by normalization; it does not write either table. The migration has not been applied automatically by this script.
