@@ -4,7 +4,7 @@ import unittest
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
     find_rs_member_positions, rs_geography_backfill, resolve_geography, historical_state_payload, resolve_party,
-    index_rs_people_by_source,
+    index_rs_people_by_source, is_aggregate_state_label,
 )
 
 
@@ -158,6 +158,11 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         result = parse_rs_term({"termNumber": 1, "termPeriod": "01/01/2020-01/01/2026", "state": "Nominated"})
         self.assertEqual(result["membership_type"], "nominated")
         self.assertIsNone(result["state_name"])
+
+    def test_aggregate_state_bucket_is_not_created_as_geography(self):
+        self.assertTrue(is_aggregate_state_label("Others"))
+        self.assertTrue(is_aggregate_state_label("Other"))
+        self.assertFalse(is_aggregate_state_label("Madras"))
 
     def test_list_envelope(self):
         rows, meta = unwrap_list({"data": {"content": [{"mpCode": 1}], "totalElements": 1}})
