@@ -134,6 +134,12 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertEqual(unique_slug("asha-patel", reserved), "asha-patel-3")
         self.assertEqual(unique_slug("different-name", reserved), "different-name")
 
+    def test_person_uses_clean_name_as_canonical_display_name(self):
+        person = to_person({"mpsno": 7001, "fullName": "Shri Dr. Amar Singh"})
+        self.assertEqual(person["name"], "Amar Singh")
+        self.assertEqual(person["source"], "sansad")
+        self.assertEqual(person["source_id"], "7001")
+
     def test_person_maps_public_contact_fields_without_constituency_metadata(self):
         person = to_person({
             "mpsno": 344,
