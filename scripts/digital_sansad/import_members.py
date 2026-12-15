@@ -813,14 +813,19 @@ def resolve_party(
             return source_matches[0], False
         if len(source_matches) > 1:
             return None, True
-    if not name:
+    labels = name if isinstance(name, (list, tuple, set)) else [name]
+    keys = {normalize_name(str(label)) for label in labels if clean(label)}
+    keys.discard("")
+    if not keys:
         return None, False
-    key = normalize_name(name)
-    matches = [p for p in candidates if key in {
-        normalize_name(str(p.get("name") or "")),
-        normalize_name(str(p.get("short_name") or "")),
-        normalize_name(str(p.get("slug") or "").replace("-", " ")),
-    }]
+    matches = [
+        p for p in candidates
+        if keys.intersection({
+            normalize_name(str(p.get("name") or "")),
+            normalize_name(str(p.get("short_name") or "")),
+            normalize_name(str(p.get("slug") or "").replace("-", " ")),
+        })
+    ]
     if source_id and any(
         p.get("source") == "digital_sansad"
         and clean(p.get("source_id"))
