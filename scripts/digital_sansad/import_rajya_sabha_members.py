@@ -245,6 +245,16 @@ def find_rs_governance(governance: list[dict[str, Any]]) -> tuple[list[dict[str,
     return parliaments, houses
 
 
+def find_rs_member_positions(positions: list[dict[str, Any]], rs_governance_id: str) -> list[dict[str, Any]]:
+    """Reuse either canonical or legacy Member of Parliament position under Rajya Sabha."""
+    accepted_names = {"member of rajya sabha", "member of parliament"}
+    return [
+        row for row in positions
+        if normalize_name(str(row.get("name") or "")) in accepted_names
+        and str(row.get("governance_id") or row.get("appointing_organization_id") or "") == str(rs_governance_id)
+    ]
+
+
 def make_person(member: dict[str, Any], code: str) -> tuple[dict[str, Any] | None, str | None, str | None]:
     original_name = rs_member_name(member)
     if not original_name:
@@ -434,9 +444,7 @@ def main() -> int:
             inserts.append(incoming)
 
     parliament_rows, rs_orgs = find_rs_governance(governance)
-    member_positions = [row for row in positions if normalize_name(str(row.get("name") or "")) == "member of rajya sabha"
-                        and len(rs_orgs) == 1
-                        and (row.get("governance_id") or row.get("appointing_organization_id")) == rs_orgs[0]["id"]]
+    member_positions = find_rs_member_positions(positions, rs_orgs[0]["id"]) if len(rs_orgs) == 1 else []
     position_ambiguous = len(parliament_rows) != 1 or len(rs_orgs) != 1 or len(member_positions) > 1
     member_position = member_positions[0] if len(member_positions) == 1 else None
     parties = [row for row in governance if row.get("type") == "political_party"]
@@ -486,23 +494,30 @@ def main() -> int:
             })
 
     existing_keys = {(str(row.get("position_id")), str(row.get("person_id")), str(row.get("term") or "")) for row in appointments}
+    # Person and party affiliation imports are independent of the House position.
+    # A missing/ambiguous Rajya Sabha position must not block those relationships.
     planned = []
     skipped = []
     if position_ambiguous:
-        skipped.append({"reason": "Could not uniquely identify Parliament of India → Rajya Sabha → Member of Rajya Sabha.",
+        skipped.append({"reason": "Rajya Sabha membership appointment is pending: could not uniquely identify Parliament of India → Rajya Sabha → Member of Rajya Sabha.",
                         "parliament_matches": len(parliament_rows), "rajya_sabha_matches": len(rs_orgs),
                         "position_matches": len(member_positions)})
-    else:
-        for candidate in candidates:
-            if candidate["mpCode"] not in people or any(item.get("mpCode") == candidate["mpCode"] for item in ambiguous_people):
-                skipped.append({"mpCode": candidate["mpCode"], "reason": "No safe canonical person match."})
-                continue
-            planned.append(candidate)
+    for candidate in candidates:
+        if candidate["mpCode"] not in people or any(item.get("mpCode") == candidate["mpCode"] for item in ambiguous_people):
+            skipped.append({"mpCode": candidate["mpCode"], "reason": "No safe canonical person match; membership and party affiliation require manual identity review."})
+            continue
+        planned.append(candidate)
 
     report.update({
         "planned_person_inserts": len(inserts), "planned_person_updates": len(updates),
-        "ambiguous_people": ambiguous_people, "planned_membership_appointments": len(planned),
+        "ambiguous_people": ambiguous_people,
+        "planned_membership_appointments": len(planned) if not position_ambiguous else 0,
         "planned_party_appointments": sum(1 for item in planned if item.get("party") and not item.get("party_ambiguous")),
+        "membership_appointments_without_geography": sum(
+            1 for item in planned
+            if not position_ambiguous and item.get("membership_type") == "elected" and not item.get("geography_id")
+        ),
+        "membership_position_pending": position_ambiguous,
         "unresolved_states": unresolved_states, "ambiguous_states": ambiguous_states,
         "ambiguous_parties": ambiguous_parties, "planned_party_entities": len(party_to_create),
         "position_resolution": {"parliament": len(parliament_rows), "rajya_sabha": len(rs_orgs), "member_position": len(member_positions)},
@@ -583,7 +598,7 @@ def main() -> int:
                 headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
             report["results"]["source_names_saved"] = len(name_rows)
 
-        if planned and not member_position:
+        if planned and not position_ambiguous and not member_position:
             result = supabase_request("POST", position_url, supabase_key, json={
                 "name": "Member of Rajya Sabha", "slug": "member-of-rajya-sabha",
                 "governance_id": rs_orgs[0]["id"],
@@ -599,24 +614,25 @@ def main() -> int:
             if not person_id:
                 report["results"]["errors"].append({"operation": "resolve_person", "mpCode": candidate["mpCode"]})
                 continue
-            key = (str(member_position["id"]), person_id, candidate["term"])
-            if key not in existing_keys:
-                payload = {
-                    "position_id": member_position["id"], "person_id": person_id,
-                    "organization_id": rs_orgs[0]["id"], "geography_id": candidate["geography_id"],
-                    "term": candidate["term"], "term_id": None, "status": candidate["status"],
-                    "started_at": candidate["started_at"], "ended_at": candidate["ended_at"],
-                    "metadata": {
-                        "official_source": "Digital Sansad", "source_url": SOURCE_URL,
-                        "mpCode": candidate["mpCode"], "membership_type": candidate["membership_type"],
-                        "term_number": candidate["term_number"], "reason_and_vacation": candidate["reason_and_vacation"],
-                        "vacation_date": candidate["vacation_date"], "state_source_name": candidate["state_name"],
-                        "source_record": candidate.get("source_record"),
-                    },
-                }
-                supabase_request("POST", appointment_url, supabase_key, json=payload, headers={"Prefer": "return=minimal"})
-                existing_keys.add(key)
-                report["results"]["appointments_created"] += 1
+            if member_position:
+                key = (str(member_position["id"]), person_id, candidate["term"])
+                if key not in existing_keys:
+                    payload = {
+                        "position_id": member_position["id"], "person_id": person_id,
+                        "organization_id": rs_orgs[0]["id"], "geography_id": candidate["geography_id"],
+                        "term": candidate["term"], "term_id": None, "status": candidate["status"],
+                        "started_at": candidate["started_at"], "ended_at": candidate["ended_at"],
+                        "metadata": {
+                            "official_source": "Digital Sansad", "source_url": SOURCE_URL,
+                            "mpCode": candidate["mpCode"], "membership_type": candidate["membership_type"],
+                            "term_number": candidate["term_number"], "reason_and_vacation": candidate["reason_and_vacation"],
+                            "vacation_date": candidate["vacation_date"], "state_source_name": candidate["state_name"],
+                            "source_record": candidate.get("source_record"),
+                        },
+                    }
+                    supabase_request("POST", appointment_url, supabase_key, json=payload, headers={"Prefer": "return=minimal"})
+                    existing_keys.add(key)
+                    report["results"]["appointments_created"] += 1
 
             if candidate.get("party_ambiguous"):
                 continue
