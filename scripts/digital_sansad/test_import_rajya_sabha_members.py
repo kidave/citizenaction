@@ -4,6 +4,7 @@ import unittest
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
     find_rs_member_positions, rs_geography_backfill, resolve_geography, historical_state_payload, resolve_party,
+    index_rs_people_by_source,
 )
 
 
@@ -12,6 +13,17 @@ class RajyaSabhaImporterTests(unittest.TestCase):
         row = {"mpCode": 2502, "memberName": "Abdulla, Shri M. Mohamed"}
         self.assertEqual(rs_identity(row), "2502")
         self.assertEqual(rs_member_name(row), "Abdulla, Shri M. Mohamed")
+
+    def test_rajya_sabha_identity_does_not_reuse_lok_sabha_person_by_name(self):
+        rows = [
+            {"id": "lok-sabha-person", "source": "sansad", "source_id": "123", "name": "Same Member"},
+            {"id": "rajya-sabha-person", "source": "sansad", "source_id": "RS:123", "name": "Same Member"},
+            {"id": "manual-person", "source": None, "source_id": None, "name": "Same Member"},
+        ]
+        indexed = index_rs_people_by_source(rows)
+        self.assertEqual(indexed.get("RS:123")["id"], "rajya-sabha-person")
+        self.assertNotIn("123", indexed)
+        self.assertNotIn("RS:999", indexed)
 
     def test_current_sitting_roster_uses_mpsno_and_name(self):
         row = {
