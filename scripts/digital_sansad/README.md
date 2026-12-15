@@ -100,3 +100,39 @@ Repository secrets required:
 - `SUPABASE_SERVICE_ROLE_KEY`
 
 Every run uploads its JSON report as an artifact for 90 days. Before enabling automatic writes, first review a full dry-run report, validate the data mappings, run a controlled initial import, and verify idempotency by running the importer again. Only then should the scheduled workflow be changed to apply automatically. The scheduled workflow only runs from the repository's default branch, so it takes effect after this PR is merged.
+
+## Rajya Sabha member importer
+
+The Rajya Sabha adapter is separate from the existing Lok Sabha importer so the Lok Sabha source parsing and appointment behavior remain unchanged.
+
+Sources:
+- Sitting roster: https://sansad.in/api_rs/member/sitting-members
+- Individual tenure history: https://sansad.in/api_rs/member/term-years?mpCode={mpCode}
+- Historical document index: https://sansad.in/cms/rs-pp/api/list-of-member-docs
+
+Run a dry-run preview with:
+
+    python scripts/digital_sansad/import_rajya_sabha_members.py --report rajya-sabha-preview.json
+
+Preview one member by mpCode:
+
+    python scripts/digital_sansad/import_rajya_sabha_members.py --member-id 2502 --report rajya-sabha-member-2502.json
+
+Apply only after reviewing the report and confirming the existing schema migrations are applied:
+
+    python scripts/digital_sansad/import_rajya_sabha_members.py --apply --report rajya-sabha-import-report.json
+
+The adapter fetches the sitting roster, then calls term-years for each mpCode. It creates one canonical person per member and matches a unique existing person by normalized name when that person already exists through Lok Sabha. Rajya Sabha source IDs are namespaced as RS:{mpCode}, preventing collisions with Lok Sabha mpsno values. Exact source names are saved in public.person_name using source digital_sansad_rajya_sabha.
+
+One Member of Rajya Sabha appointment is created per returned individual tenure. term_id is null; the existing term text stores the member-specific tenure label, with exact start/end dates where the source supplies them. Elected members resolve State/UT labels against existing State/UT geography records. Nominated members have no geography_id and are identified in appointment metadata. The GIS_CODE field from the State-list endpoint is not used because the supplied values contain collisions and inconsistencies. Unresolved or ambiguous State labels are reported rather than guessed or used to create geography.
+
+The party shown on each tenure record is resolved separately. Missing political_party governance entities are created only when the party name is unambiguous. A separate party-member appointment is created for that tenure, with the same source-reported period.
+
+Coverage limitation: this adapter imports members returned by the sitting-members endpoint and the tenure history returned for those members. It does not discover former Rajya Sabha members absent from the sitting roster and does not automatically extract historical PDFs, including the 1952-2019 bio-data and term-wise documents. The report states this limitation. Full historical coverage requires a verified all-members source or a reviewed historical PDF extraction dataset.
+
+The existing Lok Sabha importer remains unchanged and is run separately:
+
+    python scripts/digital_sansad/import_members.py
+
+Both House-specific importers are dry-run by default and require --apply for database writes. They reuse canonical people and political-party governance entities, and add no appointment columns or historical geography table.
+

@@ -1,0 +1,50 @@
+"""Offline tests for the Rajya Sabha Digital Sansad adapter."""
+import unittest
+
+from scripts.digital_sansad.import_rajya_sabha_members import (
+    parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list,
+)
+
+
+class RajyaSabhaImporterTests(unittest.TestCase):
+    def test_member_identity_and_name(self):
+        row = {"mpCode": 2502, "memberName": "Abdulla, Shri M. Mohamed"}
+        self.assertEqual(rs_identity(row), "2502")
+        self.assertEqual(rs_member_name(row), "Abdulla, Shri M. Mohamed")
+
+    def test_term_period(self):
+        self.assertEqual(parse_term_period("06/09/2021-24/07/2025"), ("2021-09-06", "2025-07-24"))
+        self.assertEqual(parse_term_period("invalid"), (None, None))
+        self.assertEqual(parse_term_period(None), (None, None))
+
+    def test_term_fields_and_retirement(self):
+        result = parse_rs_term({
+            "termNumber": 1, "termPeriod": "06/09/2021-24/07/2025",
+            "state": "Tamil Nadu", "party": "Dravida Munnetra Kazhagam",
+            "reasonAndVacation": "Retirement", "vacationDate": None,
+        }, {"mpCode": 2502})
+        self.assertEqual(result["started_at"], "2021-09-06")
+        self.assertEqual(result["ended_at"], "2025-07-24")
+        self.assertEqual(result["state_name"], "Tamil Nadu")
+        self.assertEqual(result["party_name"], "Dravida Munnetra Kazhagam")
+        self.assertEqual(result["reason_and_vacation"], "Retirement")
+        self.assertEqual(result["membership_type"], "elected")
+        self.assertEqual(result["status"], "former")
+        self.assertIn("Rajya Sabha tenure 1", result["term"])
+
+    def test_future_retirement_date_is_preserved(self):
+        self.assertEqual(parse_term_period("01/07/2024-30/06/2030"), ("2024-07-01", "2030-06-30"))
+
+    def test_nominated_member_has_no_state(self):
+        result = parse_rs_term({"termNumber": 1, "termPeriod": "01/01/2020-01/01/2026", "state": "Nominated"})
+        self.assertEqual(result["membership_type"], "nominated")
+        self.assertIsNone(result["state_name"])
+
+    def test_list_envelope(self):
+        rows, meta = unwrap_list({"data": {"content": [{"mpCode": 1}], "totalElements": 1}})
+        self.assertEqual(rows, [{"mpCode": 1}])
+        self.assertEqual(meta["totalElements"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
