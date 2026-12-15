@@ -3,7 +3,7 @@ import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
-    find_rs_member_positions, rs_geography_backfill,
+    find_rs_member_positions, rs_geography_backfill, resolve_geography,
 )
 
 
@@ -47,6 +47,22 @@ class RajyaSabhaImporterTests(unittest.TestCase):
             [row["id"] for row in find_rs_member_positions(positions, "rs")],
             ["legacy", "canonical"],
         )
+
+    def test_keralam_state_alias_resolves_to_existing_kerala_geography(self):
+        geographies = [{
+            "id": "kerala-id",
+            "name": "Kerala",
+            "official_name": None,
+            "slug": "kerala",
+            "other_names": ["Keralam"],
+            "type": "state",
+            "category": "administrative",
+            "status": "active",
+        }]
+        geography_id, ambiguous, status = resolve_geography("Keralam", geographies)
+        self.assertEqual(geography_id, "kerala-id")
+        self.assertFalse(ambiguous)
+        self.assertEqual(status, "active")
 
     def test_rs_geography_backfill_only_fills_an_empty_relationship(self):
         self.assertEqual(
