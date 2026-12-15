@@ -505,6 +505,7 @@ def main() -> int:
                 unresolved_states.append({"mpCode": code, "state": None})
             party = None
             party_ambiguous = False
+            party_code = None
             if tenure["party_name"]:
                 tenure_party_code = clean(first(tenure.get("source_record") or {}, "partyCode", "party_code"))
                 roster_party_name = clean(first(member, "party", "partyName"))
@@ -542,7 +543,7 @@ def main() -> int:
                 "term_number": tenure["term_number"], "started_at": tenure["started_at"],
                 "ended_at": tenure["ended_at"], "status": tenure["status"],
                 "state_name": state_name, "geography_id": geography_id,
-                "party_code": clean(first(member, "partyCode", "party_code")),
+                "party_code": party_code,
                 "membership_type": tenure["membership_type"], "party_name": tenure["party_name"],
                 "party": party, "party_ambiguous": party_ambiguous, "reason_and_vacation": tenure["reason_and_vacation"],
                 "vacation_date": tenure["vacation_date"],
