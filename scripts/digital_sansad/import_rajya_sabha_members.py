@@ -260,6 +260,25 @@ def find_rs_member_positions(positions: list[dict[str, Any]], rs_governance_id: 
     ]
 
 
+def historical_state_payload(name: str) -> dict[str, Any]:
+    """Build a former administrative State record for an unmatched official RS tenure label."""
+    return {
+        "name": name,
+        "slug": slugify(name),
+        "type": "state",
+        "category": "administrative",
+        "status": "former",
+        "country_code": "IN",
+        "other_names": [],
+        "metadata": {
+            "official_source": "Digital Sansad",
+            "official_source_url": SOURCE_URL,
+            "geography_role": "historical_state",
+            "source_state_name": name,
+        },
+    }
+
+
 def rs_geography_backfill(existing_appointment: dict[str, Any] | None, resolved_geography_id: str | None) -> dict[str, Any] | None:
     """Backfill only a previously empty State geography; never replace an existing choice."""
     if not existing_appointment or not existing_appointment.get("id") or not resolved_geography_id:
@@ -464,6 +483,7 @@ def main() -> int:
     parties = [row for row in governance if row.get("type") == "political_party"]
     party_to_create = {}
     party_by_term = {}
+    historical_states_to_create = {}
     unresolved_states, ambiguous_states, ambiguous_parties = [], [], []
     candidates = []
 
@@ -477,22 +497,34 @@ def main() -> int:
                 if state_ambiguous:
                     ambiguous_states.append({"mpCode": code, "state": state_name})
                 elif not geography_id:
-                    unresolved_states.append({"mpCode": code, "state": state_name})
+                    # Rajya Sabha tenure records are authoritative historical State
+                    # evidence. Preserve the named State instead of mapping it to a successor.
+                    state_key = normalize_name(state_name)
+                    historical_states_to_create.setdefault(state_key, historical_state_payload(state_name))
+                    unresolved_states.append({"mpCode": code, "state": state_name, "resolution": "planned_historical_state"})
             elif tenure["membership_type"] == "elected":
                 unresolved_states.append({"mpCode": code, "state": None})
             party = None
             party_ambiguous = False
             if tenure["party_name"]:
-                party, is_ambiguous = resolve_party(tenure["party_name"], parties)
+                party_code = clean(first(member, "partyCode", "party_code"))
+                party, is_ambiguous = resolve_party([tenure["party_name"], party_code], parties)
                 if is_ambiguous:
                     party_ambiguous = True
                     ambiguous_parties.append({"mpCode": code, "party": tenure["party_name"]})
                 elif not party:
                     key = normalize_name(tenure["party_name"])
                     party = party_to_create.setdefault(key, {
-                        "name": tenure["party_name"], "slug": slugify(tenure["party_name"]),
-                        "type": "political_party", "status": "active",
-                        "metadata": {"official_source": "Digital Sansad", "party_name": tenure["party_name"]},
+                        "name": tenure["party_name"],
+                        "short_name": party_code,
+                        "slug": slugify(tenure["party_name"]),
+                        "type": "political_party", "domain": "politics", "status": "active",
+                        "metadata": {
+                            "official_source": "Digital Sansad",
+                            "official_source_url": SOURCE_URL,
+                            "party_name": tenure["party_name"],
+                            "source_abbreviations": [party_code] if party_code else [],
+                        },
                     })
                 if party:
                     party_by_term[(code, tenure["term"])] = party
@@ -501,6 +533,7 @@ def main() -> int:
                 "term_number": tenure["term_number"], "started_at": tenure["started_at"],
                 "ended_at": tenure["ended_at"], "status": tenure["status"],
                 "state_name": state_name, "geography_id": geography_id,
+                "party_code": clean(first(member, "partyCode", "party_code")),
                 "membership_type": tenure["membership_type"], "party_name": tenure["party_name"],
                 "party": party, "party_ambiguous": party_ambiguous, "reason_and_vacation": tenure["reason_and_vacation"],
                 "vacation_date": tenure["vacation_date"],
@@ -551,6 +584,8 @@ def main() -> int:
         "geography_backfills": planned_geography_backfills,
         "unresolved_states": unresolved_states, "ambiguous_states": ambiguous_states,
         "ambiguous_parties": ambiguous_parties, "planned_party_entities": len(party_to_create),
+        "planned_historical_state_entities": list(historical_states_to_create.values()),
+        "historical_state_entities_to_create": len(historical_states_to_create),
         "position_resolution": {"parliament": len(parliament_rows), "rajya_sabha": len(rs_orgs), "member_position": len(member_positions)},
         "skipped_appointments": skipped,
     })
@@ -565,11 +600,37 @@ def main() -> int:
     appointment_url = supabase_url.rstrip("/") + "/rest/v1/position_appointment"
     position_url = supabase_url.rstrip("/") + "/rest/v1/position"
     try:
-        # Create missing parties only after an explicit --apply, rechecking each by name.
+        # Create former State entities only after explicit --apply. Recheck the
+        # latest geography snapshot so reruns never create duplicates.
+        for state in historical_states_to_create.values():
+            current_states = fetch_rest_rows(
+                supabase_url, supabase_key, "geographies",
+                "id,name,official_name,slug,other_names,status,type,category",
+                {"type": "eq.state"},
+            )
+            existing_state_id, state_ambiguous, _ = resolve_geography(state["name"], current_states)
+            if state_ambiguous:
+                raise RuntimeError(f"Historical State {state['name']!r} became ambiguous before insert.")
+            if existing_state_id:
+                state["id"] = existing_state_id
+            else:
+                result = supabase_request(
+                    "POST", supabase_url.rstrip("/") + "/rest/v1/geographies",
+                    supabase_key, json=state, headers={"Prefer": "return=representation"},
+                ).json()
+                if not isinstance(result, list) or not result or not result[0].get("id"):
+                    raise RuntimeError(f"Could not create historical State {state['name']!r}.")
+                state["id"] = result[0]["id"]
+            for candidate in candidates:
+                if normalize_name(candidate.get("state_name") or "") == normalize_name(state["name"]):
+                    candidate["geography_id"] = state["id"]
+            state_geographies.append({**state, "id": state["id"]})
+
+        # Create missing parties only after an explicit --apply, rechecking name and abbreviation.
         for party in party_to_create.values():
             current = fetch_rest_rows(supabase_url, supabase_key, "governance",
                 "id,name,short_name,slug,type,metadata,source,source_id", {"type": "eq.political_party"})
-            match, ambiguous = resolve_party(party["name"], current)
+            match, ambiguous = resolve_party([party["name"], party.get("short_name")], current)
             if ambiguous:
                 raise RuntimeError(f"Party {party['name']!r} became ambiguous.")
             if match:
