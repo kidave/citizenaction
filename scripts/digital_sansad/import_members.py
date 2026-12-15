@@ -21,6 +21,8 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+
 API_URL = "https://sansad.in/api_ls/member"
 SOURCE_URL = "https://sansad.in/ls/members"
 DEFAULT_PAGE_SIZE = 100
@@ -335,12 +337,19 @@ def source_identity(record: dict[str, Any]) -> str | None:
     return clean(value)
 
 
-def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
+def source_person_name(record: dict[str, Any]) -> str | None:
+    """Return the exact source-provided full name, with a conservative fallback."""
     name = clean(first(record, "fullName", "full_name", "memberName", "name", "mpName", "displayName"))
     if not name:
         first_name = clean(first(record, "firstName", "first_name"))
         last_name = clean(first(record, "lastName", "last_name", "surname"))
         name = " ".join(x for x in (first_name, last_name) if x)
+    return name
+
+
+def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
+    source_name = source_person_name(record)
+    name = normalize_person_name(source_name)
     if not name:
         return None
 
@@ -786,6 +795,16 @@ def resolve_party(
 def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
     """Only enrich blanks and merge the importer-owned metadata keys."""
     patch: dict[str, Any] = {}
+    existing_name = clean(existing.get("name"))
+    incoming_name = clean(incoming.get("name"))
+    # Clean a legacy honorific only when both names resolve to the same identity key.
+    # Do not replace a manually curated or substantively different canonical name.
+    if (
+        existing_name and incoming_name
+        and person_name_key(existing_name) == person_name_key(incoming_name)
+        and normalize_person_name(existing_name) != existing_name
+    ):
+        patch["name"] = incoming_name
     for field in ("image_url", "birth_date", "date_of_death", "phone", "email", "gender", "marital_status", "source", "source_id"):
         if not existing.get(field) and incoming.get(field):
             patch[field] = incoming[field]
@@ -926,6 +945,9 @@ def main() -> int:
     if supabase_url and supabase_key:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
+            if args.apply:
+                # Fail before any writes if the reviewed source-name migration is absent.
+                fetch_rest_rows(supabase_url, supabase_key, "person_name", "id", {"limit": "1"})
             existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
             existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
@@ -961,7 +983,7 @@ def main() -> int:
                 by_source_id.setdefault(legacy_id, existing)
         name = clean(existing.get("name"))
         if name:
-            by_name[normalize_name(name)].append(existing)
+            by_name[person_name_key(name)].append(existing)
 
     inserts: list[dict[str, Any]] = []
     reserved_person_slugs = {
@@ -1037,7 +1059,7 @@ def main() -> int:
 
         existing = by_source_id.get(source_id)
         if existing is None:
-            name_key = normalize_name(incoming["name"])
+            name_key = person_name_key(incoming["name"])
             name_matches = by_name.get(name_key, [])
             if len(name_matches) == 1:
                 existing = name_matches[0]
@@ -1166,6 +1188,8 @@ def main() -> int:
         "fetched_source_rows": len(source_rows),
         "advertised_source_total": advertised_total,
         "unique_members_with_source_id": len(source_people),
+        "source_names_preserved": sum(1 for row in source_record_by_id.values() if source_person_name(row)),
+        "canonical_names_normalized": sum(1 for person in source_people.values() if normalize_person_name(person.get("name")) == person.get("name")),
         "field_validation": field_validation,
         "photo_import": {"source_photo_available": source_photo_available, "planned_uploads": planned_photo_uploads, "uploaded": 0, "failed": 0, "failures": [], "mode": "pending" if args.apply else "dry-run-not-uploaded"},
         "rows_without_name_or_stable_id": rejected_rows,
@@ -1392,6 +1416,46 @@ def main() -> int:
                     report["results"]["updated"] += 1
                 except Exception as exc:
                     report["results"]["errors"].append({"operation": "update", "id": existing.get("id"), "error": str(exc)})
+
+        # Persist every original source spelling against the resolved canonical person.
+        # This is deliberately separate from person.name and is idempotent by source variant.
+        if not report["results"]["errors"]:
+            try:
+                refreshed_for_names = fetch_existing_people(supabase_url, supabase_key)
+                source_to_person_id = {}
+                for person in refreshed_for_names:
+                    if person.get("source") == "sansad" and clean(person.get("source_id")):
+                        source_to_person_id[clean(person.get("source_id"))] = person.get("id")
+                    elif isinstance(person.get("metadata"), dict) and person["metadata"].get("official_source") == "Digital Sansad":
+                        legacy_id = clean(person["metadata"].get("mpsno"))
+                        if legacy_id:
+                            source_to_person_id.setdefault(legacy_id, person.get("id"))
+                name_rows = []
+                for source_id, source_record in source_record_by_id.items():
+                    original_name = source_person_name(source_record)
+                    normalized_name = normalize_person_name(original_name)
+                    person_id = source_to_person_id.get(source_id)
+                    normalized_key = person_name_key(normalized_name)
+                    if person_id and original_name and normalized_name and normalized_key:
+                        name_rows.append({
+                            "person_id": person_id,
+                            "source": "sansad",
+                            "source_id": source_id,
+                            "source_name": original_name,
+                            "normalized_name": normalized_name,
+                            "normalized_key": normalized_key,
+                            "name_type": "official",
+                        })
+                if name_rows:
+                    supabase_request(
+                        "POST", supabase_url.rstrip("/") + "/rest/v1/person_name", supabase_key,
+                        params={"on_conflict": "source,source_id,normalized_key"},
+                        json=name_rows,
+                        headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+                    )
+                report["results"]["source_names_saved"] = len(name_rows)
+            except Exception as exc:
+                report["results"]["errors"].append({"operation": "save_source_names", "error": str(exc)})
 
         party_appointment_candidates = [
             candidate for candidate in appointment_candidates
