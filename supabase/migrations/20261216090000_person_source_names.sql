@@ -19,7 +19,7 @@ create table if not exists public.person_name (
 );
 
 create unique index if not exists person_name_source_variant_unique
-  on public.person_name (source, source_id, normalized_key);
+  on public.person_name (source, source_id, source_name);
 
 create index if not exists person_name_person_idx
   on public.person_name (person_id);
