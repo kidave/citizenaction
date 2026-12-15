@@ -3,7 +3,7 @@ import unittest
 
 from scripts.digital_sansad.import_rajya_sabha_members import (
     parse_term_period, parse_rs_term, rs_identity, rs_member_name, unwrap_list, make_person, find_rs_governance,
-    find_rs_member_positions, rs_geography_backfill, resolve_geography,
+    find_rs_member_positions, rs_geography_backfill, resolve_geography, historical_state_payload,
 )
 
 
@@ -47,6 +47,13 @@ class RajyaSabhaImporterTests(unittest.TestCase):
             [row["id"] for row in find_rs_member_positions(positions, "rs")],
             ["legacy", "canonical"],
         )
+
+    def test_unmatched_historical_state_is_prepared_as_former_administrative_geography(self):
+        payload = historical_state_payload("Madras State")
+        self.assertEqual(payload["type"], "state")
+        self.assertEqual(payload["category"], "administrative")
+        self.assertEqual(payload["status"], "former")
+        self.assertEqual(payload["name"], "Madras State")
 
     def test_keralam_state_alias_resolves_to_existing_kerala_geography(self):
         geographies = [{
