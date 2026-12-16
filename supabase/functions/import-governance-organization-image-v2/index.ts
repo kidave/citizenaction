@@ -32,7 +32,9 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const token = auth.replace(/^Bearer\s+/i, "");
+  const token = auth.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+  if (!token) return json({ error: "Invalid authentication" }, 401);
+
   const { data: authData, error: authError } = await userClient.auth.getUser(token);
   const userId = authData.user?.id;
   if (authError || !userId) return json({ error: "Invalid authentication" }, 401);
