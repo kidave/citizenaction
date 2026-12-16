@@ -47,6 +47,7 @@ function getRequestHeaders(url: URL): HeadersInit {
   if (
     host === "instagram.com" ||
     host.endsWith(".instagram.com") ||
+    host.includes("instagram.") ||
     host.endsWith(".cdninstagram.com")
   ) {
     referer = "https://www.instagram.com/";
