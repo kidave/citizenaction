@@ -19,7 +19,7 @@ normalised as (
       else null
     end as social_category,
     case
-      when coalesce(nullif(btrim(s.raw->>'dob'), ''), nullif(btrim(s.raw->>'birthDate'), ''), nullif(btrim(s.raw->>'birthdate'), '')) ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      when coalesce(nullif(btrim(s.raw->>'dob'), ''), nullif(btrim(s.raw->>'birthDate'), ''), nullif(btrim(s.raw->>'birthdate'), '')) ~ '^\d{4}-\d{2}-\d{2}$'
       then case
         when to_char(to_date(coalesce(nullif(btrim(s.raw->>'dob'), ''), nullif(btrim(s.raw->>'birthDate'), ''), nullif(btrim(s.raw->>'birthdate'), '')), 'YYYY-MM-DD'), 'YYYY-MM-DD')
           = coalesce(nullif(btrim(s.raw->>'dob'), ''), nullif(btrim(s.raw->>'birthDate'), ''), nullif(btrim(s.raw->>'birthdate'), ''))
@@ -28,7 +28,7 @@ normalised as (
       end
       else null
     end as birth_date,
-    case lower(regexp_replace(btrim(coalesce(s.raw->>'maritalStatus','')), '\\s+', ' ', 'g'))
+    case lower(regexp_replace(btrim(coalesce(s.raw->>'maritalStatus','')), '\s+', ' ', 'g'))
       when 'married' then 'married'::public.marital_status_enum
       when 'unmarried' then 'single'::public.marital_status_enum
       when 'single' then 'single'::public.marital_status_enum
@@ -62,8 +62,8 @@ normalised as (
           else '[]'::jsonb
         end
       ) with ordinality as e(value, ord)
-      where e.value ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$'
-      order by (e.value ~* '@([A-Z0-9-]+\\.)*sansad\\.in$') asc, e.ord
+      where e.value ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$'
+      order by (e.value ~* '@([A-Z0-9-]+\.)*sansad\.in$') asc, e.ord
       limit 1
     ) as email
   from source_rows s
