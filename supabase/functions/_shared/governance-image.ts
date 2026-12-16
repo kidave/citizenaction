@@ -1,8 +1,11 @@
+import { DOMParser, XMLSerializer } from "npm:@xmldom/xmldom@0.8.10";
+
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Map([
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
   ["image/webp", "webp"],
+  ["image/svg+xml", "svg"],
 ]);
 
 /**
@@ -26,7 +29,7 @@ function validatePublicHttpsUrl(value: string): URL {
   }
 
   const host = url.hostname.toLowerCase();
-  const ipLiteral = /^\[?[0-9a-f:.]+\]?$/i.test(host);
+  const ipLiteral = /^\\[?[0-9a-f:.]+\\]?$/i.test(host);
   if (
     url.protocol !== "https:" ||
     url.username ||
@@ -46,8 +49,6 @@ function validatePublicHttpsUrl(value: string): URL {
 function getPlatformReferers(url: URL): string[] {
   const host = url.hostname.toLowerCase();
 
-  // Instagram serves profile and post images from fbcdn.net too. Some of
-  // those CDN hostnames retain an "instagram." prefix; others do not.
   if (
     host === "instagram.com" ||
     host.endsWith(".instagram.com") ||
@@ -99,12 +100,94 @@ function getRefererCandidates(sourceUrl: URL, requestUrl: URL): string[] {
 
 function getRequestHeaders(referer: string): HeadersInit {
   return {
-    Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
     "User-Agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     Referer: referer,
     "Accept-Language": "en-US,en;q=0.9",
   };
+}
+
+function sanitizeSvg(sourceBytes: Uint8Array): Uint8Array {
+  const source = new TextDecoder().decode(sourceBytes).replace(/^\\uFEFF/, "").trim();
+  if (/<!DOCTYPE|<!ENTITY/i.test(source)) {
+    throw new Error("SVG files with document types or entities are not supported.");
+  }
+
+  let parseFailed = false;
+  const parser = new DOMParser({
+    errorHandler: {
+      warning: () => {},
+      error: () => { parseFailed = true; },
+      fatalError: () => { parseFailed = true; },
+    },
+  });
+  const document = parser.parseFromString(source, "image/svg+xml");
+  const root = document.documentElement;
+  if (parseFailed || !root || root.localName?.toLowerCase() !== "svg") {
+    throw new Error("The SVG file is invalid.");
+  }
+
+  const allowedTags = new Set([
+    "svg", "g", "defs", "path", "rect", "circle", "ellipse", "line",
+    "polyline", "polygon", "linearGradient", "radialGradient", "stop",
+    "clipPath", "mask", "title", "desc", "text", "tspan",
+  ]);
+  const allowedAttributes = new Set([
+    "xmlns", "id", "viewBox", "width", "height", "x", "y", "x1", "y1",
+    "x2", "y2", "cx", "cy", "r", "rx", "ry", "d", "points",
+    "fill", "fill-rule", "fill-opacity", "stroke", "stroke-width",
+    "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+    "stroke-dasharray", "stroke-dashoffset", "stroke-opacity",
+    "opacity", "transform", "clip-path", "mask", "offset", "stop-color",
+    "stop-opacity", "gradientUnits", "gradientTransform", "spreadMethod",
+    "clipPathUnits", "maskUnits", "maskContentUnits", "preserveAspectRatio",
+    "font-family", "font-size", "font-weight", "font-style", "text-anchor",
+    "dominant-baseline", "letter-spacing",
+  ]);
+  const safeUrlReference = /^url\\(#[\\w:.-]+\\)$/i;
+  const safeAttributeValue = (name: string, value: string) => {
+    if (/javascript:|data:|https?:|\\bexpression\\s*\\(|@import|\\/\\//i.test(value)) return false;
+    if (/^(fill|stroke|clip-path|mask)$/i.test(name) && /url\\s*\\(/i.test(value)) {
+      return safeUrlReference.test(value.trim());
+    }
+    return true;
+  };
+
+  const cleanNode = (node: Element) => {
+    for (const attribute of Array.from(node.attributes)) {
+      const name = attribute.name;
+      const value = attribute.value;
+      const isRootNamespace = node === root && name === "xmlns" &&
+        value === "http://www.w3.org/2000/svg";
+      if (
+        (!isRootNamespace && !allowedAttributes.has(name)) ||
+        !safeAttributeValue(name, value)
+      ) {
+        node.removeAttribute(name);
+      }
+    }
+
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 1) {
+        const element = child as Element;
+        if (!allowedTags.has(element.localName)) {
+          node.removeChild(child);
+        } else {
+          cleanNode(element);
+        }
+      } else if (child.nodeType !== 3 && child.nodeType !== 4) {
+        node.removeChild(child);
+      }
+    }
+  };
+
+  cleanNode(root);
+  const sanitized = new XMLSerializer().serializeToString(document);
+  if (!sanitized || sanitized.length > MAX_BYTES) {
+    throw new Error("The sanitized SVG is empty or exceeds the 5 MB limit.");
+  }
+  return new TextEncoder().encode(sanitized);
 }
 
 function detectImageType(bytes: Uint8Array): { contentType: string; extension: string } | null {
@@ -137,6 +220,11 @@ function detectImageType(bytes: Uint8Array): { contentType: string; extension: s
     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
   ) {
     return { contentType: "image/webp", extension: "webp" };
+  }
+
+  const text = new TextDecoder().decode(bytes.slice(0, Math.min(bytes.length, 4096)));
+  if (/^\\s*(?:<\\?xml[\\s\\S]*?\\?>\\s*)?(?:<!--[\\s\\S]*?-->\\s*)*<svg(?:\\s|>)/i.test(text)) {
+    return { contentType: "image/svg+xml", extension: "svg" };
   }
 
   return null;
@@ -232,12 +320,13 @@ export async function fetchGovernanceImage(sourceUrl: string) {
   if (!bytes.byteLength) throw new Error("Remote image was empty.");
   if (bytes.byteLength > MAX_BYTES) throw new Error("Image must be 5 MB or smaller.");
 
-  // CDN hosts sometimes return application/octet-stream or an incorrect MIME
-  // type. Trust the file signature, not the remote Content-Type header.
   const detected = detectImageType(bytes);
   if (!detected || !ALLOWED_TYPES.has(detected.contentType)) {
-    throw new Error("URL must return a valid JPG, PNG, or WebP image file.");
+    throw new Error("URL must return a valid JPG, PNG, WebP, or SVG image file.");
   }
 
-  return { bytes, ...detected };
+  const safeBytes = detected.contentType === "image/svg+xml" ? sanitizeSvg(bytes) : bytes;
+  if (safeBytes.byteLength > MAX_BYTES) throw new Error("Image must be 5 MB or smaller.");
+
+  return { bytes: safeBytes, ...detected };
 }
