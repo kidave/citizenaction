@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, Heart, UserRound, MapPin, Phone, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -56,6 +56,18 @@ export default function GovernancePersonPage() {
       if (careerResult.error) throw careerResult.error;
 
       const career = careerResult.data || [];
+      const appointmentIds = [...new Set(career.map((item) => item.appointment_id).filter(Boolean))];
+      const appointmentTermsResult = appointmentIds.length
+        ? await supabase.from("position_appointment").select("id,term_id").in("id", appointmentIds)
+        : { data: [], error: null };
+      if (appointmentTermsResult.error) throw appointmentTermsResult.error;
+      const appointmentTermIds = [...new Set((appointmentTermsResult.data || []).map((item) => item.term_id).filter(Boolean))];
+      const termsResult = appointmentTermIds.length
+        ? await supabase.from("governance_term").select("id,name").in("id", appointmentTermIds)
+        : { data: [], error: null };
+      if (termsResult.error) throw termsResult.error;
+      const termIdsByAppointmentId = new Map((appointmentTermsResult.data || []).map((item) => [item.id, item.term_id]));
+      const termsById = new Map((termsResult.data || []).map((item) => [item.id, item]));
       const organizationIds = [...new Set(career.map((item) => item.organization_id).filter(Boolean))];
       const positionIds = [...new Set(career.map((item) => item.position_id).filter(Boolean))];
       const [organizationResult, positionResult] = await Promise.all([
@@ -75,6 +87,8 @@ export default function GovernancePersonPage() {
           const position = positionsById.get(item.position_id);
           return {
             ...item,
+            term_id: termIdsByAppointmentId.get(item.appointment_id) || null,
+            term_name: termsById.get(termIdsByAppointmentId.get(item.appointment_id))?.name || null,
             organization_image_url: organization?.image_url || null,
             organization_slug: organization?.slug || null,
             position_slug: position?.slug || null,
@@ -166,21 +180,21 @@ export default function GovernancePersonPage() {
             </Avatar>
             <div className="min-w-0 flex-1 pt-1">
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{person.name}</h1>
-              {person.address && <p className="mt-1 text-sm text-muted-foreground">{person.address}</p>}
-              {(person.official_phone || person.official_email || person.metadata?.official_phone || person.metadata?.official_email) && (
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                  {(person.official_phone || person.metadata?.official_phone) && <a className="hover:underline" href={"tel:" + (person.official_phone || person.metadata.official_phone)}>{person.official_phone || person.metadata.official_phone}</a>}
-                  {(person.official_email || person.metadata?.official_email) && <a className="hover:underline" href={"mailto:" + (person.official_email || person.metadata.official_email)}>{person.official_email || person.metadata.official_email}</a>}
-                </div>
-              )}
-              {(person.hometown || person.metadata?.hometown) && (
-                <div className="mt-3 text-sm">
-                  <div className="text-xs text-muted-foreground">Hometown</div>
-                  <div className="mt-0.5">{person.hometown || person.metadata.hometown}</div>
-                </div>
-              )}
             </div>
           </div>
+
+          {(person.birth_date || person.gender || person.marital_status || person.social_category || person.hometown || person.phone || person.email || person.address) && (
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-lg border p-4 sm:grid-cols-2">
+              {person.birth_date && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />Date of birth</dt><dd className="mt-1 text-sm">{formatGovernanceDate(person.birth_date)}</dd></div>}
+              {person.gender && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><UserRound className="h-3.5 w-3.5" />Gender</dt><dd className="mt-1 text-sm capitalize">{person.gender.replaceAll("_", " ")}</dd></div>}
+              {person.marital_status && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Heart className="h-3.5 w-3.5" />Marital status</dt><dd className="mt-1 text-sm capitalize">{person.marital_status.replaceAll("_", " ")}</dd></div>}
+              {person.social_category && <div className="min-w-0"><dt className="text-xs text-muted-foreground">Social category</dt><dd className="mt-1 text-sm uppercase">{person.social_category}</dd></div>}
+              {person.hometown && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />Hometown</dt><dd className="mt-1 text-sm">{person.hometown}</dd></div>}
+              {person.phone && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Phone className="h-3.5 w-3.5" />Phone</dt><dd className="mt-1 break-all text-sm"><a className="hover:underline" href={`tel:${person.phone}`}>{person.phone}</a></dd></div>}
+              {person.email && <div className="min-w-0"><dt className="flex items-center gap-2 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5" />Email</dt><dd className="mt-1 break-all text-sm"><a className="hover:underline" href={`mailto:${person.email}`}>{person.email}</a></dd></div>}
+              {person.address && <div className="min-w-0 sm:col-span-2"><dt className="text-xs text-muted-foreground">Address</dt><dd className="mt-1 whitespace-pre-wrap text-sm">{person.address}</dd></div>}
+            </dl>
+          )}
 
           <GovernancePersonReferences personId={person.id} canManage={canManage} onSaved={refresh} educationOpen={educationOpen} onEducationOpenChange={setEducationOpen} serviceOpen={serviceOpen} onServiceOpenChange={setServiceOpen} />
 
@@ -214,7 +228,7 @@ export default function GovernancePersonPage() {
                       <div className="mt-1 text-sm text-muted-foreground">
                         {item.organization_slug ? <Link href={getGovernanceHref({ slug: item.organization_slug, domain: item.organization_domain, organization_domain: item.organization_domain }) || "/governance"} className="hover:underline">{item.organization_name}</Link> : item.organization_name}
                       </div>
-                      <div className="mt-1 text-xs text-muted-foreground">{formatGovernanceDate(item.started_at)}{item.ended_at ? ` – ${formatGovernanceDate(item.ended_at)}` : " – Present"}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">{item.term_id ? item.term_name || "Term" : item.started_at || item.ended_at ? `${formatGovernanceDate(item.started_at) || "Start unknown"}${item.ended_at ? ` – ${formatGovernanceDate(item.ended_at)}` : " – Present"}` : "Dates not recorded"}</div>
                     </div>
                     {canManage && (
                       <GovernanceAppointmentDeleteButton

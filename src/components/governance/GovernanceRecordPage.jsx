@@ -6,6 +6,7 @@ import GovernanceFamilyTree from "@/components/governance/GovernanceFamilyTree";
 import GovernanceOrganizationOverview from "@/components/governance/GovernanceOrganizationOverview";
 import GovernancePositionSheet from "@/components/governance/GovernancePositionSheet";
 import GovernanceOrganizationSheet from "@/components/governance/GovernanceOrganizationSheet";
+import GovernanceDisplaySettingsSheet from "@/components/governance/GovernanceDisplaySettingsSheet";
 import GovernancePageHeader from "@/components/governance/GovernancePageHeader";
 import GovernanceRelationDialog from "@/components/governance/GovernanceRelationDialog";
 import AddGeographyDialog from "@/components/geography/AddGeographyDialog";
@@ -29,12 +30,12 @@ function getPathSegments(value) {
 async function getGovernanceBySlug(slug) {
   const [result, domainResult] = await Promise.all([
     supabase.rpc("get_governance_by_slug", { p_slug: slug }),
-    supabase.from("governance").select("domain").eq("slug", slug).maybeSingle(),
+    supabase.from("governance").select("domain,has_term,has_department,has_geography,display_term,display_department,display_contact,display_geography,display_address,display_position,display_boundary,display_appointment_political_party,display_position_contact,display_position_address,display_position_boundary,display_appointment_contact,display_appointment_address,display_appointment_boundary").eq("slug", slug).maybeSingle(),
   ]);
   if (!result || result.error) throw result?.error || new Error("Unable to load governance entity");
   if (domainResult?.error) throw domainResult.error;
   const record = result.data?.[0] || null;
-  return record ? { ...record, domain: domainResult.data?.domain ?? null } : null;
+  return record ? { ...record, domain: domainResult.data?.domain ?? null, has_term: domainResult.data?.has_term ?? false, has_department: domainResult.data?.has_department ?? false, has_geography: domainResult.data?.has_geography ?? false, display_term: domainResult.data?.display_term ?? false, display_department: domainResult.data?.display_department ?? false, display_contact: domainResult.data?.display_contact ?? false, display_geography: domainResult.data?.display_geography ?? false, display_address: domainResult.data?.display_address ?? false, display_position: domainResult.data?.display_position ?? true, display_boundary: domainResult.data?.display_boundary ?? false, display_appointment_political_party: domainResult.data?.display_appointment_political_party ?? false, display_position_contact: domainResult.data?.display_position_contact ?? false, display_position_address: domainResult.data?.display_position_address ?? false, display_position_boundary: domainResult.data?.display_position_boundary ?? false, display_appointment_contact: domainResult.data?.display_appointment_contact ?? false, display_appointment_address: domainResult.data?.display_appointment_address ?? false, display_appointment_boundary: domainResult.data?.display_appointment_boundary ?? false } : null;
 }
 
 export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
@@ -55,6 +56,7 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
   const [modalEntity, setModalEntity] = useState(null);
   const [organizationSheetOpen, setOrganizationSheetOpen] = useState(false);
   const [organizationSheetEntity, setOrganizationSheetEntity] = useState(null);
+  const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
   const [relationOpen, setRelationOpen] = useState(false);
   const [relationMode, setRelationMode] = useState("add-relation");
   const [relationSource, setRelationSource] = useState(null);
@@ -306,6 +308,7 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
         {view === "organization" ? (
           <GovernanceOrganizationOverview
             governance={governance}
+            onOpenSettings={() => setDisplaySettingsOpen(true)}
             asOf={asOf}
             canEdit={canEdit}
             onEdit={editEntity}
@@ -368,6 +371,13 @@ export default function GovernanceRecordPage({ expectedDomain = null } = {}) {
         onAddGeography={(entity) => openGeography(entity || currentEntity)}
         onRemoveGeography={(entity) => removeEntityGeography(entity || currentEntity)}
         categories={categories}
+      />
+
+      <GovernanceDisplaySettingsSheet
+        open={displaySettingsOpen}
+        onOpenChange={setDisplaySettingsOpen}
+        organization={governance}
+        onSaved={handleChanged}
       />
 
       <GovernanceOrganizationSheet

@@ -17,8 +17,8 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
           .order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
         supabase.from("link").select("*").eq("governance_id", entityId)
           .order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
-        supabase.from("governance").select("geography_id,email,phone,website,address,metadata").eq("id", entityId).maybeSingle(),
-        supabase.from("position").select("id,name,slug,is_primary")
+        supabase.from("governance").select("geography_id,email,phone,website,address,metadata,has_term,display_term").eq("id", entityId).maybeSingle(),
+        supabase.from("position").select("id,name,slug,is_primary,is_vacant")
           .eq("appointing_organization_id", entityId).eq("is_primary", true)
           .order("name", { ascending: true }),
       ]);
@@ -40,14 +40,38 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
       let appointments = [];
       if (positions.length) {
         const { data, error } = await supabase.from("position_appointment")
-          .select("id,position_id,person_id,started_at,ended_at,is_vacant")
+          .select("id,position_id,person_id,started_at,ended_at,is_vacant,term_id")
           .in("position_id", positions.map((position) => position.id))
-          .lte("started_at", effectiveAsOf)
-          .or(`ended_at.is.null,ended_at.gte.${effectiveAsOf}`)
-          .order("started_at", { ascending: false })
+.order("started_at", { ascending: false, nullsFirst: false })
           .order("id", { ascending: false });
         if (error) throw error;
-        appointments = data || [];
+
+        const appointmentRows = data || [];
+        const termIds = [...new Set(appointmentRows.map((item) => item.term_id).filter(Boolean))];
+        let termsById = new Map();
+        if (termIds.length) {
+          const { data: termRows, error: termsError } = await supabase
+            .from("governance_term")
+            .select("id,governance_id,started_at,ended_at")
+            .in("id", termIds);
+          if (termsError) throw termsError;
+          termsById = new Map((termRows || []).map((term) => [term.id, term]));
+        }
+
+        const asOfDate = String(effectiveAsOf).slice(0, 10);
+        const isWithinDates = (start, end) =>
+          Boolean(start && String(start).slice(0, 10) <= asOfDate &&
+            (!end || String(end).slice(0, 10) >= asOfDate));
+        appointments = appointmentRows.filter((appointment) => {
+          if (appointment.term_id) {
+            const term = termsById.get(appointment.term_id);
+            return Boolean(
+              term && term.governance_id === entityId &&
+              isWithinDates(term.started_at, term.ended_at)
+            );
+          }
+          return isWithinDates(appointment.started_at, appointment.ended_at);
+        });
       }
 
       const personIds = [...new Set(appointments.map((item) => item.person_id).filter(Boolean))];
@@ -71,7 +95,8 @@ export function useGovernanceEntityDetails(entityId, enabled = true, asOf = null
 
       const primaryOfficeholders = positions.map((position) => ({
         ...position,
-        appointments: appointmentsByPosition.get(position.id) || [],
+        appointments: position.is_vacant ? [] : appointmentsByPosition.get(position.id) || [],
+        is_vacant: position.is_vacant === true || !(appointmentsByPosition.get(position.id) || []).length,
       }));
 
       const organization = organizationResult.data || {};
