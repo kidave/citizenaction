@@ -14,8 +14,6 @@ import sys
 from collections import defaultdict
 from typing import Any
 
-import requests
-
 from scripts.digital_sansad.import_members import (
     fetch_all_members, source_identity as ls_identity,
     source_person_name as ls_name, fetch_existing_people,
@@ -100,7 +98,7 @@ def run_house(house: str, args: argparse.Namespace,
     created = 0
     for row in rows:
         source_id, original_name = identity_and_name(house, row)
-        name = normalize_person_name(original_name)
+        name = normalize_person_name(original_name) if original_name else None
         if not source_id or not name or source_id in seen:
             skipped += 1
             continue
