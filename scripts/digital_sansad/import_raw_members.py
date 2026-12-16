@@ -14,15 +14,28 @@ import sys
 from collections import defaultdict
 from typing import Any
 
-from scripts.digital_sansad.import_members import (
-    fetch_all_members, source_identity as ls_identity,
-    source_person_name as ls_name, fetch_existing_people,
-    supabase_request, clean, slugify,
-)
-from scripts.digital_sansad.import_rajya_sabha_members import (
-    make_session, fetch_sitting_members, rs_identity, rs_member_name,
-)
-from scripts.public_officials.name_normalization import normalize_person_name
+try:
+    from scripts.digital_sansad.import_members import (
+        fetch_all_members, source_identity as ls_identity,
+        source_person_name as ls_name, fetch_existing_people,
+        supabase_request, clean, slugify,
+    )
+    from scripts.digital_sansad.import_rajya_sabha_members import (
+        make_session, fetch_sitting_members, rs_identity, rs_member_name,
+    )
+    from scripts.public_officials.name_normalization import normalize_person_name
+except ModuleNotFoundError:
+    # Direct execution sets sys.path[0] to scripts/digital_sansad, not the repo root.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from scripts.digital_sansad.import_members import (
+        fetch_all_members, source_identity as ls_identity,
+        source_person_name as ls_name, fetch_existing_people,
+        supabase_request, clean, slugify,
+    )
+    from scripts.digital_sansad.import_rajya_sabha_members import (
+        make_session, fetch_sitting_members, rs_identity, rs_member_name,
+    )
+    from scripts.public_officials.name_normalization import normalize_person_name
 
 LS_SOURCE_URL = "https://sansad.in/ls/members"
 RS_SOURCE_URL = "https://sansad.in/rs/members"
