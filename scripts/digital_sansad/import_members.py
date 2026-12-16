@@ -970,6 +970,14 @@ def resolve_person_match(
 
 
 def main() -> int:
+    print(
+        "This importer is retired for writes. Use scripts/digital_sansad/import_raw_members.py; "
+        "mapping, appointments, party links, geography links and photo uploads are separate stages.",
+        file=sys.stderr,
+    )
+    return 2
+
+    # Legacy implementation retained temporarily for reference and helper tests.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write changes to Supabase. Without this flag, only preview.")
     parser.add_argument("--page-size", type=int, default=DEFAULT_PAGE_SIZE)
