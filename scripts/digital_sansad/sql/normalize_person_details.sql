@@ -59,16 +59,28 @@ normalised as (
       when 'other' then 'other'::public.person_gender
       else null
     end as gender,
-    nullif(regexp_replace(
-      btrim(coalesce(
-        nullif(s.raw->'phones'->>0, ''),
-        nullif(s.raw->>'personalPhone', ''),
-        case when s.house = 'rajya_sabha' then
-          coalesce(nullif(s.raw->'phone'->>0, ''), nullif(s.raw->>'phone', ''))
-        else null end
-      )),
-      '[^0-9+]', '', 'g'
-    ), '') as phone,
+    coalesce(
+      (regexp_match(coalesce(s.raw->>'personalPhone',''), '([0-9]{10,12})[[:space:]]*\\(M\\)', 'i'))[1],
+      (
+        select (regexp_match(candidate.value, '([0-9]{10,12})[[:space:]]*\\(M\\)', 'i'))[1]
+        from (
+          select value, ord
+          from jsonb_array_elements_text(
+            case when jsonb_typeof(s.raw->'phones')='array' then s.raw->'phones'
+                 else '[]'::jsonb end
+          ) with ordinality as phone(value,ord)
+          union all
+          select value, ord
+          from jsonb_array_elements_text(
+            case when jsonb_typeof(s.raw->'phone')='array' then s.raw->'phone'
+                 else '[]'::jsonb end
+          ) with ordinality as phone(value,ord)
+        ) candidate
+        where candidate.value ~* '[0-9]{10,12}[[:space:]]*\\(M\\)'
+        order by candidate.ord
+        limit 1
+      )
+    ) as phone,
     (
       select lower(btrim(candidate.value))
       from (
