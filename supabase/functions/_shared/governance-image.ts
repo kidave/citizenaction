@@ -1,4 +1,4 @@
-import { DOMParser, XMLSerializer } from "npm:@xmldom/xmldom@0.8.10";
+import { DOMParser, XMLSerializer } from "npm:@xmldom/xmldom@0.8.15";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Map([
