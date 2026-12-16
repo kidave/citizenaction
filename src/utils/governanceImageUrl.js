@@ -1,14 +1,26 @@
+/**
+ * Normalize URL forms commonly copied from Markdown and chat before validating.
+ * Keep this aligned with normalizeImageSourceUrl in the shared Edge Function.
+ */
+export function normalizeGovernanceImageUrl(value) {
+  return String(value || "")
+    .trim()
+    .replace(/^<|>$/g, "")
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\([_&?=#])/g, "$1");
+}
+
 export function isValidGovernanceImageUrl(value) {
   if (!value) return true;
   try {
-    const url = new URL(value);
+    const url = new URL(normalizeGovernanceImageUrl(value));
     const host = url.hostname.toLowerCase();
     return (
       url.protocol === "https:" &&
       !url.username &&
       !url.password &&
       !host.includes(":") &&
-      !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) &&
+      !/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host) &&
       host !== "localhost" &&
       !host.endsWith(".localhost") &&
       !host.endsWith(".local") &&
