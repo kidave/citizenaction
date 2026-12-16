@@ -69,6 +69,9 @@ jobs:
             scripts.digital_sansad.test_import_rajya_sabha_members \
             scripts.digital_sansad.test_import_raw_members -v
 
+      - name: Smoke-test raw importer direct execution
+        run: python scripts/digital_sansad/import_raw_members.py --help
+
       - name: Import raw person payloads
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
