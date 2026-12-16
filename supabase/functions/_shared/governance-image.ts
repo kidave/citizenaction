@@ -24,8 +24,9 @@ function validatePublicHttpsUrl(value: string): URL {
   } catch {
     throw new Error("Enter a valid image URL.");
   }
+
   const host = url.hostname.toLowerCase();
-  const ipLiteral = /^\[?[0-9a-f:.]+\]?$/i.test(host);
+  const ipLiteral = /^\\[?[0-9a-f:.]+\\]?$/i.test(host);
   if (
     url.protocol !== "https:" ||
     url.username ||
@@ -38,44 +39,67 @@ function validatePublicHttpsUrl(value: string): URL {
   ) {
     throw new Error("Only public HTTPS image URLs are supported.");
   }
+
   return url;
 }
 
-function getRequestHeaders(url: URL): HeadersInit {
+function getPlatformReferers(url: URL): string[] {
   const host = url.hostname.toLowerCase();
-  let referer = url.origin + "/";
+
+  // Instagram serves profile and post images from fbcdn.net too. Some of
+  // those CDN hostnames retain an "instagram." prefix; others do not.
   if (
     host === "instagram.com" ||
     host.endsWith(".instagram.com") ||
     host.includes("instagram.") ||
     host.endsWith(".cdninstagram.com")
   ) {
-    referer = "https://www.instagram.com/";
-  } else if (
+    return ["https://www.instagram.com/", "https://www.facebook.com/"];
+  }
+
+  if (
     host === "facebook.com" ||
     host.endsWith(".facebook.com") ||
     host.endsWith(".fbcdn.net") ||
     host.endsWith(".fbsbx.com")
   ) {
-    referer = "https://www.facebook.com/";
-  } else if (
+    return ["https://www.facebook.com/", "https://www.instagram.com/"];
+  }
+
+  if (
     host === "licdn.com" ||
     host.endsWith(".licdn.com") ||
     host.endsWith(".linkedin.com")
   ) {
-    referer = "https://www.linkedin.com/";
-  } else if (
+    return ["https://www.linkedin.com/"];
+  }
+
+  if (
     host === "twimg.com" ||
     host.endsWith(".twimg.com") ||
     host === "x.com" ||
     host.endsWith(".x.com") ||
     host.endsWith(".twitter.com")
   ) {
-    referer = "https://x.com/";
+    return ["https://x.com/"];
   }
 
+  return [];
+}
+
+function getRefererCandidates(sourceUrl: URL, requestUrl: URL): string[] {
+  const candidates = [
+    ...getPlatformReferers(sourceUrl),
+    ...getPlatformReferers(requestUrl),
+    sourceUrl.origin + "/",
+    requestUrl.origin + "/",
+  ];
+  return [...new Set(candidates)];
+}
+
+function getRequestHeaders(referer: string): HeadersInit {
   return {
-    Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
     "User-Agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     Referer: referer,
@@ -118,42 +142,87 @@ function detectImageType(bytes: Uint8Array): { contentType: string; extension: s
   return null;
 }
 
-export async function fetchGovernanceImage(sourceUrl: string) {
-  let url = validatePublicHttpsUrl(sourceUrl);
-  let response: Response | null = null;
+async function fetchWithRefererFallback(sourceUrl: URL): Promise<Response> {
+  const referers = getRefererCandidates(sourceUrl, sourceUrl);
+  let lastResponse: Response | null = null;
+  let lastError: unknown = null;
 
-  for (let attempt = 0; attempt <= 5; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
-    try {
-      response = await fetch(url, {
-        method: "GET",
-        redirect: "manual",
-        signal: controller.signal,
-        headers: getRequestHeaders(url),
-      });
-    } finally {
-      clearTimeout(timeout);
+  for (const referer of referers) {
+    let requestUrl = new URL(sourceUrl);
+    let response: Response | null = null;
+
+    for (let redirect = 0; redirect <= 4; redirect += 1) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+
+      try {
+        response = await fetch(requestUrl, {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: getRequestHeaders(referer),
+        });
+      } catch (error) {
+        lastError = error;
+        response = null;
+        break;
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        if (redirect === 4) {
+          await response.body?.cancel();
+          throw new Error("Image URL redirected too many times.");
+        }
+
+        const location = response.headers.get("location");
+        if (!location) {
+          await response.body?.cancel();
+          throw new Error("Image URL returned an invalid redirect.");
+        }
+
+        await response.body?.cancel();
+        requestUrl = validatePublicHttpsUrl(new URL(location, requestUrl).toString());
+        continue;
+      }
+
+      break;
     }
 
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      if (attempt === 5) throw new Error("Image URL redirected too many times.");
-      const location = response.headers.get("location");
-      if (!location) throw new Error("Image URL returned an invalid redirect.");
+    if (!response) continue;
+    lastResponse = response;
+
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
       await response.body?.cancel();
-      url = validatePublicHttpsUrl(new URL(location, url).toString());
+      lastResponse = null;
       continue;
     }
-    break;
+
+    return response;
   }
 
-  if (!response || !response.ok) {
-    if (response?.status === 401 || response?.status === 403) {
+  if (lastResponse) return lastResponse;
+  if (lastError instanceof Error && lastError.name === "AbortError") {
+    throw new Error("The image host took too long to respond. Try again or upload the image file directly.");
+  }
+  if (lastError instanceof Error) throw new Error(lastError.message);
+  throw new Error(
+    "The image host blocked the download. Check that the image is public, or download it and upload the file directly.",
+  );
+}
+
+export async function fetchGovernanceImage(sourceUrl: string) {
+  const url = validatePublicHttpsUrl(sourceUrl);
+  const response = await fetchWithRefererFallback(url);
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
       throw new Error(
         "The image host blocked the download. Check that the image is public, or download it and upload the file directly.",
       );
     }
-    throw new Error(`Remote image returned HTTP ${response?.status || 502}.`);
+    throw new Error(`Remote image returned HTTP ${response.status}.`);
   }
 
   const contentLength = Number(response.headers.get("content-length") || 0);
