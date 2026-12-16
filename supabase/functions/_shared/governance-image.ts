@@ -26,7 +26,7 @@ function validatePublicHttpsUrl(value: string): URL {
   }
 
   const host = url.hostname.toLowerCase();
-  const ipLiteral = /^\\[?[0-9a-f:.]+\\]?$/i.test(host);
+  const ipLiteral = /^\[?[0-9a-f:.]+\]?$/i.test(host);
   if (
     url.protocol !== "https:" ||
     url.username ||
