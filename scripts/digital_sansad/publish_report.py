@@ -27,16 +27,16 @@ def main() -> int:
         print("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.", file=sys.stderr)
         return 2
 
-    unresolved = report.get("unresolved_constituencies") or []
-    ambiguous = report.get("ambiguous_constituencies") or []
+    unresolved = report.get("unresolved_constituencies") or report.get("unresolved_states") or []
+    ambiguous = report.get("ambiguous_constituencies") or report.get("ambiguous_states") or []
     unresolved_names = {
-        str(item.get("constituency") or "").strip().casefold()
-        for item in unresolved if item.get("constituency")
+        str(item.get("constituency") or item.get("state") or "").strip().casefold()
+        for item in unresolved if item.get("constituency") or item.get("state")
     }
     row = {
         "source": report.get("source") or "https://sansad.in/ls/members",
         "mode": report.get("mode") if report.get("mode") in ("dry-run", "apply") else "dry-run",
-        "fetched_source_rows": int(report.get("fetched_source_rows") or 0),
+        "fetched_source_rows": int(report.get("fetched_source_rows") or report.get("fetched_roster_rows") or 0),
         "advertised_source_total": report.get("advertised_source_total"),
         "unresolved_assignment_count": len(unresolved),
         "unresolved_unique_names": len(unresolved_names),

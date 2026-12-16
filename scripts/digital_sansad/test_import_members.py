@@ -1,8 +1,11 @@
 """Regression tests for the Digital Sansad importer; no network or database required."""
 import unittest
 
+from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+
 from scripts.digital_sansad.import_members import (
     find_lok_sabha_governance,
+    resolve_person_match,
     resolve_party,
     appointment_fields_from_source,
     appointment_status_from_source,
@@ -17,6 +20,7 @@ from scripts.digital_sansad.import_members import (
     should_upload_source_photo,
     resolve_geography,
     resolve_historical_constituency,
+    resolve_approved_sansad_mapping,
     to_person,
     normalize_gender,
     normalize_marital_status,
@@ -26,6 +30,21 @@ from scripts.digital_sansad.import_members import (
 
 
 class DigitalSansadImporterTests(unittest.TestCase):
+    def test_public_official_names_remove_honorifics_without_removing_name_parts(self):
+        self.assertEqual(normalize_person_name("Shri Amar Singh"), "Amar Singh")
+        self.assertEqual(normalize_person_name("Dr. Amar Singh"), "Amar Singh")
+        self.assertEqual(normalize_person_name("Smt. Aparajita Sarangi"), "Aparajita Sarangi")
+        self.assertEqual(normalize_person_name("Shri Dr. Kumar"), "Kumar")
+        self.assertEqual(normalize_person_name("Kumar Singh"), "Kumar Singh")
+        self.assertEqual(normalize_person_name("  PROF.  R. K. Sharma  "), "R. K. Sharma")
+        self.assertEqual(normalize_person_name("Śrī Amar Singh"), "Śrī Amar Singh")
+        self.assertIsNone(normalize_person_name("  "))
+
+    def test_person_name_key_is_stable_for_honorific_and_punctuation_variants(self):
+        self.assertEqual(person_name_key("Shri Amar Singh"), person_name_key("Dr. Amar Singh"))
+        self.assertEqual(person_name_key("Aparajita-Sarangi"), person_name_key("Smt Aparajita Sarangi"))
+        self.assertEqual(person_name_key("R. K. Sharma"), person_name_key("r k sharma"))
+
     def test_bulk_insert_rows_are_grouped_by_populated_column_shape(self):
         rows = [
             {"name": "A", "slug": "a", "metadata": {}},
@@ -117,6 +136,51 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertEqual(unique_slug("asha-patel", reserved), "asha-patel-3")
         self.assertEqual(unique_slug("different-name", reserved), "different-name")
 
+    def test_identity_match_uses_dob_gender_and_contacts(self):
+        incoming = to_person({
+            "mpsno": 7003, "fullName": "Shri Asha Patel",
+            "birthDate": "1980-01-02", "gender": "F",
+            "phoneNumber": "+91 98765 43210", "emailAddress": "ASHA@example.in",
+        })
+        wrong = {"id": "wrong", "name": "Asha Patel", "birth_date": "1979-01-02", "gender": "female"}
+        right = {
+            "id": "right", "name": "Asha Patel", "birth_date": "1980-01-02", "gender": "female",
+            "phone": "9876543210", "email": "asha@example.in",
+        }
+        match, reason, ids = resolve_person_match(incoming, [wrong, right])
+        self.assertEqual(match["id"], "right")
+        self.assertEqual(reason, "corroborated")
+        self.assertEqual(ids, [])
+
+    def test_identity_match_rejects_conflicting_dob(self):
+        incoming = to_person({"mpsno": 7004, "fullName": "Asha Patel", "birthDate": "1980-01-02"})
+        existing = {"id": "p1", "name": "Asha Patel", "birth_date": "1979-01-02"}
+        match, reason, ids = resolve_person_match(incoming, [existing])
+        self.assertIsNone(match)
+        self.assertEqual(reason, "identity_conflict")
+        self.assertEqual(ids, ["p1"])
+
+    def test_identity_match_does_not_choose_between_unverified_duplicate_names(self):
+        incoming = to_person({"mpsno": 7005, "fullName": "Asha Patel"})
+        candidates = [{"id": "p1", "name": "Asha Patel"}, {"id": "p2", "name": "Asha Patel"}]
+        match, reason, ids = resolve_person_match(incoming, candidates)
+        self.assertIsNone(match)
+        self.assertEqual(reason, "ambiguous_name")
+        self.assertEqual(ids, ["p1", "p2"])
+
+    def test_lok_sabha_governance_matches_live_legislative_house_type(self):
+        parliament = {"id": "parliament", "name": "Parliament of India", "type": "parliament"}
+        house = {"id": "lok-sabha", "name": "Lok Sabha", "type": "legislative_house", "parent_entity_id": "parliament"}
+        parliaments, houses = find_lok_sabha_governance([parliament, house])
+        self.assertEqual(parliaments, [parliament])
+        self.assertEqual(houses, [house])
+
+    def test_person_uses_clean_name_as_canonical_display_name(self):
+        person = to_person({"mpsno": 7001, "fullName": "Shri Dr. Amar Singh"})
+        self.assertEqual(person["name"], "Amar Singh")
+        self.assertEqual(person["source"], "sansad")
+        self.assertEqual(person["source_id"], "7001")
+
     def test_person_maps_public_contact_fields_without_constituency_metadata(self):
         person = to_person({
             "mpsno": 344,
@@ -148,9 +212,27 @@ class DigitalSansadImporterTests(unittest.TestCase):
 
 
 
+    def test_complete_source_payload_is_preserved_for_future_mapping(self):
+        source = {"mpsno": 344, "fullName": "Payload Example", "educationLevelCode": "EL2", "professionCode1": "P3", "unknownFutureField": {"nested": [1, 2, 3]}}
+        person = to_person(source)
+        self.assertEqual(person["metadata"]["source_payloads"]["lok_sabha_member"], source)
+
+    def test_person_maps_identity_contact_aliases_and_short_gender_codes(self):
+        person = to_person({
+            "mpsno": 7006, "fullName": "Contact Example",
+            "birthdate": "02/01/1980", "gender": "F",
+            "phoneNumber": "+91 98765 43210", "emailId": "person@example.in",
+        })
+        self.assertEqual(person["birth_date"], "1980-01-02")
+        self.assertEqual(person["gender"], "female")
+        self.assertEqual(person["phone"], "+91 98765 43210")
+        self.assertEqual(person["email"], "person@example.in")
+
     def test_gender_is_normalized_to_supported_enum_values(self):
         self.assertEqual(normalize_gender(" Male "), "male")
         self.assertEqual(normalize_gender("FEMALE"), "female")
+        self.assertEqual(normalize_gender("M"), "male")
+        self.assertEqual(normalize_gender("F"), "female")
         self.assertEqual(normalize_gender("Other"), "other")
         self.assertIsNone(normalize_gender("transgender"))
         self.assertIsNone(normalize_gender(None))
@@ -178,6 +260,14 @@ class DigitalSansadImporterTests(unittest.TestCase):
         self.assertEqual(person["metadata"]["phones"], ["111-222-3333", "444-555-6666"])
         self.assertEqual(person["metadata"]["emails"], ["one@example.in", "two@example.in"])
         self.assertNotIn("gender", person["metadata"])
+
+    def test_merge_missing_cleans_only_legacy_honorifics_on_matching_names(self):
+        incoming = to_person({"mpsno": 7002, "fullName": "Amar Singh"})
+        patch = merge_missing({"name": "Shri Amar Singh", "metadata": {}}, incoming)
+        self.assertEqual(patch["name"], "Amar Singh")
+
+        different = merge_missing({"name": "A. Kumar", "metadata": {}}, incoming)
+        self.assertNotIn("name", different)
 
     def test_merge_missing_migrates_legacy_mpsno_to_canonical_identity(self):
         existing = {
@@ -299,6 +389,30 @@ class DigitalSansadImporterTests(unittest.TestCase):
         geography_id, ambiguous, _ = resolve_geography("Example", rows)
         self.assertIsNone(geography_id)
         self.assertTrue(ambiguous)
+
+    def test_approved_admin_constituency_mapping_is_used_with_state_context(self):
+        mappings = [
+            {"id": "m1", "source_name": "Bombay North", "source_state": "Maharashtra",
+             "geography_id": "g1", "resolution_type": "other_name", "review_status": "approved"},
+            {"id": "m2", "source_name": "Bombay North", "source_state": "Gujarat",
+             "geography_id": "g2", "resolution_type": "other_name", "review_status": "approved"},
+            {"id": "m3", "source_name": "Pending Name", "source_state": "Maharashtra",
+             "geography_id": "g3", "resolution_type": "other_name", "review_status": "pending"},
+        ]
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Bombay North", "Maharashtra", mappings)
+        self.assertEqual(row["id"], "m1")
+        self.assertFalse(ambiguous)
+        self.assertTrue(matched)
+
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Bombay North", None, mappings)
+        self.assertIsNone(row)
+        self.assertTrue(ambiguous)
+        self.assertTrue(matched)
+
+        row, ambiguous, matched = resolve_approved_sansad_mapping("Pending Name", "Maharashtra", mappings)
+        self.assertIsNone(row)
+        self.assertFalse(ambiguous)
+        self.assertFalse(matched)
 
     def test_historical_constituency_resolution_requires_unique_name_or_state(self):
         rows = [

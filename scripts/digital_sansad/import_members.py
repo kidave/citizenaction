@@ -21,6 +21,13 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+try:
+    from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+except ModuleNotFoundError:
+    # Support direct execution from scripts/digital_sansad as documented.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from scripts.public_officials.name_normalization import normalize_person_name, person_name_key
+
 API_URL = "https://sansad.in/api_ls/member"
 SOURCE_URL = "https://sansad.in/ls/members"
 DEFAULT_PAGE_SIZE = 100
@@ -78,12 +85,13 @@ def normalize_marital_status(value: Any) -> str | None:
     return aliases.get(value)
 
 def normalize_gender(value: Any) -> str | None:
-    """Normalize only supported gender values; unknown stays null."""
+    """Normalize known source abbreviations to the database enum; unknown stays null."""
     normalized = clean(value)
     if not normalized:
         return None
-    normalized = normalized.casefold()
-    return normalized if normalized in {"male", "female", "other"} else None
+    normalized = normalized.casefold().strip()
+    aliases = {"m": "male", "f": "female", "male": "male", "female": "female", "other": "other"}
+    return aliases.get(normalized)
 
 
 def normalize_contact_values(*values: Any) -> list[str]:
@@ -335,12 +343,19 @@ def source_identity(record: dict[str, Any]) -> str | None:
     return clean(value)
 
 
-def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
+def source_person_name(record: dict[str, Any]) -> str | None:
+    """Return the exact source-provided full name, with a conservative fallback."""
     name = clean(first(record, "fullName", "full_name", "memberName", "name", "mpName", "displayName"))
     if not name:
         first_name = clean(first(record, "firstName", "first_name"))
         last_name = clean(first(record, "lastName", "last_name", "surname"))
         name = " ".join(x for x in (first_name, last_name) if x)
+    return name
+
+
+def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
+    source_name = source_person_name(record)
+    name = normalize_person_name(source_name)
     if not name:
         return None
 
@@ -393,8 +408,8 @@ def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
     birth_date = parse_date(first(record, "birthdate", "birthDate", "dateOfBirth", "dob"))
     date_of_death = parse_date(first(record, "dateOfDeath", "deathDate", "date_of_death"))
     # Person-level contacts must not be inferred from official office contacts.
-    phones = normalize_contact_values(first(record, "personalPhone", "phone", "mobile", "mobileNumber", "phoneNumbers", "mobileNumbers"))
-    emails = normalize_contact_values(first(record, "personalEmail", "email", "emailAddress", "emailAddresses", "emails"))
+    phones = normalize_contact_values(first(record, "personalPhone", "phone", "phoneNumber", "mobile", "mobileNumber", "mobileNo", "contactNumber", "phoneNumbers", "mobileNumbers"))
+    emails = normalize_contact_values(first(record, "personalEmail", "email", "emailAddress", "emailId", "emailID", "emailAddresses", "emails"))
     # Scalar columns remain the primary contact for legacy UI; metadata preserves all values.
     phone = phones[0] if phones else None
     email = emails[0] if emails else None
@@ -406,6 +421,7 @@ def to_person(record: dict[str, Any]) -> dict[str, Any] | None:
         metadata["education"] = education
     if professions:
         metadata["professions"] = professions
+    metadata.setdefault("source_payloads", {})["lok_sabha_member"] = record
     person["metadata"] = metadata
     if birth_date:
         person["birth_date"] = birth_date
@@ -646,6 +662,40 @@ def resolve_historical_constituency(
     return None, len(matches) > 1
 
 
+def resolve_approved_sansad_mapping(
+    name: str | None,
+    state_name: str | None,
+    mappings: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, bool, bool]:
+    """Resolve only an approved admin mapping; return (row, ambiguous, matched-label)."""
+    if not name:
+        return None, False, False
+
+    def key(value: Any) -> str:
+        return normalize_name(str(value or "").replace("&", " and "))
+
+    candidates = [
+        row for row in mappings
+        if clean(row.get("review_status")) == "approved"
+        and key(row.get("source_name")) == key(name)
+    ]
+    if not candidates:
+        return None, False, False
+
+    state_key = key(state_name)
+    if state_key:
+        state_matches = [row for row in candidates if key(row.get("source_state")) == state_key]
+        if state_matches:
+            candidates = state_matches
+        elif any(clean(row.get("source_state")) for row in candidates):
+            # An approved mapping for another State must not be applied by name alone.
+            return None, True, True
+
+    if len(candidates) == 1:
+        return candidates[0], False, True
+    return None, True, True
+
+
 def extract_lok_sabha_terms(record: dict[str, Any]) -> list[str]:
     """Parse every explicit Lok Sabha term in a source field such as '7,10,11'."""
     value = clean(first(record, "term", "lokSabhaTerm", "loksabhaTerm", "loksabha", "lsExpr", "ls_expr", "lokSabhaExperience"))
@@ -738,7 +788,7 @@ def find_lok_sabha_governance(
     parliament = parliaments[0] if len(parliaments) == 1 else None
     houses = [
         row for row in governance
-        if row.get("type") in {"legislature", "legislature_house"}
+        if row.get("type") in {"legislature", "legislature_house", "legislative_house"}
         and normalize_name(str(row.get("name") or "")) == "lok sabha"
         and parliament is not None
         and str(row.get("parent_entity_id") or "") == str(parliament.get("id") or "")
@@ -747,7 +797,7 @@ def find_lok_sabha_governance(
 
 
 def resolve_party(
-    name: str | None,
+    name: str | list[str] | tuple[str, ...] | set[str] | None,
     parties: list[dict[str, Any]],
     source_id: str | None = None,
 ) -> tuple[dict[str, Any] | None, bool]:
@@ -763,14 +813,19 @@ def resolve_party(
             return source_matches[0], False
         if len(source_matches) > 1:
             return None, True
-    if not name:
+    labels = name if isinstance(name, (list, tuple, set)) else [name]
+    keys = {normalize_name(str(label)) for label in labels if clean(label)}
+    keys.discard("")
+    if not keys:
         return None, False
-    key = normalize_name(name)
-    matches = [p for p in candidates if key in {
-        normalize_name(str(p.get("name") or "")),
-        normalize_name(str(p.get("short_name") or "")),
-        normalize_name(str(p.get("slug") or "").replace("-", " ")),
-    }]
+    matches = [
+        p for p in candidates
+        if keys.intersection({
+            normalize_name(str(p.get("name") or "")),
+            normalize_name(str(p.get("short_name") or "")),
+            normalize_name(str(p.get("slug") or "").replace("-", " ")),
+        })
+    ]
     if source_id and any(
         p.get("source") == "digital_sansad"
         and clean(p.get("source_id"))
@@ -786,6 +841,16 @@ def resolve_party(
 def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
     """Only enrich blanks and merge the importer-owned metadata keys."""
     patch: dict[str, Any] = {}
+    existing_name = clean(existing.get("name"))
+    incoming_name = clean(incoming.get("name"))
+    # Clean a legacy honorific only when both names resolve to the same identity key.
+    # Do not replace a manually curated or substantively different canonical name.
+    if (
+        existing_name and incoming_name
+        and person_name_key(existing_name) == person_name_key(incoming_name)
+        and normalize_person_name(existing_name) != existing_name
+    ):
+        patch["name"] = incoming_name
     for field in ("image_url", "birth_date", "date_of_death", "phone", "email", "gender", "marital_status", "source", "source_id"):
         if not existing.get(field) and incoming.get(field):
             patch[field] = incoming[field]
@@ -816,6 +881,16 @@ def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[st
                 if entry not in combined:
                     combined.append(entry)
             merged[key] = combined
+        elif key == "source_payloads" and isinstance(value, dict):
+            payloads = merged.get("source_payloads")
+            payloads = dict(payloads) if isinstance(payloads, dict) else {}
+            for source_key, source_value in value.items():
+                if isinstance(source_value, dict):
+                    prior = payloads.get(source_key)
+                    payloads[source_key] = {**(prior if isinstance(prior, dict) else {}), **source_value}
+                elif source_value is not None:
+                    payloads[source_key] = source_value
+            merged["source_payloads"] = payloads
     # Convert recognized legacy gender metadata to the canonical column; never guess unsupported values.
     legacy_gender = normalize_gender(merged.get("gender"))
     if legacy_gender:
@@ -830,7 +905,79 @@ def merge_missing(existing: dict[str, Any], incoming: dict[str, Any]) -> dict[st
     return patch
 
 
+def _identity_contact_values(person: dict[str, Any], field: str) -> set[str]:
+    metadata = person.get("metadata") if isinstance(person.get("metadata"), dict) else {}
+    values = normalize_contact_values(person.get(field), metadata.get("phones" if field == "phone" else "emails"))
+    normalized = set()
+    for value in values:
+        if field == "email":
+            item = value.casefold().strip()
+        else:
+            digits = re.sub(r"\D", "", value)
+            item = digits[-10:] if len(digits) >= 10 else digits
+        if item:
+            normalized.add(item)
+    return normalized
+
+
+def resolve_person_match(
+    incoming: dict[str, Any],
+    candidates: list[dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str, list[str]]:
+    """Match a same-name person using corroborating identity attributes.
+
+    Source IDs are resolved by each adapter before calling this helper. A DOB or
+    gender contradiction blocks a candidate. Phone/email corroborate a same-name
+    candidate but never identify someone on their own.
+    """
+    incoming_key = person_name_key(incoming.get("name"))
+    named = [row for row in candidates if person_name_key(row.get("name")) == incoming_key] if incoming_key else []
+    if not named:
+        return None, "no_name_match", []
+
+    viable: list[tuple[int, dict[str, Any]]] = []
+    conflicts: list[str] = []
+    for row in named:
+        person_id = str(row.get("id") or "")
+        incoming_dob, existing_dob = clean(incoming.get("birth_date")), clean(row.get("birth_date"))
+        incoming_gender, existing_gender = normalize_gender(incoming.get("gender")), normalize_gender(row.get("gender"))
+        if incoming_dob and existing_dob and incoming_dob != existing_dob:
+            conflicts.append(person_id)
+            continue
+        if incoming_gender and existing_gender and incoming_gender != existing_gender:
+            conflicts.append(person_id)
+            continue
+
+        score = 0
+        if incoming_dob and existing_dob and incoming_dob == existing_dob:
+            score += 10
+        if incoming_gender and existing_gender and incoming_gender == existing_gender:
+            score += 4
+        for field, points in (("phone", 5), ("email", 6)):
+            if _identity_contact_values(incoming, field).intersection(_identity_contact_values(row, field)):
+                score += points
+        viable.append((score, row))
+
+    if not viable:
+        return None, "identity_conflict", conflicts
+    if len(viable) == 1:
+        score, row = viable[0]
+        return row, "corroborated" if score else "unique_name", []
+    viable.sort(key=lambda item: item[0], reverse=True)
+    if viable[0][0] > viable[1][0]:
+        return viable[0][1], "best_identity_match", []
+    return None, "ambiguous_name", [str(row.get("id") or "") for _, row in viable]
+
+
 def main() -> int:
+    print(
+        "This importer is retired for writes. Use scripts/digital_sansad/import_raw_members.py; "
+        "mapping, appointments, party links, geography links and photo uploads are separate stages.",
+        file=sys.stderr,
+    )
+    return 2
+
+    # Legacy implementation retained temporarily for reference and helper tests.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write changes to Supabase. Without this flag, only preview.")
     parser.add_argument("--page-size", type=int, default=DEFAULT_PAGE_SIZE)
@@ -926,8 +1073,11 @@ def main() -> int:
     if supabase_url and supabase_key:
         try:
             existing_people = fetch_existing_people(supabase_url, supabase_key, allow_legacy_schema=not args.apply)
+            if args.apply:
+                # Fail before any writes if the reviewed source-name migration is absent.
+                fetch_rest_rows(supabase_url, supabase_key, "person_name", "id", {"limit": "1"})
             existing_geographies = fetch_rest_rows(supabase_url, supabase_key, "geographies", "id,name,official_name,slug,other_names,status,type,category", {"type": "eq.parliamentary_constituency", "category": "eq.political"})
-            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,name,state_name")
+            existing_historical_constituencies = fetch_rest_rows(supabase_url, supabase_key, "historical_political_parliamentary_constituency", "id,source_mapping_id,name,state_name")
             existing_mappings = fetch_rest_rows(supabase_url, supabase_key, "sansad_constituency_mapping", "id,source_name,source_state,geography_id,resolution_type,review_status")
             existing_governance = fetch_rest_rows(supabase_url, supabase_key, "governance", "id,name,short_name,slug,type,parent_entity_id,metadata,source,source_id")
             existing_positions = fetch_rest_rows(supabase_url, supabase_key, "position", "id,name,slug,governance_id,appointing_organization_id,geography_id,metadata")
@@ -938,7 +1088,7 @@ def main() -> int:
                 "ERROR reading Supabase prerequisites: verify the schema and apply "
                 "20261030183000_position_appointment_term.sql and "
                 "20261030190000_position_governance_id_and_scoped_slug.sql before running "
-                "the importer (including dry-run). Details: " + str(exc),
+                "the importer (including dry-run), and verify the person_name table migration 20261216090000_person_source_names.sql before --apply. Details: " + str(exc),
                 file=sys.stderr,
             )
             return 1
@@ -961,7 +1111,7 @@ def main() -> int:
                 by_source_id.setdefault(legacy_id, existing)
         name = clean(existing.get("name"))
         if name:
-            by_name[normalize_name(name)].append(existing)
+            by_name[person_name_key(name)].append(existing)
 
     inserts: list[dict[str, Any]] = []
     reserved_person_slugs = {
@@ -979,16 +1129,54 @@ def main() -> int:
     ambiguous: list[dict[str, Any]] = []
     matched_existing = 0
     resolved_constituencies: dict[str, str] = {}
+    approved_mapping_matches: list[dict[str, Any]] = []
+    approved_mapping_ambiguities = 0
     appointment_candidates: list[dict[str, Any]] = []
 
     for source_id, incoming in source_people.items():
         source_record = source_record_by_id.get(source_id, {})
         source_meta = incoming.get("metadata") or {}
         constituency_name = source_constituencies.get(source_id)
-        geography_id, geography_ambiguous, geography_status = resolve_geography(constituency_name, existing_geographies)
-        historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
-            constituency_name, clean(source_meta.get("state")), existing_historical_constituencies
+        state_name = clean(source_meta.get("state"))
+        approved_mapping, mapping_ambiguous, mapping_matched = resolve_approved_sansad_mapping(
+            constituency_name, state_name, existing_mappings
         )
+        geography_id = None
+        geography_status = None
+        geography_ambiguous = mapping_ambiguous
+        historical_constituency_id = None
+        historical_ambiguous = False
+        mapping_blocked = mapping_matched
+        approved_mapping_ambiguities += int(mapping_ambiguous)
+
+        if approved_mapping:
+            approved_mapping_matches.append({"mpsno": source_id, "source_name": approved_mapping.get("source_name"), "resolution_type": approved_mapping.get("resolution_type"), "geography_id": approved_mapping.get("geography_id")})
+            resolution_type = normalize_name(str(approved_mapping.get("resolution_type") or ""))
+            if resolution_type in {"former", "successor"}:
+                historical_matches = [
+                    row for row in existing_historical_constituencies
+                    if str(row.get("source_mapping_id") or "") == str(approved_mapping.get("id") or "")
+                ]
+                if len(historical_matches) == 1:
+                    historical_constituency_id = str(historical_matches[0]["id"])
+                else:
+                    historical_ambiguous = len(historical_matches) > 1
+            elif approved_mapping.get("geography_id"):
+                mapped_geographies = [
+                    row for row in existing_geographies
+                    if str(row.get("id") or "") == str(approved_mapping.get("geography_id"))
+                ]
+                if len(mapped_geographies) == 1:
+                    geography_id = str(mapped_geographies[0]["id"])
+                    geography_status = clean(mapped_geographies[0].get("status")) or "active"
+                else:
+                    geography_ambiguous = len(mapped_geographies) > 1
+
+        if not mapping_blocked:
+            geography_id, geography_ambiguous, geography_status = resolve_geography(constituency_name, existing_geographies)
+            historical_constituency_id, historical_ambiguous = resolve_historical_constituency(
+                constituency_name, state_name, existing_historical_constituencies
+            )
         if geography_id:
             resolved_constituencies[source_id] = geography_id
             if geography_status == "former":
@@ -1037,12 +1225,13 @@ def main() -> int:
 
         existing = by_source_id.get(source_id)
         if existing is None:
-            name_key = normalize_name(incoming["name"])
-            name_matches = by_name.get(name_key, [])
-            if len(name_matches) == 1:
-                existing = name_matches[0]
-            elif len(name_matches) > 1:
-                ambiguous.append({"mpsno": source_id, "name": incoming["name"], "matching_person_ids": [p.get("id") for p in name_matches]})
+            name_matches = by_name.get(person_name_key(incoming["name"]), [])
+            existing, match_status, matching_ids = resolve_person_match(incoming, name_matches)
+            if match_status in {"ambiguous_name", "identity_conflict"}:
+                ambiguous.append({
+                    "mpsno": source_id, "name": incoming["name"],
+                    "match_status": match_status, "matching_person_ids": matching_ids,
+                })
                 continue
 
         source_terms = extract_lok_sabha_terms(source_record)
@@ -1166,6 +1355,8 @@ def main() -> int:
         "fetched_source_rows": len(source_rows),
         "advertised_source_total": advertised_total,
         "unique_members_with_source_id": len(source_people),
+        "source_names_preserved": sum(1 for row in source_record_by_id.values() if source_person_name(row)),
+        "names_changed_by_normalization": sum(1 for row in source_record_by_id.values() if source_person_name(row) != normalize_person_name(source_person_name(row))),
         "field_validation": field_validation,
         "photo_import": {"source_photo_available": source_photo_available, "planned_uploads": planned_photo_uploads, "uploaded": 0, "failed": 0, "failures": [], "mode": "pending" if args.apply else "dry-run-not-uploaded"},
         "rows_without_name_or_stable_id": rejected_rows,
@@ -1175,6 +1366,8 @@ def main() -> int:
         "planned_updates": len(updates),
         "ambiguous_name_matches_skipped": ambiguous,
         "unresolved_constituencies": unresolved_constituencies,
+        "approved_sansad_mapping_matches": approved_mapping_matches,
+        "approved_sansad_mapping_ambiguities": approved_mapping_ambiguities,
         "members_without_constituency_count": sum(1 for source_id in source_people if not source_constituencies.get(source_id)),
         "ambiguous_constituencies": ambiguous_constituencies,
         "matched_historical_constituencies": [c for c in appointment_candidates if c.get("historical_constituency_id")],
@@ -1188,6 +1381,13 @@ def main() -> int:
         "lok_sabha_organization_matches": len(lok_sabha_orgs),
         "member_of_parliament_position_matches": len(mp_positions),
         "planned_appointments": len(planned_appointments),
+        "planned_membership_without_geography": sum(
+            1 for candidate in planned_appointments
+            if candidate.get("constituency")
+            and not candidate.get("geography_id")
+            and not candidate.get("historical_constituency_id")
+        ),
+        "constituency_policy": "Unresolved or ambiguous constituency does not block the MP appointment; geography_id and historical_constituency_id remain null until Admin → Geography review resolves it.",
         "planned_geography_updates": len(planned_geography_updates),
         "geography_updates": planned_geography_updates,
         "planned_historical_appointments": sum(1 for candidate in planned_appointments if candidate.get("term") != CURRENT_LOK_SABHA_TERM),
@@ -1392,6 +1592,49 @@ def main() -> int:
                     report["results"]["updated"] += 1
                 except Exception as exc:
                     report["results"]["errors"].append({"operation": "update", "id": existing.get("id"), "error": str(exc)})
+
+        # Persist every original source spelling against the resolved canonical person.
+        # This is deliberately separate from person.name and is idempotent by source variant.
+        if not report["results"]["errors"]:
+            try:
+                refreshed_for_names = fetch_existing_people(supabase_url, supabase_key)
+                source_to_person_id = {}
+                for candidate in appointment_candidates:
+                    if candidate.get("person_id") and clean(candidate.get("mpsno")):
+                        source_to_person_id[clean(candidate.get("mpsno"))] = candidate["person_id"]
+                for person in refreshed_for_names:
+                    if person.get("source") == "sansad" and clean(person.get("source_id")):
+                        source_to_person_id.setdefault(clean(person.get("source_id")), person.get("id"))
+                    elif isinstance(person.get("metadata"), dict) and person["metadata"].get("official_source") == "Digital Sansad":
+                        legacy_id = clean(person["metadata"].get("mpsno"))
+                        if legacy_id:
+                            source_to_person_id.setdefault(legacy_id, person.get("id"))
+                name_rows = []
+                for source_id, source_record in source_record_by_id.items():
+                    original_name = source_person_name(source_record)
+                    normalized_name = normalize_person_name(original_name)
+                    person_id = source_to_person_id.get(source_id)
+                    normalized_key = person_name_key(normalized_name)
+                    if person_id and original_name and normalized_name and normalized_key:
+                        name_rows.append({
+                            "person_id": person_id,
+                            "source": "sansad",
+                            "source_id": source_id,
+                            "source_name": original_name,
+                            "normalized_name": normalized_name,
+                            "normalized_key": normalized_key,
+                            "name_type": "official",
+                        })
+                if name_rows:
+                    supabase_request(
+                        "POST", supabase_url.rstrip("/") + "/rest/v1/person_name", supabase_key,
+                        params={"on_conflict": "source,source_id,source_name"},
+                        json=name_rows,
+                        headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+                    )
+                report["results"]["source_names_saved"] = len(name_rows)
+            except Exception as exc:
+                report["results"]["errors"].append({"operation": "save_source_names", "error": str(exc)})
 
         party_appointment_candidates = [
             candidate for candidate in appointment_candidates

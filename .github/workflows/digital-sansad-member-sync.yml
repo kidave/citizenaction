@@ -1,4 +1,4 @@
-name: Digital Sansad member sync
+name: Digital Sansad raw person sync
 
 on:
   pull_request:
@@ -6,17 +6,25 @@ on:
       - "scripts/digital_sansad/**"
       - ".github/workflows/digital-sansad-member-sync.yml"
   schedule:
-    # Weekly on Sunday at 07:00 UTC (12:30 IST).
     - cron: "0 7 * * 0"
   workflow_dispatch:
     inputs:
       apply:
-        description: "Apply a single-member live test (requires member_id; otherwise dry-run)"
+        description: "Write complete raw member payloads to Supabase"
         required: true
         default: false
         type: boolean
+      house:
+        description: "House dataset(s) to run"
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - lok_sabha
+          - rajya_sabha
       member_id:
-        description: "Digital Sansad MPS number for the single-member live test"
+        description: "Optional single mpsno; requires one selected House"
         required: false
         default: ""
         type: string
@@ -25,14 +33,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: digital-sansad-member-sync
-  cancel-in-progress: false
+  group: digital-sansad-raw-sync-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  sync:
-    name: Fetch and sync public member profiles
+  raw-sync:
+    name: Fetch and preserve raw person payloads
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -48,12 +56,23 @@ jobs:
         run: python -m pip install -r scripts/digital_sansad/requirements.txt
 
       - name: Validate importer syntax
-        run: python -m py_compile scripts/digital_sansad/import_members.py scripts/digital_sansad/publish_report.py
+        run: |
+          python -m py_compile \
+            scripts/digital_sansad/import_members.py \
+            scripts/digital_sansad/import_rajya_sabha_members.py \
+            scripts/digital_sansad/import_raw_members.py
 
       - name: Run importer unit tests
-        run: python -m unittest scripts.digital_sansad.test_import_members -v
+        run: |
+          python -m unittest \
+            scripts.digital_sansad.test_import_members \
+            scripts.digital_sansad.test_import_rajya_sabha_members \
+            scripts.digital_sansad.test_import_raw_members -v
 
-      - name: Run importer (read-only dry-run on same-repository PRs)
+      - name: Smoke-test raw importer direct execution
+        run: python scripts/digital_sansad/import_raw_members.py --help
+
+      - name: Import raw person payloads
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -61,34 +80,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ARGS=(--house "${{ inputs.house || 'both' }}" --report digital-sansad-raw-import-report.json)
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.apply }}" == "true" ]]; then
-            MEMBER_ID="${{ inputs.member_id }}"
-            if [[ -z "$MEMBER_ID" ]]; then
-              echo "ERROR: member_id is required for a live test. No writes were performed."
-              exit 2
-            fi
-            python scripts/digital_sansad/import_members.py --apply --member-id "$MEMBER_ID" --report digital-sansad-import-report.json
-          else
-            # Pull requests and scheduled runs are read-only previews unless an operator
-            # explicitly opts into apply on a manual workflow dispatch.
-            python scripts/digital_sansad/import_members.py --report digital-sansad-import-report.json
+            ARGS+=(--apply)
           fi
+          MEMBER_ID="${{ inputs.member_id }}"
+          if [[ -n "$MEMBER_ID" ]]; then
+            ARGS+=(--member-id "$MEMBER_ID")
+          fi
+          python scripts/digital_sansad/import_raw_members.py "${ARGS[@]}"
 
-      - name: Publish report to Supabase
-        if: success() && github.event_name != 'pull_request'
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          GITHUB_SERVER_URL: ${{ github.server_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-        run: python scripts/digital_sansad/publish_report.py digital-sansad-import-report.json
-
-      - name: Upload import report artifact
+      - name: Upload raw import report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: digital-sansad-import-report-${{ github.run_id }}
-          path: digital-sansad-import-report.json
+          name: digital-sansad-raw-person-report-${{ github.run_id }}
+          path: digital-sansad-raw-import-report.json
           if-no-files-found: warn
           retention-days: 90

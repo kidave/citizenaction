@@ -1,98 +1,92 @@
-# Digital Sansad member importer
+# Digital Sansad import pipeline
 
-Imports identifiable Lok Sabha member records from the official Digital Sansad directory into `public.person`, then plans one appointment per explicit Lok Sabha term, including comma-separated historical terms such as `7,10,11`.
+## Pipeline design
 
-Source:
-- Directory: https://sansad.in/ls/members
-- Public listing API: https://sansad.in/api_ls/member
+The import process is deliberately staged. Each stage has one responsibility and can be rerun independently.
 
-## Safety model
+1. **Raw person payloads** — import each House's complete member object and stable source identity.
+2. **Person details** — normalise DOB, gender, marital status, social category, phone and email directly in Supabase from raw metadata.
+3. **Photos** — upload source images to the `governance` Storage bucket and update `person.image_url`.
+4. **House memberships** — create Lok Sabha/Rajya Sabha membership appointments and term links.
+5. **Party affiliations** — resolve/create political-party governance records and separate party appointments.
+6. **Constituencies and States** — resolve geography relationships independently.
 
-- Dry-run is the default. Use `--apply` only after reviewing the report.
-- Refuses to run if fewer than 400 source rows are returned by default (the Lok Sabha has 543 seats); when the API advertises totals, pagination completeness is checked against those totals as well.
-- Stores Digital Sansad member identity in `person.source = 'sansad'` and `person.source_id = mpsno`; Citizen Action's UUID remains the internal primary key. `metadata` is reserved for source details, not identity.
-- Exact normalized-name matching is used only when it identifies exactly one existing person. Ambiguous matches are skipped and reported.
-- Existing user-entered values are preserved; only missing public profile fields are enriched.
-- Profile photos are copied from Digital Sansad into the existing public `governance` Storage bucket at `person/<person_id>.<ext>` after the database UUID is known; `person.image_url` stores the resulting public Storage URL. Unsupported or failed photos are reported and do not block the member import.
-- Member names remain in the existing single `person.name` column. The importer uses the best source display-name field and does not invent expansions for initials. It generates a unique slug using the source member ID.
-- Current constituencies resolve against `geography` rows where `category = political` and `type = parliamentary_constituency`; matching checks canonical/official names and slugs, then `other_names`. Approving an `other_name` in Admin → Geography adds the source label to the current geography, so the next dry run resolves it without a duplicate geography. Approved former constituencies are stored in `historical_political_parliamentary_constituency` with supporting source, dates, state context, and successor links, not in `geography`. A unique historical match is linked through `position_appointment.historical_constituency_id` while `geography_id` remains null. Ambiguous historical names require state context and are not guessed.
-- Political parties are resolved against governance entities of type `political_party`, preferring `governance.source + source_id` when the member API exposes a party code and falling back to an unambiguous exact normalized name/abbreviation. Because the directory's party field is not term-specific, party appointments are created only for the current term rather than being projected onto historical Lok Sabha terms. Missing parties are created with the full source name and short name when available. The internal governance UUID remains the relationship key; no parallel party table is created. External identifiers live in the governance columns added by migration `20261028010000_governance_external_source_identity.sql`.
-- People are imported independently from appointment eligibility: an unknown or ambiguous term can block an appointment, but not a valid person record. Appointment terms and dates come from source fields when available; the 18th Lok Sabha start date (2024-06-24) is only a fallback for that known term. A null `ended_at` means no end date was recorded, not conclusive proof that someone is currently sitting.
-- Current and historical appointments are planned through the existing `governance` → `position` → `position_appointment` model when the source row identifies one term. Apply migration `20261101160000_sansad_constituency_review.sql` before running the importer; it adds the historical constituency relationship. Geography is optional; unresolved constituency names are reported and do not block an otherwise supported appointment. Later apply runs backfill a newly resolved geography onto an existing appointment only when its geography is still null; they never overwrite an already assigned geography. Scheduled runs remain dry-run only, so they report these proposed backfills but do not write them automatically. The importer requires exactly one `Parliament of India` record, then matches its `governance.type = legislature` Lok Sabha child through `parent_entity_id`, and reuses a single `Member of Parliament` position owned by Lok Sabha via canonical `position.governance_id`. For a member's current party affiliation, it reuses or creates the political-party governance entity and a `Party Member` position owned by that party, then creates a second appointment for the same person and term. The Lok Sabha appointment stores the matched parliamentary constituency UUID and official appointment phone/email when publicly provided; the party appointment has no constituency. Neither constituency labels nor geography UUIDs are copied into person metadata.
-- The importer does not reject people because they are not current-term members. It creates one appointment for each explicitly listed term (for example `7,10,11` becomes three appointments); an unparseable or missing term is reported and does not block person import. A Lok Sabha appointment additionally requires a uniquely resolved constituency; unresolved/ambiguous constituencies are reported and skipped for the parliamentary appointment, but do not block a party-affiliation appointment. Generic statuses such as `active` are not enough to infer a current term. Re-running is idempotent by position + person + term. The source does not provide a verified party-joining date, so party appointments use the Lok Sabha term start as a clearly documented proxy, not as a claim about the actual joining date. Dry-run remains the default.
-- Apply migrations `20261030170000_governance_type_political_party.sql`, `20261030183000_position_appointment_term.sql`, `20261030190000_position_governance_id_and_scoped_slug.sql`, `20261030200000_person_education.sql`, and `20261031150000_person_external_source_identity.sql` before running the importer with `--apply`. The identity migration backfills unambiguous legacy `metadata.mpsno` values and leaves ambiguous duplicates for review. They add the political-party governance type, flexible appointment `term` and `status` fields, canonical `position.governance_id`, governance-scoped position slugs, and a legacy person `education` column (not written by the importer; education details are stored in structured `person.metadata.education`). The current-term start is recorded as 2024-06-24 (the first sitting of the 18th Lok Sabha). This member-list importer only imports Member of Parliament appointments; Speaker, Leader of Opposition, Chairperson and Deputy Chairperson remain distinct positions and must be linked only when a source record explicitly establishes those appointments. Historical career appointments are not inferred from the member listing and must be imported only from explicit term-level source data.
-- The importer never deletes records.
-- The report records source totals, matches, planned writes, and errors.
+Do not combine these stages into a single long-running importer. Each should have its own report, retry behavior and idempotency rules.
 
-## Historical and alternate constituency names
+## 1. Raw person import
 
-The geography admin editor supports a comma-separated list of alternate names and a status of `active` or `defunct`. To import historical members correctly, add a defunct parliamentary constituency as its own geography and preserve its former boundary when available. Add source spellings such as `Belgaum` to the existing geography's alternate names when they refer to the same geography. Do not add a former constituency as an alternate name of its successor: for example, Periyakulam must remain its own defunct geography rather than being aliased to Theni.
+The current importer is `import_raw_members.py`. It only creates or updates House-specific people and stores the complete source member object in `person.metadata.source_payloads`.
 
-The importer matches canonical names before alternate names. If an alias matches more than one geography, it reports the constituency as ambiguous rather than guessing. If a source constituency is not present in geography, it remains unresolved; the importer does not create a boundary or map it to a current constituency automatically.
-
-## Political-party directory import
-
-The party dataset supplied for this project can be saved as `digital-sansad-parties.json` in the repository root. Importing this dataset is separate from importing members, so parties without a current member are retained too.
-
-Preview without writing:
+Preview both Houses:
 
 ```powershell
-python scripts\digital_sansad\import_parties.py digital-sansad-parties.json --report digital-sansad-party-preview.json
+python scripts\digital_sansad\import_raw_members.py --house both --report digital-sansad-raw-preview.json
 ```
 
-After reviewing the report and applying migration `20261028010000_governance_external_source_identity.sql` plus the preceding political-party type migration:
+Preview a single member:
 
 ```powershell
-python scripts\digital_sansad\import_parties.py digital-sansad-parties.json --apply --report digital-sansad-party-import-report.json
+python scripts\digital_sansad\import_raw_members.py --house lok_sabha --member-id 5071
+python scripts\digital_sansad\import_raw_members.py --house rajya_sabha --member-id 2717
 ```
 
-The importer stores `party_code` in `governance.source_id` and `digital_sansad` in `governance.source`. Citizen Action's generated `governance.id` remains the primary key. Re-running the importer reconciles records by source identity and will not create a second record for an already imported party. Name-based matches are only accepted when unambiguous; unrelated metadata and populated user-managed fields are preserved.
+Apply after reviewing the report:
+
+```powershell
+python scripts\digital_sansad\import_raw_members.py --apply --house both --report digital-sansad-raw-import-report.json
+```
+
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the local shell before applying. Never commit or expose the service-role key.
+
+### Raw import rules
+
+- Lok Sabha source identity: `source = 'sansad'`, `source_id = mpsno`.
+- Rajya Sabha source identity: `source = 'sansad'`, `source_id = 'RS:' || mpsno`.
+- House identities are intentionally independent. Do not merge same-name members across Houses during import.
+- Preserve the complete original API object, including unknown fields, without normalising or dropping values.
+- Existing people are updated only in source-payload metadata; curated person columns and unrelated metadata are preserved.
+- The raw importer does not write `person_name`, map demographic fields, create appointments, resolve parties/geographies, or upload photos.
+- Re-running the stage is idempotent using the stable source identity.
+
+The previous `import_members.py` and `import_rajya_sabha_members.py` all-in-one write entry points are retired and refuse to run. Their existing helper functions remain temporarily for compatibility and regression tests. Do not use them for imports.
+
+## 2. Person-detail normalisation in Supabase
+
+Person records contain their complete House-specific source objects under `person.metadata.source_payloads.lok_sabha_member` or `person.metadata.source_payloads.rajya_sabha_member`. Run `scripts/digital_sansad/sql/normalize_person_details.sql` in the Supabase SQL Editor. It maps available source metadata into existing `person` columns and leaves original payloads unchanged.
+
+| Source | Canonical field |
+|---|---|
+| `categoryCode` | `social_category` (`sc`, `st`, `obc`, `general`) |
+| `dob` | `birth_date` |
+| `gender` | `gender` |
+| `maritalStatus` | `marital_status` |
+| `personalPhone` / `phones[0]` | `phone` (classification suffixes removed; leading zeroes preserved) |
+| `email[]` | `email` (first valid non-Sansad email preferred; official Sansad email is fallback) |
+
+Unrecognised or missing source values do not erase existing canonical values. The SQL is idempotent and can be rerun after a raw import. Unknown marital-status values such as `Other` are not forced into an unrelated enum value.
+
+## 3. GitHub Actions
+
+Workflow: `.github/workflows/digital-sansad-member-sync.yml`.
+
+- Pull requests and scheduled runs perform dry-runs.
+- Manual runs default to dry-run.
+- A manual run writes only when `apply=true`.
+- Select `both`, `lok_sabha`, or `rajya_sabha`.
+- `member_id` is allowed only with one selected House.
+- The workflow runs only the raw person importer and uploads a JSON report artifact for 90 days.
+- It does not publish reports to Supabase or run mapping/photo/appointment stages.
+
+Required repository secrets: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+## 4. Political-party catalogue
+
+Party catalogue import remains separate from member ingestion. Use `import_parties.py` only when deliberately importing a reviewed party dataset. Resolve existing parties first and create only genuinely missing party records. Party-member appointments are not created by the raw person stage.
 
 ## Local setup (PowerShell)
-
-Run from the repository root:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r scripts\digital_sansad\requirements.txt
 ```
-
-Set these variables in the current PowerShell session (do not commit them):
-
-```powershell
-$env:SUPABASE_URL = "https://YOUR_PROJECT.supabase.co"
-$env:SUPABASE_SERVICE_ROLE_KEY = "YOUR_SERVICE_ROLE_KEY"
-```
-
-Preview the first source row only (not a specific member):
-
-```powershell
-python scripts\digital_sansad\import_members.py --limit-records 1 --report digital-sansad-test.json
-```
-
-Preview one specific member by Digital Sansad `mpsno` (recommended for a targeted test):
-
-```powershell
-python scripts\digital_sansad\import_members.py --member-id 344 --report digital-sansad-member-344.json
-```
-
-`--member-id` fetches the source listing and proceeds only if exactly one record has that stable ID. It cannot be combined with `--limit-records`. This is still a dry-run; no Supabase writes occur without `--apply`.
-
-Write after reviewing the preview:
-
-```powershell
-python scripts\digital_sansad\import_members.py --apply --report digital-sansad-import-report.json
-```
-
-The service-role key bypasses RLS. Keep it private and use it only in a trusted local shell or GitHub Actions secret. The importer must not be exposed as a public web endpoint.
-
-## GitHub Actions
-
-The workflow runs every Sunday at 12:30 IST and performs a **dry-run only**. Pull requests from branches in this same repository also run a read-only dry-run against the live source and Supabase, then upload the JSON report as an artifact (the report is not published into Supabase from a PR). Pull requests from forks skip the importer so secrets are not exposed. Manual runs default to dry-run; a manual run writes to Supabase only when the `apply` input is explicitly set to `true`.
-
-Repository secrets required:
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-Every run uploads its JSON report as an artifact for 90 days. Before enabling automatic writes, first review a full dry-run report, validate the data mappings, run a controlled initial import, and verify idempotency by running the importer again. Only then should the scheduled workflow be changed to apply automatically. The scheduled workflow only runs from the repository's default branch, so it takes effect after this PR is merged.
