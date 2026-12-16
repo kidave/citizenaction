@@ -85,6 +85,7 @@ export default function GovernanceOrganizationSheet({
   const [form, setForm] = useState(() => emptyForm(record, defaultDomain));
   const [saving, setSaving] = useState(false);
   const [importingImage, setImportingImage] = useState(false);
+  const [loadingRecord, setLoadingRecord] = useState(false);
   const [pendingFiles, setPendingFiles] = useState([]);
 
   const draftId = useId().replace(/:/g, "");
@@ -92,7 +93,7 @@ export default function GovernanceOrganizationSheet({
   const { importOrganizationImage } = useImportGovernanceOrganizationImage();
 
   const isEditing = Boolean(record?.id);
-  const busy = saving || importingImage;
+  const busy = saving || importingImage || loadingRecord;
   const requiresValidTo = governanceRequiresValidTo(form.status);
   const imageSourceIsValid =
     !form.imageSourceUrl || isValidGovernanceImageUrl(form.imageSourceUrl.trim());
@@ -105,9 +106,11 @@ export default function GovernanceOrganizationSheet({
     const load = async () => {
       setSaving(false);
       setImportingImage(false);
+      setLoadingRecord(Boolean(record?.id));
 
       if (!record?.id) {
         setForm(emptyForm(null, defaultDomain));
+        setLoadingRecord(false);
         return;
       }
 
@@ -124,10 +127,12 @@ export default function GovernanceOrganizationSheet({
       if (error) {
         toast.error(error.message || "Unable to load organization");
         setForm(emptyForm(record, defaultDomain));
+        setLoadingRecord(false);
         return;
       }
 
       setForm(emptyForm(data, defaultDomain));
+      setLoadingRecord(false);
     };
 
     load();
@@ -323,6 +328,12 @@ export default function GovernanceOrganizationSheet({
                         return toast.error(
                           "Use a direct HTTPS image URL from a public website",
                         );
+                      if (!form.validFrom)
+                        return toast.error("Valid from is required before importing an image");
+                      if (requiresValidTo && !form.validTo)
+                        return toast.error("Valid to is required for inactive or deprecated organisations");
+                      if (form.validTo && form.validTo < form.validFrom)
+                        return toast.error("Valid to cannot be earlier than valid from");
                       try {
                         setImportingImage(true);
                         const imported = await importOrganizationImage({
