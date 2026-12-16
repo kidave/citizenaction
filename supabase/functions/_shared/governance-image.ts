@@ -29,7 +29,7 @@ function validatePublicHttpsUrl(value: string): URL {
   }
 
   const host = url.hostname.toLowerCase();
-  const ipLiteral = /^\\[?[0-9a-f:.]+\\]?$/i.test(host);
+  const ipLiteral = /^\[?[0-9a-f:.]+\]?$/i.test(host);
   if (
     url.protocol !== "https:" ||
     url.username ||
@@ -109,7 +109,7 @@ function getRequestHeaders(referer: string): HeadersInit {
 }
 
 function sanitizeSvg(sourceBytes: Uint8Array): Uint8Array {
-  const source = new TextDecoder().decode(sourceBytes).replace(/^\\uFEFF/, "").trim();
+  const source = new TextDecoder().decode(sourceBytes).replace(/^\uFEFF/, "").trim();
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) {
     throw new Error("SVG files with document types or entities are not supported.");
   }
@@ -145,10 +145,10 @@ function sanitizeSvg(sourceBytes: Uint8Array): Uint8Array {
     "font-family", "font-size", "font-weight", "font-style", "text-anchor",
     "dominant-baseline", "letter-spacing",
   ]);
-  const safeUrlReference = /^url\\(#[\\w:.-]+\\)$/i;
+  const safeUrlReference = /^url\(#[\w:.-]+\)$/i;
   const safeAttributeValue = (name: string, value: string) => {
-    if (/javascript:|data:|https?:|\\bexpression\\s*\\(|@import|\\/\\//i.test(value)) return false;
-    if (/^(fill|stroke|clip-path|mask)$/i.test(name) && /url\\s*\\(/i.test(value)) {
+    if (/javascript:|data:|https?:|\bexpression\s*\(|@import|\/\//i.test(value)) return false;
+    if (/^(fill|stroke|clip-path|mask)$/i.test(name) && /url\s*\(/i.test(value)) {
       return safeUrlReference.test(value.trim());
     }
     return true;
@@ -223,7 +223,7 @@ function detectImageType(bytes: Uint8Array): { contentType: string; extension: s
   }
 
   const text = new TextDecoder().decode(bytes.slice(0, Math.min(bytes.length, 4096)));
-  if (/^\\s*(?:<\\?xml[\\s\\S]*?\\?>\\s*)?(?:<!--[\\s\\S]*?-->\\s*)*<svg(?:\\s|>)/i.test(text)) {
+  if (/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/i.test(text)) {
     return { contentType: "image/svg+xml", extension: "svg" };
   }
 
