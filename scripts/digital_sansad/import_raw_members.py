@@ -157,7 +157,7 @@ def run_house(house: str, args: argparse.Namespace,
                 batch = group[offset:offset + 100]
                 response = supabase_request(
                     "POST", endpoint, supabase_key,
-                    params={"on_conflict": "source,source_id"},
+                    params={"on_conflict": "id"},
                     json=batch,
                     headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
                 )
