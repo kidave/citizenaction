@@ -375,7 +375,7 @@ export default function GovernanceOrganizationSheet({
                       }
                     }}
                     disabled={
-                      busy || !form.imageSourceUrl.trim() || !imageSourceIsValid || !form.validFrom
+                      busy || !form.imageSourceUrl.trim() || !imageSourceIsValid
                     }
                   >
                     {importingImage ? (
