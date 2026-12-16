@@ -1,3 +1,40 @@
+# Digital Sansad import pipeline
+
+> **Current pipeline (raw stage):** Run `scripts/digital_sansad/import_raw_members.py`. It imports each House's complete raw member payload into `person.metadata.source_payloads` and creates/updates only House-specific person identities. It does not map demographic fields, create House/party appointments, resolve constituencies or States, or upload photos. Those are separate, independently rerunnable stages. The old `import_members.py` and `import_rajya_sabha_members.py` write entry points are retired and intentionally refuse to run; their helper functions remain temporarily for compatibility/tests. The workflow now invokes only the raw importer and stores its report as a GitHub Actions artifact.
+
+## Current raw import
+
+Preview both Houses:
+
+```powershell
+python scripts\digital_sansad\import_raw_members.py --house both --report digital-sansad-raw-preview.json
+```
+
+Preview one House/member:
+
+```powershell
+python scripts\digital_sansad\import_raw_members.py --house lok_sabha --member-id 5071
+python scripts\digital_sansad\import_raw_members.py --house rajya_sabha --member-id 2717
+```
+
+Apply only after reviewing the report:
+
+```powershell
+python scripts\digital_sansad\import_raw_members.py --apply --house both --report digital-sansad-raw-import-report.json
+```
+
+The raw stage:
+- Stores the complete original member object, including unknown/future fields, without flattening or discarding values.
+- Uses `sansad` + the Lok Sabha `mpsno` for Lok Sabha identity and `sansad` + `RS:{mpsno}` for Rajya Sabha identity.
+- Never merges people by name across Houses; same-name House records remain separate pending later reconciliation.
+- Updates only the source payload metadata for existing source identities, preserving manually curated person columns and unrelated metadata.
+- Does not write `person_name`, map person details, create governance relationships, or process images.
+- Is safe to rerun; the source identity is the stable key.
+
+Person demographic/contact normalisation is performed directly in Supabase from the stored raw metadata, not in this importer. Photo upload, House memberships, party affiliations, and constituency/State mapping are separate stages.
+
+---
+
 # Digital Sansad member importer
 
 Contains two House-specific importers for the official Digital Sansad directory: the existing Lok Sabha importer and the Rajya Sabha sitting-member/tenure importer. They share canonical person-name handling and the existing governance appointment model.
