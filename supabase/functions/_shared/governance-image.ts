@@ -162,7 +162,7 @@ function sanitizeSvg(sourceBytes: Uint8Array): Uint8Array {
         value === "http://www.w3.org/2000/svg";
       if (
         (!isRootNamespace && !allowedAttributes.has(name)) ||
-        !safeAttributeValue(name, value)
+        (!isRootNamespace && !safeAttributeValue(name, value))
       ) {
         node.removeAttribute(name);
       }
