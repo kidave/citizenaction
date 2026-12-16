@@ -127,6 +127,16 @@ function sanitizeSvg(sourceBytes: Uint8Array): Uint8Array {
   if (parseFailed || !root || root.localName?.toLowerCase() !== "svg") {
     throw new Error("The SVG file is invalid.");
   }
+  if (root.namespaceURI && root.namespaceURI !== "http://www.w3.org/2000/svg") {
+    throw new Error("The SVG namespace is not supported.");
+  }
+  if (!root.namespaceURI) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+
+  // Drop comments and processing instructions outside the root, including
+  // xml-stylesheet declarations that could load external resources.
+  for (const child of Array.from(document.childNodes)) {
+    if (child !== root) document.removeChild(child);
+  }
 
   const allowedTags = new Set([
     "svg", "g", "defs", "path", "rect", "circle", "ellipse", "line",
