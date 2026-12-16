@@ -32,4 +32,4 @@ export function isValidGovernanceImageUrl(value) {
 }
 
 export const GOVERNANCE_IMAGE_URL_HELPER_TEXT =
-  "Paste a direct public HTTPS image URL from Instagram, Facebook, LinkedIn, X, or another website. Public image CDN URLs are supported; profile/page links, private images, and expired links are not. JPG, PNG and WebP are supported.";
+  "Paste a direct public HTTPS image URL from Instagram, Facebook, LinkedIn, X, or another website. Public image CDN URLs are supported; profile/page links, private images, and expired links are not. JPG, PNG, WebP and sanitized SVG files are supported.";
