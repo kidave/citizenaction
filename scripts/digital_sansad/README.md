@@ -52,13 +52,7 @@ The previous `import_members.py` and `import_rajya_sabha_members.py` all-in-one 
 
 ## 2. Person-detail normalisation in Supabase
 
-The 5,427 existing Lok Sabha person records already contain their complete source objects under:
-
-```text
-person.metadata.source_payloads.lok_sabha_member
-```
-
-Run the SQL in `sql/normalize_person_details.sql` in the Supabase SQL Editor. It maps source metadata into the existing `person` columns and leaves the original payload unchanged.
+Person records contain their complete House-specific source objects under `person.metadata.source_payloads.lok_sabha_member` or `person.metadata.source_payloads.rajya_sabha_member`. Run `scripts/digital_sansad/sql/normalize_person_details.sql` in the Supabase SQL Editor. It maps available source metadata into existing `person` columns and leaves original payloads unchanged.
 
 | Source | Canonical field |
 |---|---|
