@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetFooter, SheetHeader } from "@/components/ui/s
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
@@ -26,6 +27,7 @@ function emptyForm() {
     organizationId: "",
     reportsToPositionId: "",
     isPrimary: false,
+    isVacant: false,
   };
 }
 
@@ -58,7 +60,7 @@ export default function GovernancePositionSheet({
       const positionResult = isEditing
         ? await supabase
             .from("position")
-            .select("id,name,department,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary")
+            .select("id,name,department,description,appointing_organization_id,reports_to_position_id,metadata,official_phone,official_email,lat,lng,address,is_primary,is_vacant")
             .eq("id", record.id)
             .single()
         : { data: null, error: null };
@@ -121,6 +123,7 @@ export default function GovernancePositionSheet({
               organizationId: position.appointing_organization_id || "",
               reportsToPositionId: position.reports_to_position_id || "",
               isPrimary: Boolean(position.is_primary),
+              isVacant: Boolean(position.is_vacant),
             }
           : {
               ...emptyForm(),
@@ -177,6 +180,7 @@ export default function GovernancePositionSheet({
             official_email: form.officialEmail.trim() || null,
             department: form.department.trim() || null,
             is_primary: Boolean(form.isPrimary),
+            is_vacant: Boolean(form.isVacant),
           })
           .eq("id", savedPositionId);
         supplementalSaveError = error;
@@ -239,6 +243,19 @@ export default function GovernancePositionSheet({
               </div>
             </div>
 
+
+            <div className="flex items-center justify-between gap-4 rounded-md border px-3 py-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="governance-position-vacant">Position is vacant</Label>
+                <p className="text-xs text-muted-foreground">A vacant position has no current officeholder.</p>
+              </div>
+              <Switch
+                id="governance-position-vacant"
+                checked={form.isVacant}
+                onCheckedChange={(checked) => setField("isVacant", checked)}
+                disabled={loading}
+              />
+            </div>
 
             <div className="space-y-2">
               <Label htmlFor="governance-position-department">Department</Label>

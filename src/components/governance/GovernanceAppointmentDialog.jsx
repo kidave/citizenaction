@@ -18,13 +18,10 @@ import {
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import SearchableCombobox from "@/components/ui/SearchableCombobox";
 import { supabase } from "@/lib/supabase/client";
 import { getGovernanceInitials, getGovernanceRoute, GOVERNANCE_DOMAINS } from "@/utils/governance";
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export default function GovernanceAppointmentDialog({
   open,
@@ -53,8 +50,12 @@ export default function GovernanceAppointmentDialog({
   const [selectedOrganizationId, setSelectedOrganizationId] = useState(organizationId || "");
   const [selectedPositionId, setSelectedPositionId] = useState(positionId || "");
   const [selectedPersonId, setSelectedPersonId] = useState(personId || "");
-  const [startedAt, setStartedAt] = useState(today());
+  const [startedAt, setStartedAt] = useState("");
   const [endedAt, setEndedAt] = useState("");
+  const [terms, setTerms] = useState([]);
+  const [selectedTermId, setSelectedTermId] = useState("");
+  const [appointmentType, setAppointmentType] = useState("date");
+  const [termsLoading, setTermsLoading] = useState(false);
   const [officialPhone, setOfficialPhone] = useState("");
   const [officialEmail, setOfficialEmail] = useState("");
   const [saving, setSaving] = useState(false);
@@ -71,11 +72,19 @@ export default function GovernanceAppointmentDialog({
     setSelectedDomain("");
     setSelectedPersonId(record?.person_id || personId || "");
     setStartedAt(
-      record?.started_at ? String(record.started_at).slice(0, 10) : today(),
+      Boolean(record?.term_id)
+        ? ""
+        : record?.started_at ? String(record.started_at).slice(0, 10) : "",
     );
-    setEndedAt(record?.ended_at ? String(record.ended_at).slice(0, 10) : "");
-    setOfficialPhone(record?.official_phone || record?.metadata?.official_phone || "");
-    setOfficialEmail(record?.official_email || record?.metadata?.official_email || "");
+    setEndedAt(
+      Boolean(record?.term_id)
+        ? ""
+        : record?.ended_at ? String(record.ended_at).slice(0, 10) : "",
+    );
+    setSelectedTermId(record?.term_id || "");
+    setAppointmentType(record?.term_id ? "term" : "date");
+    setOfficialPhone(record?.official_phone || "");
+    setOfficialEmail(record?.official_email || "");
 
     const load = async () => {
       const [positionResult, peopleResult] = await Promise.all([
@@ -97,7 +106,7 @@ export default function GovernanceAppointmentDialog({
       while (true) {
         const organizationPage = await supabase
           .from("governance")
-          .select("id,name,short_name,slug,type,status,image_url,domain")
+          .select("id,name,short_name,slug,type,status,image_url,domain,has_term,has_department,has_geography")
           .neq("status", "deleted")
           .order("name")
           .order("id")
@@ -118,7 +127,7 @@ export default function GovernanceAppointmentDialog({
 
       const appointmentId = record?.appointment_id || record?.id;
       const contactResult = appointmentId
-        ? await supabase.from("position_appointment").select("official_phone,official_email,metadata").eq("id", appointmentId).maybeSingle()
+        ? await supabase.from("position_appointment").select("official_phone,official_email").eq("id", appointmentId).maybeSingle()
         : { data: null, error: null };
 
       if (cancelled) return;
@@ -126,8 +135,8 @@ export default function GovernanceAppointmentDialog({
 
       if (contactResult.error) toast.error(contactResult.error.message);
       if (contactResult.data) {
-        setOfficialPhone(contactResult.data.official_phone || contactResult.data.metadata?.official_phone || "");
-        setOfficialEmail(contactResult.data.official_email || contactResult.data.metadata?.official_email || "");
+        setOfficialPhone(contactResult.data.official_phone || "");
+        setOfficialEmail(contactResult.data.official_email || "");
       }
 
       if (organizationError)
@@ -243,21 +252,78 @@ export default function GovernanceAppointmentDialog({
         : null;
   const selectedPerson = people.find((item) => item.id === selectedPersonId);
 
+  useEffect(() => {
+    if (!open || !selectedOrganization?.id) {
+      setTerms([]);
+      setSelectedTermId("");
+      setAppointmentType("date");
+      setTermsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setTerms([]);
+    setSelectedTermId("");
+    setAppointmentType("date");
+    setTermsLoading(true);
+    supabase.from("governance_term")
+      .select("id,name,started_at,ended_at")
+      .eq("governance_id", selectedOrganization.id)
+      .order("started_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setTermsLoading(false);
+        if (error) {
+          setTerms([]);
+          setSelectedTermId("");
+          setAppointmentType("date");
+          toast.error(error.message || "Unable to load governance terms");
+          return;
+        }
+        const availableTerms = data || [];
+        setTerms(availableTerms);
+        setSelectedTermId((current) =>
+          availableTerms.some((term) => term.id === current)
+            ? current
+            : record?.term_id && availableTerms.some((term) => term.id === record.term_id)
+              ? record.term_id
+              : ""
+        );
+        if (!availableTerms.length) setAppointmentType("date");
+        else if (record?.term_id && availableTerms.some((term) => term.id === record.term_id)) {
+          setAppointmentType("term");
+        }
+      });
+    return () => { cancelled = true; };
+  }, [open, selectedOrganization?.id, record?.term_id]);
+
   const isEditing = Boolean(record?.appointment_id || record?.id);
 
   const save = async () => {
-    if (!startedAt) return toast.error("Start date is required");
-    if (endedAt && endedAt < startedAt)
+    const usesTerm = appointmentType === "term";
+    const usesManualDates = appointmentType === "date";
+    if (usesTerm && (!terms.length || !selectedTermId)) return toast.error("Select a term");
+    if (usesManualDates && startedAt && endedAt && endedAt < startedAt)
       return toast.error("End date cannot be earlier than start date");
 
     try {
       setSaving(true);
       if (isEditing) {
         const appointmentId = record?.appointment_id || record?.id;
-        const { error } = await supabase.rpc("update_position_appointment_dates", {
-          p_appointment_id: appointmentId,
-          p_started_at: `${startedAt}T00:00:00Z`,
-          p_ended_at: endedAt ? `${endedAt}T23:59:59.999Z` : null,
+        const { error } = await supabase.rpc("upsert_organization", {
+          p_id: appointmentId,
+          p_governance_id: record?.organization_id || selectedOrganization?.id,
+          p_person_name: selectedPerson?.name || "",
+          p_person_governance_id: record?.person_id,
+          p_position_name: record?.position_name || "Position",
+          p_position_governance_id: record?.position_id,
+          p_started_at: !usesManualDates || !startedAt ? null : `${startedAt}T00:00:00Z`,
+          p_ended_at: !usesManualDates || !endedAt ? null : `${endedAt}T00:00:00Z`,
+          p_is_vacant: false,
+          p_is_primary: false,
+          p_reports_to_id: null,
+          p_notes: record?.notes || null,
+          p_term_id: usesTerm ? selectedTermId : null,
         });
         if (error) throw error;
         const { error: contactError } = await supabase
@@ -272,8 +338,9 @@ export default function GovernanceAppointmentDialog({
           onSaved,
           result: {
             ...record,
-            started_at: startedAt,
-            ended_at: endedAt || null,
+            term_id: usesTerm ? selectedTermId : null,
+            started_at: usesManualDates ? startedAt || null : null,
+            ended_at: usesManualDates ? endedAt || null : null,
             official_phone: contactError ? record?.official_phone : officialPhone.trim() || null,
             official_email: contactError ? record?.official_email : officialEmail.trim() || null,
           },
@@ -300,11 +367,12 @@ export default function GovernanceAppointmentDialog({
         p_person_governance_id: personMode ? personId : selectedPersonId,
         p_position_name: selectedPosition?.name || "Position",
         p_position_governance_id: finalPositionId,
-        p_started_at: `${startedAt}T00:00:00Z`,
-        p_ended_at: endedAt ? `${endedAt}T23:59:59.999Z` : null,
+        p_started_at: !usesManualDates || !startedAt ? null : `${startedAt}T00:00:00Z`,
+        p_ended_at: !usesManualDates || !endedAt ? null : `${endedAt}T00:00:00Z`,
         p_is_vacant: false,
         p_reports_to_id: null,
         p_notes: null,
+        p_term_id: usesTerm ? selectedTermId : null,
       });
       if (result.error) throw result.error;
       await completeGovernanceSave({
@@ -401,13 +469,13 @@ export default function GovernanceAppointmentDialog({
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label>Governance domain</Label>
-                    <SearchableCombobox value={selectedDomain} onValueChange={(value) => { setSelectedDomain(value); setSelectedOrganizationId(""); setSelectedPositionId(""); }} options={domainOptions} placeholder="Select a domain" searchPlaceholder="Search domains..." disabled={saving} />
+                    <SearchableCombobox value={selectedDomain} onValueChange={(value) => { setSelectedDomain(value); setSelectedOrganizationId(""); setSelectedPositionId(""); setSelectedTermId(""); setAppointmentType("date"); }} options={domainOptions} placeholder="Select a domain" searchPlaceholder="Search domains..." disabled={saving} />
                   </div>
                   <div className="space-y-2">
                     <Label>Organisation</Label>
                     <SearchableCombobox
                       value={selectedOrganizationId}
-                      onValueChange={(value) => { setSelectedOrganizationId(value); setSelectedPositionId(""); }}
+                      onValueChange={(value) => { setSelectedOrganizationId(value); setSelectedPositionId(""); setSelectedTermId(""); setAppointmentType("date"); }}
                       options={organizationOptions}
                       placeholder={selectedDomain ? "Select an organisation" : "Select a domain first"}
                       searchPlaceholder="Search organisations..."
@@ -481,27 +549,67 @@ export default function GovernanceAppointmentDialog({
                 </div>
               )}
 
-              <div className={isEditing ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
-                <div className="space-y-2">
-                  <Label>{isEditing ? "Joining date" : "Start date"}</Label>
-                  <Input
-                    type="date"
-                    value={startedAt}
-                    onChange={(event) => setStartedAt(event.target.value)}
-                    disabled={saving}
-                  />
+              {terms.length > 0 && (
+                <div className="flex items-center justify-between rounded-lg border px-3 py-3">
+                  <div className="space-y-0.5">
+                    <Label htmlFor={`appointment-period-switch-${draftId}`}>Appointment period</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {appointmentType === "term" ? "Use a governance term" : "Enter appointment dates"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={appointmentType === "date" ? "text-sm font-medium" : "text-sm text-muted-foreground"}>Date</span>
+                    <Switch
+                      id={`appointment-period-switch-${draftId}`}
+                      checked={appointmentType === "term"}
+                      onCheckedChange={(checked) => {
+                        setAppointmentType(checked ? "term" : "date");
+                        if (checked) {
+                          setStartedAt("");
+                          setEndedAt("");
+                        } else {
+                          setSelectedTermId("");
+                        }
+                      }}
+                      disabled={saving || termsLoading}
+                      aria-label="Use governance term instead of appointment dates"
+                    />
+                    <span className={appointmentType === "term" ? "text-sm font-medium" : "text-sm text-muted-foreground"}>Term</span>
+                  </div>
                 </div>
+              )}
+
+              {terms.length > 0 && appointmentType === "term" && (
                 <div className="space-y-2">
-                  <Label>End date (optional)</Label>
-                  <Input
-                    type="date"
-                    value={endedAt}
-                    onChange={(event) => setEndedAt(event.target.value)}
-                    disabled={saving}
+                  <Label>Governance term</Label>
+                  <SearchableCombobox
+                    value={selectedTermId}
+                    onValueChange={setSelectedTermId}
+                    options={terms.map((term) => ({ value: term.id, label: term.name, searchValue: term.name }))}
+                    placeholder="Select a term"
+                    searchPlaceholder="Search terms..."
+                    emptyText="No terms are recorded for this organisation."
+                    disabled={saving || loading || termsLoading}
                   />
-                  <p className="text-xs text-muted-foreground">Leave blank while the appointment is ongoing. Enter an end date explicitly when it ends; today is not assumed.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Appointment dates follow the selected governance term.
+                  </p>
                 </div>
-              </div>
+              )}
+
+              {appointmentType === "date" && (
+                <div className={isEditing ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
+                  <div className="space-y-2">
+                    <Label>{isEditing ? "Joining date (optional)" : "Start date (optional)"}</Label>
+                    <Input type="date" value={startedAt} onChange={(event) => setStartedAt(event.target.value)} disabled={saving} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>End date (optional)</Label>
+                    <Input type="date" value={endedAt} onChange={(event) => setEndedAt(event.target.value)} disabled={saving} />
+                    <p className="text-xs text-muted-foreground">Leave dates blank when the individual appointment dates are unknown.</p>
+                  </div>
+                </div>
+              )}
                 {isEditing && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-2">

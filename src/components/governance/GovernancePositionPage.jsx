@@ -37,7 +37,7 @@ export default function GovernancePositionPage() {
     queryFn: async () => {
       const organizationResult = await supabase
         .from("governance")
-        .select("id,name,short_name,slug,type,image_url,address,lat,lng,metadata,domain")
+        .select("id,name,short_name,slug,type,image_url,address,lat,lng,metadata,domain,has_term,display_term,display_department,display_contact,display_geography,display_address,display_position_contact,display_position_address,display_position_boundary,display_appointment_contact,display_appointment_address,display_appointment_boundary,display_appointment_political_party")
         .eq("slug", organizationSlug)
         .maybeSingle();
       if (organizationResult.error) throw organizationResult.error;
@@ -45,35 +45,27 @@ export default function GovernancePositionPage() {
 
       const positionResult = await supabase
         .from("position")
-        .select("id,name,slug,department,description,appointing_organization_id,category_id,metadata,address,lat,lng,geography_id")
+        .select("id,name,slug,department,description,appointing_organization_id,category_id,metadata,address,lat,lng,geography_id,official_phone,official_email,geographies(id,name,official_name,type,parent_id,geom)")
         .eq("slug", positionSlug)
         .eq("appointing_organization_id", organizationResult.data.id)
         .maybeSingle();
       if (positionResult.error) throw positionResult.error;
       if (!positionResult.data) return null;
 
-      const { data: links, error: linksError } = await supabase.from("link").select("id,url,title,sort_order").eq("position_id", positionResult.data.id).order("sort_order", { ascending: true });
+      const { data: links, error: linksError } = await supabase
+        .from("link")
+        .select("id,url,title,sort_order")
+        .eq("position_id", positionResult.data.id)
+        .order("sort_order", { ascending: true });
       if (linksError) throw linksError;
       return { organization: organizationResult.data, position: positionResult.data, links: links || [] };
     },
   });
 
   const timelineQuery = usePositionTimeline(positionQuery.data?.position?.id, !!positionQuery.data?.position?.id);
-
-  const timelinePeopleQuery = useQuery({
-    queryKey: ["position-timeline-people", positionQuery.data?.position?.id, timelineQuery.data?.timeline?.map((item) => item.person_id).filter(Boolean).join(",")],
-    enabled: !!positionQuery.data?.position?.id && !!timelineQuery.data?.timeline?.some((item) => item.person_id && !item.is_vacant),
-    queryFn: async () => {
-      const personIds = [...new Set((timelineQuery.data?.timeline || []).filter((item) => item.person_id && !item.is_vacant).map((item) => item.person_id))];
-      if (!personIds.length) return {};
-      const { data, error } = await supabase.from("person").select("id,slug").in("id", personIds);
-      if (error) throw error;
-      return Object.fromEntries((data || []).filter((person) => person.slug).map((person) => [person.id, person.slug]));
-    },
-  });
-
   const routeDomain = positionQuery.data?.organization?.domain || null;
   const routeBase = routeDomain ? `/${routeDomain}` : "/governance";
+
   useEffect(() => {
     if (!router.isReady || !positionQuery.data || !organizationSlug || !positionSlug) return;
     const target = `${routeBase}/${organizationSlug}/${positionSlug}`;
@@ -84,8 +76,16 @@ export default function GovernancePositionPage() {
     return <div className="flex min-h-dvh w-full flex-col"><GovernancePageHeader items={[{ label: "Governance", href: `${routeBase}?tab=organizations` }, { label: "Loading..." }]} backHref={`${routeBase}?tab=organizations`} /><main className="flex flex-1"><LoadingState className="w-full" label="Loading position" /></main></div>;
   }
 
-  if (positionQuery.error || timelineQuery.error || !positionQuery.data) {
+  if (positionQuery.error) {
+    return <div className="flex min-h-dvh w-full flex-col"><GovernancePageHeader items={[{ label: "Governance", href: `${routeBase}?tab=organizations` }, { label: "Error" }]} backHref={`${routeBase}?tab=organizations`} /><main className="flex flex-1"><ErrorState className="w-full" title="Unable to load position" description={positionQuery.error.message || "The position could not be loaded."} /></main></div>;
+  }
+
+  if (!positionQuery.data) {
     return <div className="flex min-h-dvh w-full flex-col"><GovernancePageHeader items={[{ label: "Governance", href: `${routeBase}?tab=organizations` }, { label: "Not found" }]} backHref={`${routeBase}?tab=organizations`} /><main className="flex flex-1"><ErrorState className="w-full" title="Governance position not found" /></main></div>;
+  }
+
+  if (timelineQuery.error) {
+    return <div className="flex min-h-dvh w-full flex-col"><GovernancePageHeader items={[{ label: "Governance", href: `${routeBase}?tab=organizations` }, { label: "Error" }]} backHref={`${routeBase}?tab=organizations`} /><main className="flex flex-1"><ErrorState className="w-full" title="Unable to load position appointments" description={timelineQuery.error.message || "The appointments for this position could not be loaded."} /></main></div>;
   }
 
   const { organization, position, links } = positionQuery.data;
@@ -94,6 +94,7 @@ export default function GovernancePositionPage() {
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["position-timeline", position.id] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ["position-term-people", position.id] }, { throwOnError: true }),
       queryClient.invalidateQueries({ queryKey: ["governance", "position", organizationSlug, positionSlug] }, { throwOnError: true }),
       queryClient.invalidateQueries({ queryKey: ["governance-directory"] }, { throwOnError: true }),
     ]);
@@ -128,7 +129,9 @@ export default function GovernancePositionPage() {
         <GovernancePositionTimeline
           position={timelinePosition}
           organization={organization}
-          timeline={(timelineQuery.data?.timeline || []).map((item) => ({ ...item, person_slug: item.person_slug || timelinePeopleQuery.data?.[item.person_id] || null }))}
+          terms={timelineQuery.data?.terms || []}
+          currentTermId={timelineQuery.data?.currentTermId || null}
+          timeline={timelineQuery.data?.timeline || []}
           canManage={canManage}
           onEdit={(record) => { setAppointmentRecord(record); setAppointmentOpen(true); }}
           onDeleted={refresh}
