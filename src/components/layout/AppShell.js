@@ -40,7 +40,7 @@ export default function AppShell({ children, showRightSidebar = false }) {
       </SidebarProvider>
 
       {showRightSidebar && (
-        <div className="hidden xl:flex">
+        <div className="hidden lg:flex">
           <SidebarProvider>
             <RightSidebar />
           </SidebarProvider>
