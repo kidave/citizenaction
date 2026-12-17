@@ -9,7 +9,7 @@ create or replace function public.get_governance_directory_page(
   p_organization_id uuid default null,
   p_page_size integer default 24,
   p_offset integer default 0,
-  p_domain text default 'all',
+  p_domain text default null,
   p_current_only boolean default false
 )
 returns table (
@@ -26,7 +26,7 @@ stable
 set search_path = public, pg_catalog
 as $$
 begin
-  if coalesce(p_domain, 'all') not in ('all','politics','legislature','executive','judiciary') then
+  if p_domain is not null and p_domain not in ('all','politics','legislature','executive','judiciary') then
     raise exception 'Invalid governance domain.';
   end if;
   if p_tab not in ('organizations','people','positions') then
@@ -40,7 +40,7 @@ begin
       p_search,p_tab,p_type,p_category_id,p_geography_id,p_organization_id,50000
     ) d
     where
-      coalesce(p_domain, 'all') = 'all'
+      p_domain = 'all'
       or (p_tab='organizations' and exists (
         select 1 from public.governance g
         where g.id=d.id and g.domain is not distinct from p_domain
