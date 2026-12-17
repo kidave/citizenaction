@@ -44,6 +44,7 @@ export function useGovernanceDirectory({
   page = null,
   pageSize = null,
   currentOnly = false,
+  paginateAllDomains = false,
 } = {}) {
   const organizationType = type || entityType || "all";
   const effectiveCategoryId = tab === "organizations" ? categoryId : "all";
@@ -60,6 +61,7 @@ export function useGovernanceDirectory({
       page,
       pageSize,
       currentOnly,
+      paginateAllDomains,
     }),
     enabled,
     queryFn: async () => {
@@ -71,13 +73,13 @@ export function useGovernanceDirectory({
         p_geography_id: geographyId || null,
         p_organization_id: tab === "positions" || tab === "people" ? organizationId || null : null,
       };
-      const usePagination = page != null && pageSize != null && domain !== undefined;
+      const usePagination = page != null && pageSize != null && (domain !== undefined || paginateAllDomains);
       if (usePagination) {
         const result = await supabase.rpc("get_governance_directory_page", {
           ...params,
           p_page_size: pageSize,
           p_offset: Math.max(0, (page - 1) * pageSize),
-          p_domain: domain,
+          p_domain: paginateAllDomains && domain == null ? "all" : domain,
           p_current_only: currentOnly,
         });
         if (!result || result.error) throw result?.error || new Error("Unable to load governance directory");

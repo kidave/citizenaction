@@ -68,6 +68,7 @@ export const queryKeys = {
       page = null,
       pageSize = null,
       currentOnly = false,
+      paginateAllDomains = false,
     } = {}) => [
       "governance-directory",
       tab,
@@ -80,6 +81,7 @@ export const queryKeys = {
       page,
       pageSize,
       currentOnly,
+      paginateAllDomains,
     ],
     tree: ({ parentId = null, search = "", type = null } = {}) => [
       "governance-tree",
