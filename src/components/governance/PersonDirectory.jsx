@@ -66,7 +66,7 @@ export default function PersonDirectory({
       const cardHeight = firstCard?.getBoundingClientRect().height || 76;
       const gridStyle = window.getComputedStyle(grid);
       const columns = Math.max(1, gridStyle.gridTemplateColumns.split(" ").filter(Boolean).length);
-      const gridTop = grid.getBoundingClientRect().top;
+      const gridTop = grid.getBoundingClientRect().top + window.scrollY;
       const availableHeight = Math.max(cardHeight, window.innerHeight - gridTop - 96);
       const rows = Math.max(1, Math.floor(availableHeight / cardHeight));
       const nextPageSize = Math.min(100, columns * rows);
