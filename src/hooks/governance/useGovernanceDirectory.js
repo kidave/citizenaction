@@ -61,6 +61,7 @@ export function useGovernanceDirectory({
       page,
       pageSize,
       currentOnly,
+      paginateAllDomains,
     }),
     enabled,
     queryFn: async () => {
