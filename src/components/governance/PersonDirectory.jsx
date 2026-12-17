@@ -45,7 +45,7 @@ export default function PersonDirectory({
     geographyId,
     organizationId,
     domain,
-    page: domain !== undefined ? page : null,
+    page,
     pageSize,
     currentOnly,
     paginateAllDomains: true,
